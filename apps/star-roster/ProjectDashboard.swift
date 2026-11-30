@@ -202,17 +202,43 @@ private struct MetricsPage: NSViewRepresentable {
         private var source = PageSource.hosted
         private var pendingNavigation: WKNavigation?
         private var pageRevision = 0
+        private var reloadPosition: (module: MetricsModule, y: Double, atBottom: Bool)?
 
         func load(_ view: WKWebView) {
+            pageRevision += 1
+            guard pendingNavigation == nil, source != .status, view.alphaValue == 1, view.url != nil else {
+                startNavigation(in: view)
+                return
+            }
+            let selected = module
+            let revision = pageRevision
+            view.callAsyncJavaScript("""
+                if (document.querySelector('main')?.dataset.starAppModule !== selected) return null;
+                const page = document.scrollingElement;
+                const maximum = page.scrollHeight - page.clientHeight;
+                return { y: page.scrollTop, atBottom: maximum > 0 && maximum - page.scrollTop <= 2 };
+                """, arguments: ["selected": selected.rawValue], in: nil, in: .page) {
+                [weak self, weak view] result in
+                guard let self, let view, self.pageRevision == revision else { return }
+                if case .success(let value) = result, let position = value as? [String: Any],
+                   let y = position["y"] as? Double, let atBottom = position["atBottom"] as? Bool,
+                   self.module == selected {
+                    self.reloadPosition = (selected, y, atBottom)
+                }
+                self.startNavigation(in: view)
+            }
+        }
+
+        private func startNavigation(in view: WKWebView) {
             source = .hosted
             view.alphaValue = 0
-            pageRevision += 1
             pendingNavigation = view.load(URLRequest(url: ProjectMetrics.pageURL,
                                                      cachePolicy: .reloadIgnoringLocalCacheData,
                                                      timeoutInterval: 25))
         }
 
         func changeModule(in view: WKWebView) {
+            reloadPosition = nil
             if source == .status {
                 load(view)
             } else if pendingNavigation == nil {
@@ -255,6 +281,7 @@ private struct MetricsPage: NSViewRepresentable {
             guard pendingNavigation == nil || pendingNavigation === navigation else { return }
             pendingNavigation = nil
             guard (error as NSError).code != NSURLErrorCancelled, source != .status else { return }
+            ActivityLog.shared.record("页面", "项目数据加载失败。错误代码 \((error as NSError).code)。")
             showPreview(in: view)
         }
 
@@ -262,6 +289,7 @@ private struct MetricsPage: NSViewRepresentable {
             if source == .hosted,
                let url = Bundle.main.url(forResource: "ProjectMetricsPreview", withExtension: "html"),
                let html = try? String(contentsOf: url, encoding: .utf8) {
+                ActivityLog.shared.record("页面", "改用 App 内置快照。")
                 source = .preview
                 pageRevision += 1
                 pendingNavigation = view.loadHTMLString(html, baseURL: ProjectMetrics.pageURL)
@@ -300,6 +328,7 @@ private struct MetricsPage: NSViewRepresentable {
             let isPreview = source == .preview
             let selected = module
             let revision = pageRevision
+            let position = reloadPosition?.module == selected ? reloadPosition : nil
             view.callAsyncJavaScript("""
                 const main = document.querySelector('main');
                 const chosen = sections.map(s => main?.querySelector(s)).filter(Boolean);
@@ -381,17 +410,38 @@ private struct MetricsPage: NSViewRepresentable {
                     if (typeof draw === 'function') draw();
                 }
                 window.refreshStarRosterCharts?.();
-                window.scrollTo(0, 0);
+                main.dataset.starAppModule = selected;
+                const page = document.scrollingElement;
+                page.scrollTop = atBottom ? page.scrollHeight : scrollY;
                 return true;
                 """, arguments: ["sections": sections, "isModel": isModel, "isPreview": isPreview,
-                                  "zone": timeZone.rawValue, "counts": chartBoundaries],
+                                  "zone": timeZone.rawValue, "counts": chartBoundaries,
+                                  "selected": selected.rawValue, "scrollY": position?.y ?? 0,
+                                  "atBottom": position?.atBottom ?? false],
                 in: nil, in: .page) {
                 [weak self, weak view] result in
                 guard let self, let view, self.module == selected, self.pageRevision == revision else { return }
                 if case .success(let shown) = result, shown as? Bool == true {
+                    if view.alphaValue == 0 {
+                        let message = (position?.y ?? 0) > 0 ? "已加载，保留刷新前的滚动位置。" : "已加载。"
+                        ActivityLog.shared.record("页面", "\(selected.rawValue) · \(message)")
+                    }
+                    self.reloadPosition = nil
                     view.alphaValue = 1
+                    if let position, position.y > 0 {
+                        // WebKit can resize the document when the refreshed view becomes visible.
+                        view.callAsyncJavaScript("""
+                            requestAnimationFrame(() => requestAnimationFrame(() => {
+                                if (document.querySelector('main')?.dataset.starAppModule !== selected) return;
+                                const page = document.scrollingElement;
+                                page.scrollTop = atBottom ? page.scrollHeight : scrollY;
+                            }));
+                            """, arguments: ["selected": selected.rawValue, "atBottom": position.atBottom,
+                                              "scrollY": position.y], in: nil, in: .page, completionHandler: nil)
+                    }
                     return
                 }
+                ActivityLog.shared.record("页面", "\(selected.rawValue) · 页面内容无法显示。")
                 self.showPreview(in: view)
             }
         }
