@@ -23,10 +23,15 @@ SITE = "https://chnragdoll.github.io/anki-pipeline/"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 GSC_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly"
 GA4_SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
+GA4_FIRST_SUPPORTED_DAY = "2015-08-14"
 STATE = Path.home() / "Library/Application Support/StarRoster/google-reports.json"
 
 
 class ReportError(Exception):
+    pass
+
+
+class AuthorizationExpired(ReportError):
     pass
 
 
@@ -45,8 +50,15 @@ def request(url, *, fields=None, body=None, token=None):
         with urlopen(Request(url, data=data, headers=headers), timeout=25) as response:
             return json.load(response)
     except HTTPError as error:
-        if url == TOKEN_URL and error.code == 400:
-            raise ReportError("Google 授权已过期或被撤销，请重新连接。") from None
+        if url == TOKEN_URL and error.code in (400, 401):
+            try:
+                code = json.load(error).get("error")
+            except (ValueError, AttributeError):
+                code = None
+            if code == "invalid_grant" and fields.get("grant_type") == "refresh_token":
+                raise AuthorizationExpired("Google 已拒绝现有授权，请重新连接 Google 后再读取。") from None
+            if code in ("invalid_client", "unauthorized_client"):
+                raise ReportError("Google OAuth 客户端不可用，请检查 Google Cloud 中的桌面应用配置。") from None
         raise ReportError(f"Google API 返回 HTTP {error.code}。请检查 API、资源权限与设置。") from None
 
 
@@ -63,13 +75,22 @@ def save_credentials(value):
             temporary.unlink(missing_ok=True)
 
 
-def connect(path):
+def connect(path=None):
     try:
-        client = json.loads(Path(path).read_text())["installed"]
+        if path is None:
+            client = json.loads(STATE.read_text())
+            scopes_to_request = sorted(set(client["scopes"]) & {GSC_SCOPE, GA4_SCOPE})
+            if not scopes_to_request:
+                raise ReportError("未找到可续期的 Google 只读权限，请在「搜索与下载」连接 Google。")
+        else:
+            client = json.loads(Path(path).read_text())["installed"]
+            scopes_to_request = [GSC_SCOPE, GA4_SCOPE]
         client_id = client["client_id"]
         client_secret = client["client_secret"]
     except (OSError, ValueError, KeyError, TypeError):
-        raise ReportError("请选择 Google Cloud 的桌面应用 OAuth 客户端 JSON。") from None
+        message = ("未找到已保存的 Google 客户端，请在「搜索与下载」连接 Google。" if path is None
+                   else "请选择 Google Cloud 的桌面应用 OAuth 客户端 JSON。")
+        raise ReportError(message) from None
 
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(64)
@@ -105,7 +126,7 @@ def connect(path):
         redirect = f"http://127.0.0.1:{server.server_port}/oauth2callback"
         query = urlencode({
             "client_id": client_id, "redirect_uri": redirect, "response_type": "code",
-            "access_type": "offline", "prompt": "consent", "scope": f"{GSC_SCOPE} {GA4_SCOPE}",
+            "access_type": "offline", "prompt": "consent", "scope": " ".join(scopes_to_request),
             "state": state, "code_challenge": challenge, "code_challenge_method": "S256",
         })
         if not webbrowser.open(f"https://accounts.google.com/o/oauth2/v2/auth?{query}"):
@@ -123,6 +144,8 @@ def connect(path):
     if not tokens.get("refresh_token"):
         raise ReportError("Google 未发放可用于后续刷新数据的授权，请重试。")
     scopes = tokens.get("scope", "").split()
+    if path is None and not set(scopes_to_request).issubset(scopes):
+        raise ReportError("原有 Google 只读权限未全部续期，请重试。")
     if GSC_SCOPE not in scopes and GA4_SCOPE not in scopes:
         raise ReportError("未授予 Search Console 或 GA4 的读取权限。")
     save_credentials({
@@ -136,8 +159,8 @@ def day_range(days, zone):
     return str(end - timedelta(days=days - 1)), str(end)
 
 
-def search_reports(token, days):
-    first, last = day_range(days, "America/Los_Angeles")
+def search_reports(token, days, bounds=None):
+    first, last = bounds or day_range(days, "America/Los_Angeles")
     endpoint = f"https://www.googleapis.com/webmasters/v3/sites/{quote(SITE, safe='')}/searchAnalytics/query"
 
     def rows(dimensions):
@@ -157,13 +180,19 @@ def search_reports(token, days):
             "queries": rows(["date", "page", "query"])}
 
 
-def analytics_report(token, property_id, days):
+def analytics_report(token, property_id, days, bounds=None):
     endpoint = f"https://analyticsdata.googleapis.com/v1beta/properties/{property_id}:runReport"
     output = []
     offset = 0
+    first, last = bounds or (f"{days}daysAgo", "yesterday")
+    if bounds:
+        # GA4 rejects calendar requests before its earliest accepted date.
+        if last < GA4_FIRST_SUPPORTED_DAY:
+            return {"rows": [], "timezone": None}
+        first = max(first, GA4_FIRST_SUPPORTED_DAY)
     while True:
         response = request(endpoint, token=token, body={
-            "dateRanges": [{"startDate": f"{days}daysAgo", "endDate": "yesterday"}],
+            "dateRanges": [{"startDate": first, "endDate": last}],
             "dimensions": [{"name": name} for name in ("date", "pagePath", "customEvent:download_slot")],
             "metrics": [{"name": "eventCount"}],
             "dimensionFilter": {"andGroup": {"expressions": [
@@ -186,7 +215,7 @@ def analytics_report(token, property_id, days):
             return {"rows": output, "timezone": response.get("metadata", {}).get("timeZone")}
 
 
-def reports(property_id, days):
+def reports(property_id, days, bounds=None, sources=("search", "analytics")):
     if not STATE.is_file():
         return {"searchError": "Google 尚未连接。", "analyticsError": "Google 尚未连接。"}
     credentials = json.loads(STATE.read_text())
@@ -206,12 +235,16 @@ def reports(property_id, days):
             return {name + "Error": str(error) if isinstance(error, ReportError) else "连接 Google 报表失败。"}
 
     with ThreadPoolExecutor(max_workers=2) as executor:
-        future = executor.submit(collect, "search", GSC_SCOPE, lambda: search_reports(token, days))
-        if property_id:
-            result.update(collect("analytics", GA4_SCOPE, lambda: analytics_report(token, property_id, days)))
-        else:
-            result["analyticsError"] = "请输入 GA4 的数字 Property ID。"
-        result.update(future.result())
+        future = (executor.submit(collect, "search", GSC_SCOPE, lambda: search_reports(token, days, bounds))
+                  if "search" in sources else None)
+        if "analytics" in sources:
+            if property_id:
+                result.update(collect("analytics", GA4_SCOPE,
+                                      lambda: analytics_report(token, property_id, days, bounds)))
+            else:
+                result["analyticsError"] = "请输入 GA4 的数字 Property ID。"
+        if future is not None:
+            result.update(future.result())
     return result
 
 
@@ -219,18 +252,33 @@ def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("connect").add_argument("client_file")
+    commands.add_parser("reconnect")
     report = commands.add_parser("report")
     report.add_argument("--property", default="")
     report.add_argument("--days", type=int, choices=(7, 28, 90), default=28)
+    report.add_argument("--start")
+    report.add_argument("--end")
+    report.add_argument("--source", choices=("search", "analytics"), action="append")
     arguments = parser.parse_args()
     try:
-        if arguments.command == "connect":
-            connect(arguments.client_file)
+        if arguments.command in ("connect", "reconnect"):
+            connect(getattr(arguments, "client_file", None))
             output = {"ok": True}
         else:
             if arguments.property and (not arguments.property.isascii() or not arguments.property.isdecimal()):
                 raise ReportError("GA4 Property ID 必须是数字。")
-            output = reports(arguments.property, arguments.days)
+            if bool(arguments.start) != bool(arguments.end):
+                raise ReportError("请同时提供起止日期。")
+            bounds = None
+            if arguments.start:
+                first, last = date.fromisoformat(arguments.start), date.fromisoformat(arguments.end)
+                if first > last:
+                    raise ReportError("起始日期晚于结束日期。")
+                bounds = (str(first), str(last))
+            output = reports(arguments.property, arguments.days, bounds,
+                             arguments.source or ("search", "analytics"))
+    except AuthorizationExpired as error:
+        output = {"error": str(error), "authorizationRequired": True}
     except ReportError as error:
         output = {"error": str(error)}
     except (OSError, ValueError, KeyError, TypeError):

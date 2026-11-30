@@ -156,6 +156,7 @@ private final class RosterModel: ObservableObject {
 struct RosterView: View {
     @StateObject private var model = RosterModel()
     @AppStorage("metricsTimeZone") private var timeZone = MetricsTimeZone.beijing
+    @ExportState private var exporting = false
 
     private var clock: Date.VerbatimFormatStyle { timeZone.clock }
     private var day: Date.VerbatimFormatStyle { timeZone.day }
@@ -194,6 +195,7 @@ struct RosterView: View {
             }
         }
         .background(canvas)
+        .sheet(isPresented: $exporting) { MetricsExportView(timeZone: timeZone) }
         .task { await model.refresh() }
         .onChange(of: model.tab) { _, tab in
             if tab == .project { Task { await model.restoreWorkflow() } }
@@ -239,6 +241,11 @@ struct RosterView: View {
                 .help("运行 GitHub Actions 的 Project metrics，部署完成后自动刷新")
                 .accessibilityIdentifier("metrics-run-workflow")
             }
+            Button { exporting = true } label: {
+                Label("导出", systemImage: "square.and.arrow.up")
+            }
+            .keyboardShortcut("e", modifiers: [.command, .shift])
+            .accessibilityIdentifier("metrics-export")
             Button {
                 Task { await model.refreshAll() }
             } label: {

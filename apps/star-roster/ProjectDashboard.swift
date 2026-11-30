@@ -65,7 +65,8 @@ struct ProjectDashboard: View {
             sidebar
             Divider()
             ZStack {
-                MetricsPage(module: dashboard.module, refreshID: refreshID, timeZone: timeZone)
+                MetricsPage(module: dashboard.module, refreshID: refreshID, timeZone: timeZone,
+                            boundaryCounts: ProjectMetrics.boundaryCounts(in: roster))
                     .opacity(dashboard.module.isWeb ? 1 : 0)
                     .allowsHitTesting(dashboard.module.isWeb)
                     .accessibilityHidden(!dashboard.module.isWeb)
@@ -137,12 +138,19 @@ private struct MetricsPage: NSViewRepresentable {
     let module: MetricsModule
     let refreshID: Int
     let timeZone: MetricsTimeZone
+    let boundaryCounts: [String: ProjectMetrics.BoundaryCount]
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeNSView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
+        if let url = Bundle.main.url(forResource: "MetricsCharts", withExtension: "js"),
+           let source = try? String(contentsOf: url, encoding: .utf8) {
+            configuration.userContentController.addUserScript(
+                WKUserScript(source: source, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
+            )
+        }
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = context.coordinator
         view.allowsMagnification = true
@@ -154,6 +162,8 @@ private struct MetricsPage: NSViewRepresentable {
         let coordinator = context.coordinator
         let moduleChanged = coordinator.module != module && module.isWeb
         let timeZoneChanged = coordinator.timeZone != timeZone
+        let boundariesChanged = coordinator.boundaryCounts != boundaryCounts
+        coordinator.boundaryCounts = boundaryCounts
         if module.isWeb { coordinator.module = module }
         coordinator.timeZone = timeZone
         if coordinator.refreshID != refreshID {
@@ -161,8 +171,9 @@ private struct MetricsPage: NSViewRepresentable {
             coordinator.load(view)
         } else if moduleChanged {
             coordinator.changeModule(in: view)
-        } else if timeZoneChanged {
-            coordinator.applyTimeZone(in: view)
+        } else {
+            if timeZoneChanged { coordinator.applyTimeZone(in: view) }
+            if boundariesChanged { coordinator.applyBoundaryCounts(in: view) }
         }
     }
 
@@ -173,6 +184,21 @@ private struct MetricsPage: NSViewRepresentable {
         var module = MetricsModule.summary
         var refreshID: Int?
         var timeZone = MetricsTimeZone.beijing
+        var boundaryCounts: [String: ProjectMetrics.BoundaryCount] = [:]
+
+        private var chartBoundaries: [String: [String: Any]] {
+            boundaryCounts.mapValues {
+                ["sampleTime": $0.sampledAt.timeIntervalSince1970,
+                 "sampleCount": $0.sampleCount, "settledCount": $0.settledCount]
+            }
+        }
+
+        func applyBoundaryCounts(in view: WKWebView) {
+            guard pendingNavigation == nil, source != .status else { return }
+            view.callAsyncJavaScript("window.setStarRosterBoundaryCounts?.(counts);",
+                                     arguments: ["counts": chartBoundaries], in: nil, in: .page,
+                                     completionHandler: nil)
+        }
         private var source = PageSource.hosted
         private var pendingNavigation: WKNavigation?
         private var pageRevision = 0
@@ -330,6 +356,7 @@ private struct MetricsPage: NSViewRepresentable {
                         apply(child, isModel ? child !== impact && child !== summaryControls : child === impact);
                     }
                 }
+                window.setStarRosterBoundaryCounts?.(counts, false);
                 window.setMetricsTimeZone(zone);
                 if (isPreview) {
                     let note = document.getElementById('star-app-preview-note');
@@ -353,10 +380,11 @@ private struct MetricsPage: NSViewRepresentable {
                 ]) {
                     if (typeof draw === 'function') draw();
                 }
+                window.refreshStarRosterCharts?.();
                 window.scrollTo(0, 0);
                 return true;
                 """, arguments: ["sections": sections, "isModel": isModel, "isPreview": isPreview,
-                                  "zone": timeZone.rawValue],
+                                  "zone": timeZone.rawValue, "counts": chartBoundaries],
                 in: nil, in: .page) {
                 [weak self, weak view] result in
                 guard let self, let view, self.module == selected, self.pageRevision == revision else { return }

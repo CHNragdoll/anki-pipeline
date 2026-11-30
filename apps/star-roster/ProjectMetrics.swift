@@ -72,8 +72,42 @@ struct ProjectMetrics: Decodable {
 
     static func fullTime(_ date: Date) -> String { "\(dayKey(date)) \(showTime(date))" }
 
+    struct BoundaryCount: Equatable {
+        let sampledAt: Date
+        let sampleCount: Int
+        let settledCount: Int
+
+        func matches(_ reading: Reading) -> Bool {
+            reading.count == sampleCount && abs(reading.collectedAt.timeIntervalSince(sampledAt)) < 10
+        }
+    }
+
+    static func boundaryCounts(in roster: Roster?) -> [String: BoundaryCount] {
+        let snapshots = roster?.snapshots ?? []
+        var result: [String: BoundaryCount] = [:]
+        for (before, after) in zip(snapshots, snapshots.dropFirst()) {
+            guard let baseline = before.users?.count, let current = after.users?.count,
+                  let changes = after.changes, changes.previousAt == before.collectedAt,
+                  changes.removed.isEmpty, !changes.added.isEmpty,
+                  current == baseline + changes.added.count,
+                  let following = metricsCalendar.date(byAdding: .day, value: 1, to: before.collectedAt),
+                  dayKey(following) == dayKey(after.collectedAt) else { continue }
+            let times = changes.added.compactMap(\.starredAt)
+            guard times.count == changes.added.count,
+                  times.allSatisfy({ $0 > before.collectedAt && $0 <= after.collectedAt }) else { continue }
+            let key = dayKey(before.collectedAt)
+            let lateAdditions = times.count { dayKey($0) == key }
+            if lateAdditions > 0 {
+                result[key] = BoundaryCount(sampledAt: before.collectedAt,
+                                            sampleCount: baseline, settledCount: baseline + lateAdditions)
+            }
+        }
+        return result
+    }
+
     func reconciliation(with roster: Roster?) -> [DayReconciliation] {
         let readings = history.starsBeijing
+        let boundaries = Self.boundaryCounts(in: roster)
         let first = roster?.snapshots.first
         let originalDay = first.map { Self.dayKey($0.collectedAt) }
         let events = Dictionary(grouping: roster?.events.filter { $0.exactTime != nil || !$0.added } ?? []) {
@@ -82,10 +116,16 @@ struct ProjectMetrics: Decodable {
         let snapshots = Dictionary(grouping: roster?.snapshots ?? []) { Self.dayKey($0.collectedAt) }
         return readings.keys.sorted(by: >).map { key in
             let reading = readings[key]!
-            let previous = metricsCalendar.date(byAdding: .day, value: -1, to: reading.collectedAt)
-                .flatMap { readings[Self.dayKey($0)] }
+            let previousKey = metricsCalendar.date(byAdding: .day, value: -1, to: reading.collectedAt)
+                .map(Self.dayKey)
+            let previous = previousKey.flatMap { readings[$0] }
+            let beforeCorrection = previous.flatMap { sample in
+                previousKey.flatMap { boundaries[$0] }.flatMap { $0.matches(sample) ? $0.settledCount : nil }
+            }
+            let afterCorrection = boundaries[key].flatMap { $0.matches(reading) ? $0.settledCount : nil }
             let dayEvents = events[key] ?? []
             return DayReconciliation(date: key, before: previous, after: reading, baseline: originalDay == key ? first : nil,
+                                     beforeCorrection: beforeCorrection, afterCorrection: afterCorrection,
                                      hasRoster: originalDay.map { key >= $0 } ?? false,
                                      samples: snapshots[key] ?? [], additions: dayEvents.filter(\.added),
                                      removals: dayEvents.filter { !$0.added })
@@ -98,12 +138,15 @@ struct DayReconciliation: Identifiable {
     let before: ProjectMetrics.Reading?
     let after: ProjectMetrics.Reading
     let baseline: Snapshot?
+    let beforeCorrection: Int?
+    let afterCorrection: Int?
     let hasRoster: Bool
     let samples: [Snapshot]
     let additions: [StarEvent]
     let removals: [StarEvent]
     var id: String { date }
-    var net: Int? { before.map { after.count - $0.count } }
+    var sampledNetChange: Int? { before.map { after.count - $0.count } }
+    var net: Int? { before.map { (afterCorrection ?? after.count) - (beforeCorrection ?? $0.count) } }
     var isToday: Bool { date == ProjectMetrics.dayKey(Date()) }
     var cancellationWindow: String? {
         guard let before, let baseline, before.count == baseline.users?.count,
@@ -159,7 +202,7 @@ struct ReconciliationView: View {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         Text("Star 日净增核对").font(.title2.weight(.semibold))
                             .accessibilityAddTraits(.isHeader)
-                        Text("北京时间 · 模型实测值取相邻两天最后一次公开采样的 Star 总数之差。名单快照可确认加星时间及发现取消的时间范围。")
+                        Text("北京时间 · 以相邻两天的末次采样核算，并按可核实的加星时间修正跨午夜归属。")
                             .font(.subheadline).foregroundStyle(.secondary)
                         if let error = model.error {
                             Label(error, systemImage: "exclamationmark.circle").font(.caption)
@@ -220,6 +263,10 @@ private struct DayReconciliationRow: View {
                 }
             }
             Text(publicReading).foregroundStyle(.secondary).font(.caption)
+            if day.beforeCorrection != nil || day.afterCorrection != nil, let before = day.before {
+                Text("按加星时间修正日界：\(day.beforeCorrection ?? before.count) → \(day.afterCorrection ?? day.after.count)")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if day.hasRoster || !day.additions.isEmpty {
                 Text(archiveSummary).font(.caption)
             }
