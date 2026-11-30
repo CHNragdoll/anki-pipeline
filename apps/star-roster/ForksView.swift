@@ -138,6 +138,16 @@ struct ForksView: View {
                 Text("Fork").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Text("北京时间 · 当前列表来自 GitHub，历史总数来自 Action 逐次采样。")
                     .font(.subheadline).foregroundStyle(.secondary)
+                if let history = model.history, !history.totals.isEmpty {
+                    group("Fork 数量趋势") {
+                        let latest = Dictionary(grouping: history.totals) { ProjectMetrics.dayKey($0.collectedAt) }
+                        let daily = latest.keys.sorted().compactMap { day in
+                            latest[day]?.first.map { AcquisitionTrend.Point(date: day, primary: $0.forks, secondary: nil) }
+                        }
+                        Text("北京时间每日末次采样").font(.caption).foregroundStyle(.secondary)
+                        AcquisitionTrend(points: daily, primary: "Fork 数量")
+                    }
+                }
                 group("当前公开 Fork") {
                     if let forks = model.forks {
                         if forks.isEmpty { Text("暂无公开 Fork。") }
@@ -198,13 +208,15 @@ struct ForksView: View {
                             Text("\(history.missing) 份归档读取失败或名单不完整。")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
-                        ForEach(history.totals) { sample in
-                            HStack {
-                                Text(ProjectMetrics.fullTime(sample.collectedAt))
-                                Spacer()
-                                Text("\(sample.forks) 个")
+                        DisclosureGroup("查看逐次采样") {
+                            ForEach(history.totals) { sample in
+                                HStack {
+                                    Text(ProjectMetrics.fullTime(sample.collectedAt))
+                                    Spacer()
+                                    Text("\(sample.forks) 个")
+                                }
+                                .font(.subheadline.monospacedDigit())
                             }
-                            .font(.subheadline.monospacedDigit())
                         }
                     }
                 }

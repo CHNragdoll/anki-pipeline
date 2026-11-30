@@ -61,6 +61,7 @@ private final class RosterModel: ObservableObject {
     private let archive = Archive()
 
     func refreshAll() async {
+        ActivityLog.shared.record("刷新", "开始刷新项目数据和 Star 名单。")
         projectRefreshID += 1
         gitHistory.syncOrigin(refreshID: projectRefreshID)
         await refresh()
@@ -73,22 +74,27 @@ private final class RosterModel: ObservableObject {
         workflowSnapshot = nil
         workflowResult = nil
         workflowStatus = "正在请求 GitHub Actions…"
+        ActivityLog.shared.record("采集", "正在提交采集请求。")
         defer { workflowActive = false }
 
         let runID: Int64
         do {
             runID = try await MetricsWorkflow.dispatch()
         } catch MetricsWorkflow.RequestError.missingCLI {
+            ActivityLog.shared.record("采集", "未找到 GitHub CLI。")
             workflowStatus = "未找到 GitHub CLI（gh）。"
             return
         } catch MetricsWorkflow.RequestError.noRunID {
             workflowStatus = "GitHub 已接受请求，但未返回运行编号。请在运行记录中查看。"
+            ActivityLog.shared.record("采集", "GitHub 已接受请求，未返回运行编号。")
             return
         } catch {
+            ActivityLog.shared.record("采集", "采集请求失败。错误代码 \((error as NSError).code)。")
             workflowStatus = "无法确认采集请求。请先查看运行记录，并检查 GitHub 登录和权限。"
             return
         }
 
+        ActivityLog.shared.record("采集", "GitHub 已接受请求。运行 ID \(runID)。")
         await followWorkflow(runID, refreshIfComplete: true)
     }
 
@@ -115,6 +121,9 @@ private final class RosterModel: ObservableObject {
                 let progress = snapshot.progress
                 workflowStatus = progress.message
                 if case .finished(let conclusion, _) = progress {
+                    if observedRunning {
+                        ActivityLog.shared.record("采集", "运行 ID \(runID) · \(progress.resultLabel ?? "已结束")")
+                    }
                     async let details = MetricsWorkflow.resultDetails(runID: runID, checkRunIDs: snapshot.checkRunIDs)
                     if conclusion == "success", observedRunning {
                         workflowStatus = "采集和部署已完成，正在刷新项目数据。"
@@ -137,6 +146,7 @@ private final class RosterModel: ObservableObject {
             }
         }
         workflowStatus = "等待超时，GitHub 可能仍在运行。请查看运行记录。"
+        ActivityLog.shared.record("采集", "等待运行 ID \(runID) 超时。")
     }
 
     func refresh() async {
@@ -146,8 +156,10 @@ private final class RosterModel: ObservableObject {
         do {
             roster = try await archive.load()
             error = nil
+            ActivityLog.shared.record("刷新", "已读取 Star 名单。")
         } catch {
             if error is CancellationError { return }
+            ActivityLog.shared.record("刷新", "读取 Star 名单失败。错误代码 \((error as NSError).code)。")
             self.error = (error as? RosterError)?.errorDescription ?? "读取归档失败，请检查网络后刷新。"
         }
     }
@@ -156,6 +168,8 @@ private final class RosterModel: ObservableObject {
 struct RosterView: View {
     @StateObject private var model = RosterModel()
     @AppStorage("metricsTimeZone") private var timeZone = MetricsTimeZone.beijing
+    @ExportState private var exporting = false
+    @ExportState private var showingLog = false
 
     private var clock: Date.VerbatimFormatStyle { timeZone.clock }
     private var day: Date.VerbatimFormatStyle { timeZone.day }
@@ -194,6 +208,8 @@ struct RosterView: View {
             }
         }
         .background(canvas)
+        .sheet(isPresented: $exporting) { MetricsExportView(timeZone: timeZone) }
+        .sheet(isPresented: $showingLog) { ActivityLogView(timeZone: timeZone) }
         .task { await model.refresh() }
         .onChange(of: model.tab) { _, tab in
             if tab == .project { Task { await model.restoreWorkflow() } }
@@ -230,6 +246,7 @@ struct RosterView: View {
             .fixedSize()
             if model.tab == .project {
                 Button {
+                    ActivityLog.shared.record("采集", "点击立即采集。")
                     Task { await model.runMetricsWorkflow() }
                 } label: {
                     Label("立即采集", systemImage: "play.circle")
@@ -239,6 +256,15 @@ struct RosterView: View {
                 .help("运行 GitHub Actions 的 Project metrics，部署完成后自动刷新")
                 .accessibilityIdentifier("metrics-run-workflow")
             }
+            Button { showingLog = true } label: {
+                Label("日志", systemImage: "list.bullet.rectangle")
+            }
+            .accessibilityIdentifier("star-activity-log")
+            Button { exporting = true } label: {
+                Label("导出", systemImage: "square.and.arrow.up")
+            }
+            .keyboardShortcut("e", modifiers: [.command, .shift])
+            .accessibilityIdentifier("metrics-export")
             Button {
                 Task { await model.refreshAll() }
             } label: {

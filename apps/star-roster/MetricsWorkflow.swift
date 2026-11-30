@@ -167,10 +167,44 @@ struct MetricsWorkflow {
         return decoder
     }
 
-    enum RequestError: Error {
+    enum RequestError: LocalizedError {
         case missingCLI
-        case rejected
+        case http(Int)
+        case timeout
+        case transport
+        case cliFailure(Int32)
         case noRunID
+
+        var errorDescription: String? {
+            switch self {
+            case .missingCLI: "未找到 GitHub CLI（gh）。"
+            case .http(let status): "GitHub 返回 HTTP \(status)。"
+            case .timeout: "GitHub 请求超过 30 秒。"
+            case .transport: "连接 GitHub 失败。"
+            case .cliFailure(let status): "GitHub CLI 请求失败（退出码 \(status)）。"
+            case .noRunID: "GitHub 已接受请求，但未返回运行编号。"
+            }
+        }
+
+        var isTransient: Bool {
+            switch self {
+            case .timeout, .transport: true
+            case .http(let status): status == 408 || status == 429 || (500...599).contains(status)
+            default: false
+            }
+        }
+
+        static func fromCLI(status: Int32, reason: Process.TerminationReason, stderr: String) -> Self {
+            if reason == .uncaughtSignal { return .timeout }
+            if let match = stderr.firstMatch(of: #/HTTP ([1-5][0-9]{2})/#),
+               let code = Int(match.1) { return .http(code) }
+            let message = stderr.lowercased()
+            if ["dial tcp", "lookup ", "timeout", "timed out", "connection reset", "connection refused",
+                "network is unreachable", "unexpected eof", ": eof", "tls handshake"].contains(where: message.contains) {
+                return .transport
+            }
+            return .cliFailure(status)
+        }
     }
 
     private struct DispatchResponse: Decodable {
@@ -317,13 +351,14 @@ struct MetricsWorkflow {
             }
             let process = Process()
             let output = Pipe()
+            let errors = Pipe()
             process.executableURL = URL(fileURLWithPath: gh)
             process.arguments = ["api", "--hostname", "github.com"] + arguments
             var environment = ProcessInfo.processInfo.environment
             environment["GH_PROMPT_DISABLED"] = "1"
             process.environment = environment
             process.standardOutput = output
-            process.standardError = FileHandle.nullDevice
+            process.standardError = errors
             process.standardInput = FileHandle.nullDevice
             try process.run()
             let timeout = DispatchWorkItem {
@@ -331,10 +366,127 @@ struct MetricsWorkflow {
             }
             DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 30, execute: timeout)
             defer { timeout.cancel() }
+            let readErrors = Task.detached(priority: .utility) {
+                errors.fileHandleForReading.readDataToEndOfFile()
+            }
             let data = output.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()
-            guard process.terminationStatus == 0 else { throw RequestError.rejected }
+            let stderr = await readErrors.value
+            guard process.terminationStatus == 0 else {
+                throw RequestError.fromCLI(status: process.terminationStatus, reason: process.terminationReason,
+                                           stderr: String(decoding: stderr, as: UTF8.self))
+            }
             return data
         }.value
+    }
+}
+
+extension MetricsWorkflow {
+    static func exportRuns(in range: MetricsExportRange, report: MetricsExport.Progress) async throws
+        -> (runs: [MetricsExport.Object], errors: [String]) {
+        let endpoint = "repos/\(repository)/actions/workflows/\(workflow)/runs"
+        let base = "repos/\(repository)/actions/runs"
+        let suffix: String
+        if let start = range.start {
+            let last = range.end.addingTimeInterval(-1)
+            suffix = "&created=\(start.ISO8601Format())..\(last.ISO8601Format())"
+        } else {
+            suffix = ""
+        }
+        let data = try await exportRequest(["--paginate", "--slurp", "\(endpoint)?per_page=100\(suffix)"])
+        let pages = try exportPages(data)
+        guard let total = pages.first?["total_count"] as? Int else { throw RequestError.noRunID }
+        let candidates = pages.flatMap { $0["workflow_runs"] as? [MetricsExport.Object] ?? [] }
+        var errors = total > candidates.count ? ["GitHub 仅返回 \(candidates.count) / \(total) 条采集运行。请缩小日期范围。"] : []
+        var available: [(Int64, MetricsExport.Object)] = []
+        for run in candidates {
+            guard let id = run["id"] as? Int64, let created = run["created_at"] as? String,
+                  let date = MetricsExport.date(created) else {
+                errors.append("存在缺少运行编号或创建时间的记录。")
+                continue
+            }
+            if range.includes(date) { available.append((id, run)) }
+        }
+        var rows: [MetricsExport.Object] = []
+        for start in stride(from: 0, to: available.count, by: 6) {
+            try Task.checkCancellation()
+            let end = min(start + 6, available.count)
+            await report("正在读取采集运行 \(start) / \(available.count)…")
+            let batch = try await withThrowingTaskGroup(of: (Int, MetricsExport.Object, [String]).self) { group in
+                for index in start..<end {
+                    let (id, run) = available[index]
+                    group.addTask {
+                        let result = try await exportRun(run, id: id, endpoint: base)
+                        return (index, result.0, result.1)
+                    }
+                }
+                var result: [(Int, MetricsExport.Object, [String])] = []
+                for try await row in group { result.append(row) }
+                return result.sorted { $0.0 < $1.0 }
+            }
+            for (_, row, issues) in batch {
+                rows.append(row)
+                errors.append(contentsOf: issues)
+            }
+        }
+        return (rows, errors)
+    }
+
+    private static func exportRun(_ run: MetricsExport.Object, id: Int64, endpoint base: String) async throws
+        -> (MetricsExport.Object, [String]) {
+        var errors: [String] = []
+        var output = run
+        let attemptCount = max(run["run_attempt"] as? Int ?? 1, 1)
+        var attempts: [MetricsExport.Object] = []
+        for attempt in 1...attemptCount {
+            try Task.checkCancellation()
+            var entry: MetricsExport.Object = ["attempt": attempt]
+            do {
+                let pages = try await exportPages(exportRequest([
+                    "--paginate", "--slurp", "\(base)/\(id)/attempts/\(attempt)/jobs?per_page=100"
+                ]))
+                var jobs = pages.flatMap { $0["jobs"] as? [MetricsExport.Object] ?? [] }
+                for index in jobs.indices {
+                    try Task.checkCancellation()
+                    guard let jobID = jobs[index]["id"] as? Int64 else { continue }
+                    do {
+                        let data = try await exportRequest(["--paginate", "--slurp",
+                            "repos/\(repository)/check-runs/\(jobID)/annotations?per_page=100"])
+                        guard let notes = try JSONSerialization.jsonObject(with: data) as? [[MetricsExport.Object]]
+                        else { throw RequestError.noRunID }
+                        jobs[index]["annotations"] = notes.flatMap { $0 }
+                    } catch is CancellationError { throw CancellationError() }
+                    catch { errors.append("运行 \(id)，任务 \(jobID) 的 Annotations：\(error.localizedDescription)") }
+                }
+                entry["jobs"] = jobs
+            } catch is CancellationError { throw CancellationError() }
+            catch { errors.append("运行 \(id)，第 \(attempt) 次的任务：\(error.localizedDescription)") }
+            attempts.append(entry)
+        }
+        output["export_attempts"] = attempts
+        do {
+            let pages = try await exportPages(exportRequest(["--paginate", "--slurp", "\(base)/\(id)/artifacts?per_page=100"]))
+            output["artifacts"] = pages.flatMap { $0["artifacts"] as? [MetricsExport.Object] ?? [] }
+        } catch is CancellationError { throw CancellationError() }
+        catch { errors.append("运行 \(id) 的产物：\(error.localizedDescription)") }
+        return (output, errors)
+    }
+
+    private static func exportRequest(_ arguments: [String]) async throws -> Data {
+        for delay in [1, 3] {
+            try Task.checkCancellation()
+            do { return try await request(arguments) }
+            catch let error as RequestError where error.isTransient {
+                try await Task.sleep(for: .seconds(delay))
+            }
+        }
+        try Task.checkCancellation()
+        return try await request(arguments)
+    }
+
+    private static func exportPages(_ data: Data) throws -> [MetricsExport.Object] {
+        guard let pages = try JSONSerialization.jsonObject(with: data) as? [MetricsExport.Object]
+        else { throw RequestError.noRunID }
+        return pages
     }
 }

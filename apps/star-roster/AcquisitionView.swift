@@ -1,7 +1,10 @@
+import Charts
 import SwiftUI
 import UniformTypeIdentifiers
 
-private struct GoogleReport: Decodable {
+private typealias AcquisitionState<Value> = SwiftUI.State<Value>
+
+struct GoogleReport: Decodable {
     struct SearchRow: Decodable {
         let keys: [String]
         let clicks: Int
@@ -34,8 +37,13 @@ private struct GoogleReport: Decodable {
     let analyticsError: String?
     let error: String?
     let ok: Bool?
+    let authorizationRequired: Bool?
 
     static func read(_ arguments: [String]) async throws -> Self {
+        try JSONDecoder().decode(Self.self, from: await data(arguments))
+    }
+
+    static func data(_ arguments: [String]) async throws -> Data {
         try await Task.detached(priority: .utility) {
             guard let helper = Bundle.main.url(forResource: "google_reports", withExtension: "py") else {
                 throw CocoaError(.fileNoSuchFile)
@@ -51,7 +59,7 @@ private struct GoogleReport: Decodable {
             let data = pipe.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()
             guard process.terminationStatus == 0 else { throw CocoaError(.executableLoad) }
-            return try JSONDecoder().decode(Self.self, from: data)
+            return data
         }.value
     }
 }
@@ -123,12 +131,12 @@ private final class AcquisitionModel: ObservableObject {
         googleError = google?.error ?? (google == nil ? "无法启动或读取本地 Google 报表工具。" : nil)
     }
 
-    func connect(file: URL, property: String) async {
+    func connect(file: URL? = nil, property: String) async {
         guard !connecting else { return }
         connecting = true
         defer { connecting = false }
         do {
-            let response = try await GoogleReport.read(["connect", file.path])
+            let response = try await GoogleReport.read(file.map { ["connect", $0.path] } ?? ["reconnect"])
             guard response.ok == true else {
                 googleError = response.error ?? "Google 授权未完成。"
                 return
@@ -167,7 +175,6 @@ struct AcquisitionView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("搜索与下载").font(.title2.bold())
                 controls
-                githubCard
                 searchCard
                 analyticsCard
                 downloadsCard
@@ -183,17 +190,22 @@ struct AcquisitionView: View {
     private var controls: some View {
         card("数据源与筛选") {
             HStack {
-                Button("连接 Google") {
-                    let panel = NSOpenPanel()
-                    panel.allowedContentTypes = [.json]
-                    panel.message = "选择 Google Cloud 下载的桌面应用 OAuth 客户端 JSON"
-                    panel.begin { response in
-                        if response == .OK, let url = panel.url {
-                            Task { await model.connect(file: url, property: property) }
+                if model.google?.authorizationRequired == true {
+                    Button("重新连接 Google") { Task { await model.connect(property: property) } }
+                        .disabled(model.connecting || model.loading)
+                } else {
+                    Button("连接 Google") {
+                        let panel = NSOpenPanel()
+                        panel.allowedContentTypes = [.json]
+                        panel.message = "选择 Google Cloud 下载的桌面应用 OAuth 客户端 JSON"
+                        panel.begin { response in
+                            if response == .OK, let url = panel.url {
+                                Task { await model.connect(file: url, property: property) }
+                            }
                         }
                     }
+                    .disabled(model.connecting || model.loading)
                 }
-                .disabled(model.connecting || model.loading)
                 TextField("GA4 Property ID", text: $property).frame(maxWidth: 165)
                 Button("读取数据") { Task { await model.refresh(property: property) } }
                     .disabled(model.loading || model.connecting)
@@ -201,6 +213,7 @@ struct AcquisitionView: View {
             }
             if model.connecting { Text("请在浏览器完成 Google 只读授权。").foregroundStyle(.secondary) }
             if let error = model.googleError { Text(error).foregroundStyle(.secondary) }
+            if let error = model.githubError { Text(error).foregroundStyle(.secondary) }
             HStack {
                 Picker("范围", selection: $model.range) {
                     ForEach([7, 28, 90], id: \.self) { Text("近 \($0) 天").tag($0) }
@@ -232,25 +245,6 @@ struct AcquisitionView: View {
         }
     }
 
-    private var githubCard: some View {
-        card("GitHub 仓库流量") {
-            if let github = model.github {
-                let selected = days.filter(inDate)
-                if !selected.contains(where: { github.history.views[$0] != nil || github.history.clones[$0] != nil }) {
-                    Text("所选日期暂无已采集数据。").foregroundStyle(.secondary)
-                }
-                ForEach(selected.filter { github.history.views[$0] != nil || github.history.clones[$0] != nil }, id: \.self) { day in
-                    let views = github.history.views[day]
-                    let clones = github.history.clones[day]
-                    row(day, "浏览 \(show(views?.count)) · 访客 \(show(views?.uniques)) · 克隆 \(show(clones?.count)) · 独立克隆 \(show(clones?.uniques))")
-                }
-            } else if let error = model.githubError {
-                Text(error).foregroundStyle(.secondary)
-            }
-            Link("仓库来源网站与热门页面快照", destination: sectionURL("popular-traffic"))
-        }
-    }
-
     private var searchCard: some View {
         card("Google Search Console") {
             if let search = model.google?.search {
@@ -264,16 +258,27 @@ struct AcquisitionView: View {
                     let rate = impressions > 0 ? Double(clicks) / Double(impressions) : 0
                     Text("\(clicks) 次点击 · \(impressions) 次展示 · 点击率 \(rate.formatted(.percent.precision(.fractionLength(1))))")
                 }
-                Text("落地页").fontWeight(.semibold)
-                ForEach(Array(search.pages.filter { matchesSearch($0) }.sorted { $0.clicks > $1.clicks }.enumerated()), id: \.offset) { _, entry in
-                    if let page = entry.keys.dropFirst().first { row("\(entry.keys[0]) · \(path(page))", searchSummary(entry)) }
+                let daily = Dictionary(grouping: totals) { $0.keys.first ?? "" }
+                let trend = daily.keys.filter { !$0.isEmpty }.sorted().map { date in
+                    let rows = daily[date, default: []]
+                    return AcquisitionTrend.Point(date: date, primary: rows.reduce(0) { $0 + $1.impressions },
+                                                  secondary: rows.reduce(0) { $0 + $1.clicks })
                 }
-                Text("搜索词与落地页").fontWeight(.semibold)
-                let queries = search.queries.filter { matchesSearch($0) }.sorted { $0.clicks > $1.clicks }
-                if queries.isEmpty { Text("Google 暂无可返回的查询词明细。").foregroundStyle(.secondary) }
-                ForEach(Array(queries.enumerated()), id: \.offset) { _, entry in
-                    if entry.keys.count == 3 {
-                        row("\(entry.keys[0]) · \(entry.keys[2]) · \(path(entry.keys[1]))", searchSummary(entry))
+                if trend.count > 1 {
+                    AcquisitionTrend(points: trend, primary: "展示", secondary: "点击")
+                }
+                DisclosureGroup("落地页与搜索词明细") {
+                    Text("落地页").fontWeight(.semibold)
+                    ForEach(Array(search.pages.filter { matchesSearch($0) }.sorted { $0.clicks > $1.clicks }.enumerated()), id: \.offset) { _, entry in
+                        if let page = entry.keys.dropFirst().first { row("\(entry.keys[0]) · \(path(page))", searchSummary(entry)) }
+                    }
+                    Text("搜索词与落地页").fontWeight(.semibold)
+                    let queries = search.queries.filter { matchesSearch($0) }.sorted { $0.clicks > $1.clicks }
+                    if queries.isEmpty { Text("Google 暂无可返回的查询词明细。").foregroundStyle(.secondary) }
+                    ForEach(Array(queries.enumerated()), id: \.offset) { _, entry in
+                        if entry.keys.count == 3 {
+                            row("\(entry.keys[0]) · \(entry.keys[2]) · \(path(entry.keys[1]))", searchSummary(entry))
+                        }
                     }
                 }
             } else if let error = model.google?.searchError {
@@ -294,10 +299,18 @@ struct AcquisitionView: View {
                     Text("所选范围暂无已采集的点击事件。").foregroundStyle(.secondary)
                 } else {
                     Text("属性时区 \(analytics.timezone ?? "由 GA4 属性决定")")
-                    let labels = Dictionary(uniqueKeysWithValues: (model.github?.downloadSlots ?? []).map { ($0.id, $0.label) })
-                    ForEach(Array(records.sorted { ($0.day, $0.count) > ($1.day, $1.count) }.enumerated()), id: \.offset) { _, entry in
-                        row("\(entry.day) · \(entry.page) · \(labels[entry.slot] ?? entry.slot)", "\(entry.count) 次")
+                    let daily = Dictionary(grouping: records, by: \.day)
+                    let trend = daily.keys.sorted().map { date in
+                        AcquisitionTrend.Point(date: date, primary: daily[date, default: []].reduce(0) { $0 + $1.count },
+                                               secondary: nil)
                     }
+                    AcquisitionTrend(points: trend, primary: "下载按钮点击", bars: true)
+                    DisclosureGroup("查看落地页与下载栏目的点击明细") {
+                        let labels = Dictionary(uniqueKeysWithValues: (model.github?.downloadSlots ?? []).map { ($0.id, $0.label) })
+                        ForEach(Array(records.sorted { ($0.day, $0.count) > ($1.day, $1.count) }.enumerated()), id: \.offset) { _, entry in
+                            row("\(entry.day) · \(entry.page) · \(labels[entry.slot] ?? entry.slot)", "\(entry.count) 次")
+                    }
+                }
                 }
             } else if let error = model.google?.analyticsError {
                 Text(error).foregroundStyle(.secondary)
@@ -312,8 +325,16 @@ struct AcquisitionView: View {
                 if model.day.isEmpty, let slot = slots.first, !model.slot.isEmpty {
                     Text("\(slot.label) · \(timeZone.label) · 各版本合计")
                         .foregroundStyle(.secondary)
-                    ForEach(points(slot).filter { days.contains($0.day) }.reversed(), id: \.day) { point in
-                        row(point.day, downloadSummary(point))
+                    let recent = points(slot).filter { days.contains($0.day) }
+                    if !recent.isEmpty {
+                        AcquisitionTrend(points: recent.sorted { $0.day < $1.day }.map {
+                            .init(date: $0.day, primary: $0.change, secondary: nil)
+                        }, primary: "较前一天变化", bars: true)
+                        DisclosureGroup("查看每日累计与变化") {
+                            ForEach(recent.reversed(), id: \.day) { point in
+                                row(point.day, downloadSummary(point))
+                            }
+                        }
                     }
                 } else {
                     let selectedDay = model.day.isEmpty ? days.first : model.day
@@ -373,5 +394,104 @@ struct AcquisitionView: View {
         let ctr = row.ctr.formatted(.percent.precision(.fractionLength(1)))
         let position = row.position.formatted(.number.precision(.fractionLength(1)))
         return "\(row.clicks) 点击 · \(row.impressions) 展示 · \(ctr) · 平均排名 \(position)"
+    }
+}
+
+struct AcquisitionTrend: View {
+    struct Point: Identifiable {
+        let date: String
+        let primary: Int?
+        let secondary: Int?
+        var id: String { date }
+    }
+
+    let points: [Point]
+    let primary: String
+    var secondary: String?
+    var bars = false
+    @AcquisitionState private var selection: String?
+
+    private func segments(for field: KeyPath<Point, Int?>) -> [String: Int] {
+        let calendar = Calendar(identifier: .gregorian)
+        let iso = Date.ISO8601FormatStyle().year().month().day().dateSeparator(.dash)
+        var segment = 0
+        var previous: Date?
+        var result: [String: Int] = [:]
+        for point in points {
+            let date = try? iso.parse(point.date)
+            if let previous, let date, calendar.dateComponents([.day], from: previous, to: date).day != 1 {
+                segment += 1
+            }
+            if point[keyPath: field] == nil { segment += 1 }
+            result[point.date] = segment
+            previous = date
+        }
+        return result
+    }
+
+    var body: some View {
+        let selected = points.first { $0.date == selection }
+        let primarySegments = segments(for: \.primary)
+        let secondarySegments = segments(for: \.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 14) {
+                Label(primary, systemImage: bars ? "chart.bar.fill" : "line.horizontal.rule")
+                    .foregroundStyle(Color.blue)
+                if let secondary {
+                    Label(secondary, systemImage: "line.dashed").foregroundStyle(Color.teal)
+                }
+                Spacer()
+                if let selected {
+                    Text([selected.date, "\(primary) \(selected.primary.map(String.init) ?? "—")",
+                          secondary.map { "\($0) \(selected.secondary.map(String.init) ?? "—")" }]
+                        .compactMap { $0 }.joined(separator: " · "))
+                        .monospacedDigit()
+                }
+            }
+            .font(.caption)
+            Chart {
+                ForEach(points) { point in
+                    if let count = point.primary {
+                        if bars {
+                            BarMark(x: .value("日期", point.date), y: .value(primary, count))
+                                .foregroundStyle(Color.blue)
+                        } else {
+                            LineMark(x: .value("日期", point.date), y: .value(primary, count),
+                                     series: .value("指标", "\(primary)-\(primarySegments[point.date, default: 0])"))
+                                .foregroundStyle(Color.blue)
+                            PointMark(x: .value("日期", point.date), y: .value(primary, count))
+                                .foregroundStyle(Color.blue).symbolSize(19)
+                        }
+                    }
+                    if let secondary, let count = point.secondary {
+                        LineMark(x: .value("日期", point.date), y: .value(secondary, count),
+                                 series: .value("指标", "\(secondary)-\(secondarySegments[point.date, default: 0])"))
+                            .foregroundStyle(Color.teal).lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 4]))
+                        PointMark(x: .value("日期", point.date), y: .value(secondary, count))
+                            .foregroundStyle(Color.teal).symbolSize(19)
+                    }
+                }
+                if let selection { RuleMark(x: .value("所选日期", selection)).foregroundStyle(.secondary.opacity(0.35)) }
+            }
+            .chartXScale(domain: points.map(\.date))
+            .chartYScale(domain: .automatic(includesZero: true))
+            .chartYAxis { AxisMarks(position: .leading) { AxisGridLine(); AxisValueLabel() } }
+            .chartXAxis {
+                AxisMarks(values: points.enumerated().filter { $0.offset % max(1, (points.count + 5) / 6) == 0 }.map(\.element.date)) { value in
+                    if let date = value.as(String.self) { AxisValueLabel { Text(date.suffix(5)) } }
+                }
+            }
+            .chartOverlay { proxy in
+                GeometryReader { geometry in
+                    Rectangle().fill(.clear).contentShape(Rectangle())
+                        .onContinuousHover { phase in
+                            guard case .active(let location) = phase, let anchor = proxy.plotFrame,
+                                  geometry[anchor].contains(location) else { selection = nil; return }
+                            selection = proxy.value(atX: location.x - geometry[anchor].minX)
+                        }
+                }
+            }
+            .frame(height: 228)
+        }
     }
 }

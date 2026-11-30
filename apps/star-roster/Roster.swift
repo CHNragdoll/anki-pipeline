@@ -110,7 +110,7 @@ struct Archive {
         .appendingPathComponent(".local/share/anki-pipeline/star-roster/passphrase")
     private let api = URL(string: "https://api.github.com/repos/CHNragdoll/anki-pipeline")!
     private let raw = URL(string: "https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics")!
-    private let session: URLSession = {
+    private static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 22
         config.timeoutIntervalForResource = 40
@@ -175,7 +175,7 @@ struct Archive {
     }
 
     func publicRun(path: String) async throws -> Data {
-        try await fetch(raw.appendingPathComponent(path))
+        try await archiveBytes(path: path)
     }
 
     func encryptedForkRun(path: String) async throws -> ForkSample {
@@ -183,6 +183,13 @@ struct Archive {
         guard let gpg = ["/opt/homebrew/bin/gpg", "/usr/local/bin/gpg", "/usr/local/MacGPG2/bin/gpg"]
             .first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { throw RosterError.noGPG }
         return try await read(path: path, gpg: gpg)
+    }
+
+    func encryptedExportRun(path: String) async throws -> Data {
+        guard FileManager.default.isReadableFile(atPath: key.path) else { throw RosterError.noKey }
+        guard let gpg = ["/opt/homebrew/bin/gpg", "/usr/local/bin/gpg", "/usr/local/MacGPG2/bin/gpg"]
+            .first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { throw RosterError.noGPG }
+        return try await decrypt(path: path, gpg: gpg)
     }
 
     private func authenticatedTree() throws -> Data {
@@ -207,7 +214,7 @@ struct Archive {
     }
 
     private func fetch(_ url: URL) async throws -> Data {
-        let (data, response) = try await session.data(from: url)
+        let (data, response) = try await Self.session.data(from: url)
         guard let response = response as? HTTPURLResponse else { throw RosterError.invalidResponse }
         if response.statusCode == 429 || response.value(forHTTPHeaderField: "x-ratelimit-remaining") == "0"
             && response.statusCode == 403 { throw RosterError.rateLimit }
@@ -236,24 +243,116 @@ struct Archive {
     }
 
     private func read<Entry: Decodable>(path: String, gpg: String) async throws -> Entry {
-        let encrypted = try await fetch(raw.appendingPathComponent(path))
-        let process = Process()
-        let input = Pipe()
-        let output = Pipe()
-        process.executableURL = URL(fileURLWithPath: gpg)
-        process.arguments = ["--quiet", "--batch", "--no-tty", "--pinentry-mode", "loopback",
-                             "--passphrase-file", key.path, "--decrypt"]
-        process.standardInput = input
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        DispatchQueue.global(qos: .utility).async {
-            defer { try? input.fileHandleForWriting.close() }
-            try? input.fileHandleForWriting.write(contentsOf: encrypted)
-        }
-        let plaintext = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw RosterError.decrypt }
+        let plaintext = try await decrypt(path: path, gpg: gpg)
         return try decoder().decode(Entry.self, from: plaintext)
+    }
+
+    private func archiveBytes(path: String, useCache: Bool = true) async throws -> Data {
+        try Task.checkCancellation()
+        let location = ArchiveFiles.location(path)
+        if useCache, let location, let data = try? Data(contentsOf: location), !data.isEmpty {
+            return data
+        }
+        let data = try await fetch(raw.appendingPathComponent(path))
+        if let location { ArchiveFiles.store(data, at: location) }
+        return data
+    }
+
+    private static let decryptedRuns: NSCache<NSString, NSData> = {
+        let cache = NSCache<NSString, NSData>()
+        cache.totalCostLimit = 16 * 1024 * 1024
+        return cache
+    }()
+
+    private func decrypt(path: String, gpg: String) async throws -> Data {
+        try Task.checkCancellation()
+        let immutable = ArchiveFiles.location(path) != nil
+        let cacheKey = path as NSString
+        if immutable, let cached = Self.decryptedRuns.object(forKey: cacheKey) {
+            return cached as Data
+        }
+        let encrypted = try await archiveBytes(path: path)
+        let plaintext: Data
+        do {
+            plaintext = try await Self.decrypt(encrypted, gpg: gpg, key: key)
+        } catch RosterError.decrypt {
+            guard immutable else { throw RosterError.decrypt }
+            let replacement = try await archiveBytes(path: path, useCache: false)
+            plaintext = try await Self.decrypt(replacement, gpg: gpg, key: key)
+        }
+        if immutable {
+            Self.decryptedRuns.setObject(plaintext as NSData, forKey: cacheKey, cost: plaintext.count)
+        }
+        return plaintext
+    }
+
+    private static let decryptQueue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.name = "StarRoster.decrypt"
+        queue.qualityOfService = .utility
+        queue.maxConcurrentOperationCount = 4
+        return queue
+    }()
+
+    private static let processWatchdog = DispatchQueue(label: "StarRoster.decrypt-watchdog", qos: .utility)
+
+    private static func decrypt(_ encrypted: Data, gpg: String, key: URL) async throws -> Data {
+        try Task.checkCancellation()
+        let plaintext: Data = try await withCheckedThrowingContinuation { continuation in
+            decryptQueue.addOperation {
+                continuation.resume(with: Result {
+                    let files = FileManager.default
+                    let directory = files.temporaryDirectory.appendingPathComponent("star-roster-\(UUID())", isDirectory: true)
+                    try files.createDirectory(at: directory, withIntermediateDirectories: false,
+                                              attributes: [.posixPermissions: 0o700])
+                    defer { try? files.removeItem(at: directory) }
+                    let input = directory.appendingPathComponent("archive.gpg")
+                    try encrypted.write(to: input)
+
+                    // GPG reads a complete encrypted file. No concurrent stdin writer
+                    // or plaintext file is needed while stdout is being drained.
+                    let process = Process()
+                    let output = Pipe()
+                    process.executableURL = URL(fileURLWithPath: gpg)
+                    process.arguments = ["--quiet", "--batch", "--no-tty", "--pinentry-mode", "loopback",
+                                         "--passphrase-file", key.path, "--decrypt", input.path]
+                    process.standardInput = FileHandle.nullDevice
+                    process.standardOutput = output
+                    process.standardError = FileHandle.nullDevice
+                    try process.run()
+                    let watchdog = DispatchWorkItem {
+                        if process.isRunning { process.terminate() }
+                    }
+                    processWatchdog.asyncAfter(deadline: .now() + 15, execute: watchdog)
+                    defer { watchdog.cancel() }
+                    let data = output.fileHandleForReading.readDataToEndOfFile()
+                    process.waitUntilExit()
+                    guard process.terminationStatus == 0 else { throw RosterError.decrypt }
+                    return data
+                })
+            }
+        }
+        try Task.checkCancellation()
+        return plaintext
+    }
+}
+
+/// Run files are immutable on the archive branch. Mutable latest pointers and the
+/// directory listing still go to GitHub so newly collected runs appear on export.
+private enum ArchiveFiles {
+    private static let root = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("local.anki-pipeline.star-roster/archive-v1", isDirectory: true)
+
+    static func location(_ path: String) -> URL? {
+        guard path.range(of: #"^runs/[0-9]+/[0-9]+/(snapshot\.json|stargazers\.json\.gpg|forks\.json\.gpg)$"#,
+                         options: .regularExpression) != nil else { return nil }
+        return root.appendingPathComponent(path)
+    }
+
+    static func store(_ data: Data, at url: URL) {
+        let files = FileManager.default
+        try? files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
+                                   attributes: [.posixPermissions: 0o700])
+        try? data.write(to: url, options: .atomic)
     }
 }

@@ -160,6 +160,23 @@ struct GitRepository {
         return candidate.standardizedFileURL
     }
 
+    func exportCommits(from start: Date?, through end: Date) throws -> [[String: Any]] {
+        let format = "%H%x00%P%x00%an%x00%aI%x00%cI%x00%D%x00%s%x00%b"
+        let raw = try git(["log", "--all", "HEAD", "-z", "--date-order",
+                           "--format=\(format)", "--"])
+        let fields = raw.split(separator: 0, omittingEmptySubsequences: false).dropLast()
+            .map { String(decoding: $0, as: UTF8.self) }
+        let iso = ISO8601DateFormatter()
+        return stride(from: 0, to: fields.count, by: 8).compactMap { index in
+            guard index + 7 < fields.count, let date = iso.date(from: fields[index + 4]),
+                  (start.map { date >= $0 } ?? true), date < end else { return nil }
+            return ["sha": fields[index], "parents": fields[index + 1].split(separator: " ").map(String.init),
+                    "author": fields[index + 2], "authored_at": fields[index + 3],
+                    "committed_at": fields[index + 4], "refs": fields[index + 5],
+                    "subject": fields[index + 6], "body": fields[index + 7]]
+        }
+    }
+
     func fetchOrigin() async throws {
         var environment = ProcessInfo.processInfo.environment
         environment["GIT_TERMINAL_PROMPT"] = "0"
