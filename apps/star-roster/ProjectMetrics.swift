@@ -82,6 +82,19 @@ struct ProjectMetrics: Decodable {
         }
     }
 
+    struct ForecastStarSample: Equatable {
+        let time: Date
+        let count: Int
+    }
+
+    static func forecastStarSamples(in roster: Roster?) -> [ForecastStarSample] {
+        guard let roster, let latest = roster.latest else { return [] }
+        let cutoff = latest.collectedAt.addingTimeInterval(-32 * 86_400)
+        return roster.snapshots.drop(while: { $0.collectedAt < cutoff }).compactMap { sample in
+            sample.users.map { ForecastStarSample(time: sample.collectedAt, count: $0.count) }
+        }
+    }
+
     static func boundaryCounts(in roster: Roster?) -> [String: BoundaryCount] {
         let snapshots = roster?.snapshots ?? []
         var result: [String: BoundaryCount] = [:]
