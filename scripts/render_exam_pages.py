@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Add the public exam download pages to the project-metrics Pages artifact."""
 from html import escape
+from html.parser import HTMLParser
 from pathlib import Path
 import json
 import os
 import re
 import shutil
 import sys
+import xml.etree.ElementTree as ET
 
 if __package__:
     from .project_download_slots import asset_links, readme_slots
@@ -44,6 +46,7 @@ WORKBOOK_NOTE = (
     "长题会减少同页题数或接续页。"
 )
 WORKBOOK_HELP = "199 和 396 写作沿用原尺寸作文格。打印时可选择对应纸型和 100% 实际大小。"
+SITEMAP_NAMESPACE = "http://www.sitemaps.org/schemas/sitemap/0.9"
 
 RELATED_EXAMS = {
     "math": f'数学 · <a href="{REPO}#math-downloads">历年真题 PDF 与 Anki</a>',
@@ -365,6 +368,42 @@ def instrument_downloads(output, readme, measurement_id):
         page.write_text(html.replace("</footer>", disclosure + "</footer>", 1))
 
 
+class SitemapPageMetadata(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.canonicals = []
+        self.noindex = False
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "link" and "canonical" in (attrs.get("rel") or "").lower().split():
+            self.canonicals.append(attrs.get("href"))
+        if tag == "meta" and (attrs.get("name") or "").lower() in {"robots", "googlebot"}:
+            directives = re.split(r"[,\s]+", (attrs.get("content") or "").lower())
+            self.noindex |= "noindex" in directives or "none" in directives
+
+
+def render_sitemaps(output):
+    urls = []
+    for route in (*PAGES, "answer-sheets", "workbooks"):
+        page = output / route / "index.html"
+        expected = f"{SITE}/{route}/"
+        metadata = SitemapPageMetadata()
+        metadata.feed(page.read_text(encoding="utf-8"))
+        metadata.close()
+        if metadata.canonicals != [expected] or metadata.noindex:
+            raise ValueError(f"{route}/ needs one indexable self-canonical URL: {expected}")
+        urls.append(expected)
+
+    urlset = ET.Element("urlset", xmlns=SITEMAP_NAMESPACE)
+    for url in urls:
+        ET.SubElement(ET.SubElement(urlset, "url"), "loc").text = url
+    ET.indent(urlset, space="  ")
+    xml = ET.tostring(urlset, encoding="utf-8", xml_declaration=True)
+    (output / "sitemap.xml").write_bytes(xml + b"\n")
+    (output / "sitemap.txt").write_text("\n".join(urls) + "\n", encoding="utf-8")
+
+
 def render(output, measurement_id=""):
     readme = (ROOT / "README.md").read_text()
     template = (ROOT / "scripts/exam_download_page.html").read_text()
@@ -415,15 +454,7 @@ def render(output, measurement_id=""):
     render_answer_sheets(output, readme, template)
     render_workbook_hub(output, books, template)
     instrument_downloads(output, readme, measurement_id)
-    sitemap_urls = [f"{SITE}/{subject}/" for subject in (*PAGES, "answer-sheets", "workbooks")]
-    xml_urls = "".join(f"  <url><loc>{url}</loc></url>\n" for url in sitemap_urls)
-    (output / "sitemap.xml").write_text(
-        '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        + xml_urls + '</urlset>\n',
-        encoding="utf-8",
-    )
-    (output / "sitemap.txt").write_text("\n".join(sitemap_urls) + "\n", encoding="utf-8")
+    render_sitemaps(output)
     for verification in (ROOT / "assets/pages-verification").glob("google*.html"):
         shutil.copyfile(verification, output / verification.name)
 
