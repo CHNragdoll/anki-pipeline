@@ -259,6 +259,8 @@ PDF 可直接打开，附编辑权限设置、数字签名和隐形来源水印�
 
 ## 考研英语历年真题（带答题卡）：PDF
 
+**2026-12-03 勘误更新** · 英语一、英语二带答题卡试卷已修复 5 套试卷中的 6 处跨页断句，包括 2011 年英语一 Text 3 的 Toyota Motor。 [更新公告](https://github.com/CHNragdoll/anki-pipeline/discussions/92)
+
 [英语固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/english-exams) · [英语下载专题](https://chnragdoll.github.io/anki-pipeline/english/)
 
 四款封面从左到右为英语一试卷（带答题卡）、英语一答案速查、英语二试卷（带答题卡）、英语二答案速查。双页截图展示目录、大纲、完形填空、答案表格，以及翻译和写作题面与答题卡。点击图片查看大图。
