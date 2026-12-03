@@ -394,7 +394,7 @@ PDF 可直接打开，附编辑权限设置、数字签名和隐形来源水印�
 
 **正文双页预览**
 
-[![2000 年 Text 2，左为第 9 页逐句手译，右为第 14 页真题与复盘](assets/english-pdf/english-hand-translation-spread.jpg)](assets/english-pdf/english-hand-translation-spread.jpg)
+[![左为 2025 年 Text 1 逐句手译，右为 2026 年 Text 2 真题与复盘](assets/english-pdf/english-hand-translation-spread.jpg)](assets/english-pdf/english-hand-translation-spread.jpg)
 
 ## 考研政治历年真题：网页与 Anki
 

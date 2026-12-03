@@ -411,7 +411,7 @@ def render_sitemaps(output):
 def english_hand_translation_preview(page):
     previews = {
         "cover-toc": "英语一手译本封面与双栏目录第一页",
-        "spread": "2000 年 Text 2，左为第 9 页逐句手译，右为第 14 页真题与复盘",
+        "spread": "左为 2025 年 Text 1 逐句手译，右为 2026 年 Text 2 真题与复盘",
     }
     figures = []
     for kind, caption in previews.items():
