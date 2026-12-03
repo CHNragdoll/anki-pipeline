@@ -71,6 +71,46 @@ class ProjectMetricsTests(unittest.TestCase):
         self.assertEqual(archive["samples"][second]["counts"], {"102": 1, "103": 3})
         self.assertEqual(archive["samples"][second]["total"], 1)
 
+    def test_cumulative_downloads_cover_pdf_apkg_and_removed_releases(self):
+        archive = {
+            "assets": {
+                "1": ["english-exams", "questions.pdf"],
+                "2": ["english-exams", "paper.apkg"],
+                "3": ["english-exams", "questions.pdf"],
+                "4": ["english-exams", "checksums.txt"],
+            },
+            "samples": {
+                "2026-12-02T18:00:00Z": {
+                    "counts": {"1": 12, "2": 3, "4": 90}, "total": 15, "apkg": 3,
+                    "releases": {"english-exams": {
+                        "release_downloads": 15, "release_pdf_downloads": 12, "release_apkg_downloads": 3,
+                    }},
+                },
+                "2026-12-02T18:10:00Z": {"counts": {"1": 13}},
+                "2026-12-02T18:30:00Z": {
+                    "counts": {"3": 2}, "total": 2, "apkg": 0,
+                    "releases": {"english-exams": {"release_downloads": 2, "release_pdf_downloads": 2}},
+                },
+                "2026-12-02T19:00:00Z": {"counts": {}, "total": 0, "apkg": 0, "releases": {}},
+                "2026-12-02T20:00:00Z": {
+                    "counts": {"2": 4, "3": 3}, "total": 7, "apkg": 4,
+                    "releases": {"english-exams": {
+                        "release_downloads": 7, "release_pdf_downloads": 3, "release_apkg_downloads": 4,
+                    }},
+                },
+            },
+        }
+        raw = json.loads(json.dumps(archive))
+        samples = metrics.cumulative_download_samples(archive)
+        self.assertEqual([row.get("total") for row in samples.values()], [15, None, 18, 18, 20])
+        dropped = samples["2026-12-02T19:00:00Z"]
+        self.assertEqual(dropped["apkg"], 3)
+        self.assertEqual(dropped["releases"]["english-exams"], {
+            "release_downloads": 18, "release_pdf_downloads": 15, "release_apkg_downloads": 3,
+        })
+        self.assertEqual(archive, raw)
+        self.assertEqual(metrics.cumulative_download_samples(dict(archive, samples=samples)), samples)
+
     def test_download_history_keeps_first_name_and_records_rename_by_id(self):
         history = {}
         for time, name, count in (
@@ -104,8 +144,11 @@ class ProjectMetricsTests(unittest.TestCase):
         self.assertIn({"tag": "politics-exams", "name": "2027-politics-study-notes.pdf"}, declared)
         # One current PDF is absent before upload; it must receive zero, not a stale count.
         missing = next(row for row in math if row["name"].endswith(".pdf"))
-        available = [dict(row, download_count=7 if row["name"].endswith(".pdf") else 5, size=100)
-                     for row in declared if row != missing]
+        seed = json.loads((metrics.ROOT / "assets/project-metrics/download-seed.json").read_text())
+        seeded_ids = {tuple(asset[:2]): int(identity) for identity, asset in seed["assets"].items()}
+        available = [dict(row, download_count=7 if row["name"].endswith(".pdf") else 5, size=100,
+                          id=seeded_ids.get((row["tag"], row["name"]), index))
+                     for index, row in enumerate(declared, 1) if row != missing]
         old = {"views": {"2026-10-30": {"count": 5, "uniques": 2}}}
         def fake_api(endpoint, **kwargs):
             if '/traffic/' in endpoint:
@@ -159,8 +202,10 @@ class ProjectMetricsTests(unittest.TestCase):
                     "3": ["math-exams", "all-math1-answers-20261108.pdf", "2026-11-08T00:00:00Z"],
                 },
                 "samples": {
-                    "2026-11-08T01:00:00Z": {"counts": {"1": 17}, "total": 17},
-                    now: {"counts": {"2": 636, "3": 99}, "total": 735},
+                    "2026-11-08T01:00:00Z": {"counts": {"1": 17}, "total": 17, "apkg": 0, "releases": {
+                        "math-exams": {"release_downloads": 17, "release_pdf_downloads": 17}}},
+                    now: {"counts": {"2": 636, "3": 99}, "total": 735, "apkg": 0, "releases": {
+                        "math-exams": {"release_downloads": 735, "release_pdf_downloads": 735}}},
                 },
             }
             metrics.render(data, output)
@@ -171,6 +216,15 @@ class ProjectMetricsTests(unittest.TestCase):
             snapshot = json.loads((output / "snapshot.json").read_text())
             slot = next(row for row in snapshot["download_slots"] if row["id"] == "math1.questions")
             self.assertEqual(slot["points"][-1]["total"], 653)
+            self.assertEqual(snapshot["downloads_all_releases"], 752)
+            self.assertEqual(snapshot["release_totals"]["math-exams"]["release_pdf_downloads"], 752)
+            self.assertEqual(snapshot["history"]["downloads"]["samples"][now]["total"], 752)
+            self.assertEqual(snapshot["history"]["downloads"]["samples"][now]["counts"], {"2": 636, "3": 99})
+            self.assertEqual(json.loads((output / "history.json").read_text()), data["history"])
+            self.assertIn("Downloads: 752", (output / "downloads.svg").read_text())
+            metrics.render(snapshot, output)
+            self.assertEqual(json.loads((output / "snapshot.json").read_text()), snapshot)
+            self.assertEqual(json.loads((output / "history.json").read_text()), data["history"])
 
 
     def test_corrections_replace_instead_of_adding_or_taking_max(self):
