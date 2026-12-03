@@ -114,7 +114,7 @@
   <section id="download-comparison"><h2>各发行页下载对比</h2><p class="muted">按维护中的发行页最新公开附件的 PDF 和 Anki 下载量排列。</p><div class="legend"><span>PDF</span><span>Anki</span></div><div id="download-bars"></div></section>
   <section id="download-files">
     <h2>维护中的发行页趋势</h2>
-    <p class="muted">按发行页查看最新公开附件的 PDF 和 Anki 下载量。附件替换或下架可能使累计下降。</p>
+    <p class="muted">按发行页查看 PDF 和 Anki 的累计下载。替换或下架的附件保留最后一次采集的下载数。</p>
     <label>发行页 <select id="download-file"></select></label>
     <p class="hint" id="download-release-status" aria-live="polite"></p>
     <div class="legend"><span>PDF</span><span>Anki</span></div>
@@ -987,7 +987,7 @@ function drawModels(){
   const models=[
     ['pv','每日浏览量 PV','次','UTC','GitHub 仓库的页面浏览次数。',Object.fromEntries(trafficRows.map(([d,v])=>[d,v.count]))],
     ['uv','每日独立访客 UV','人','UTC','同一天内去重。跨日可能有同一访客。',Object.fromEntries(trafficRows.map(([d,v])=>[d,v.uniques]))],
-    ['downloads','累计下载量','次',zoneLabel(),'公开 Release 的 PDF 与 Anki 附件。下架或替换附件可能使累计值下降。',dailyValues(downloadSamples.map(([time,row])=>[time,row.total]))],
+    ['downloads','累计下载量','次',zoneLabel(),'公开 Release 的 PDF 与 Anki 附件。已下架附件保留最后一次采集的下载数。',dailyValues(downloadSamples.map(([time,row])=>[time,row.total]))],
     ['stars','累计 Star','颗',zoneLabel(),'每日采集的仓库 Star 总数，包含取消 Star 的净变化。',selectedStars()],
   ];
   const range=$('model-range').value;

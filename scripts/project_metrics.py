@@ -158,6 +158,54 @@ def record_downloads(history, releases, study_assets, release_totals, fetched_at
     }
 
 
+def cumulative_download_samples(archive):
+    """Add last observed counts for absent study assets to the display snapshots.
+
+    GitHub reports active assets only. Asset IDs survive renames but change on
+    replacement. Keep the raw archive intact and never add an asset that is
+    already present in a snapshot, including one that reappears after a gap.
+    """
+    assets = {}
+    for identity, (tag, name, *_) in archive.get("assets", {}).items():
+        extension = Path(name).suffix.lower()[1:]
+        if extension in ("pdf", "apkg"):
+            assets[identity] = (tag, extension)
+
+    latest = {}
+    samples = {}
+    for stamp, row in sorted(archive.get("samples", {}).items(),
+                             key=lambda item: datetime.fromisoformat(item[0])):
+        counts = row.get("counts")
+        if counts is not None:
+            latest.update((identity, count) for identity, count in counts.items()
+                          if identity in assets)
+        if (counts is None or row.get("total") is None or row.get("apkg") is None
+                or row.get("releases") is None):
+            samples[stamp] = row
+            continue
+
+        missing = latest.keys() - counts.keys()
+        if not missing:
+            samples[stamp] = row
+            continue
+
+        reported = row.get("reported", row)
+        total, apkg = reported["total"], reported["apkg"]
+        releases = {tag: totals.copy() for tag, totals in reported["releases"].items()}
+        for identity in sorted(missing):
+            tag, extension = assets[identity]
+            count = latest[identity]
+            total += count
+            if extension == "apkg":
+                apkg += count
+            release = releases.setdefault(tag, {})
+            for key in ("release_downloads", f"release_{extension}_downloads"):
+                release[key] = release.get(key, 0) + count
+        samples[stamp] = dict(row, total=total, apkg=apkg, releases=releases,
+                              reported={key: reported[key] for key in ("total", "apkg", "releases")})
+    return samples
+
+
 def forecast_star_change(rows):
     """Fit a ridge model and predict using the last three complete input days."""
     inputs, targets = zip(*rows)
@@ -217,7 +265,7 @@ def record_star_forecast(history, collected_at):
     stars = {day: row["count"] for day, row in history.get("stars_beijing", {}).items()}
     download_history = history.get("downloads", {})
     downloads = {}
-    for timestamp, row in sorted((download_history.get("legacy", {}) | download_history.get("samples", {})).items()):
+    for timestamp, row in sorted((download_history.get("legacy", {}) | cumulative_download_samples(download_history)).items()):
         if row.get("total") is not None:
             downloads[beijing_day(timestamp)] = row["total"]
     start = (date.fromisoformat(today) - timedelta(days=30)).isoformat()
@@ -627,6 +675,22 @@ def render(data, out: Path):
     data = dict(data, download_slots=build_download_slots(archive, data["collected_at"],
                                                          linked_slots.values(), aliases),
                 download_slot_releases=DOWNLOAD_RELEASES)
+    raw_history = data["history"]
+    if archive:
+        raw_samples = dict(archive.get("samples", {}))
+        for stamp, row in raw_samples.items():
+            if "reported" in row:
+                raw_samples[stamp] = {key: value for key, value in row.items() if key != "reported"} | row["reported"]
+        raw_history = dict(raw_history, downloads=dict(archive, samples=raw_samples))
+        samples = cumulative_download_samples(raw_history["downloads"])
+        data["history"] = dict(raw_history, downloads=dict(archive, samples=samples))
+        latest = samples.get(data["collected_at"], {})
+        if all(latest.get(key) is not None for key in ("total", "apkg", "releases")):
+            data.update(downloads_all_releases=latest["total"],
+                        apkg_downloads_all_releases=latest["apkg"],
+                        release_totals=latest["releases"])
+            data["books"] = [book | latest["releases"].get(book["tag"], {})
+                             for book in data["books"]]
     out.mkdir(parents=True, exist_ok=True)
     for name, content in {"overview.svg": overview(data), "visitors.svg": traffic_chart(data, "views"),
                           "clones.svg": traffic_chart(data, "clones"), "stars.svg": stars_chart(data),
@@ -664,7 +728,7 @@ def render(data, out: Path):
         value = "/" if total is None else count_label(total)
         (out/(slug+"-downloads.svg")).write_text(badge("Downloads", value))
     write_json(out/"snapshot.json", data)
-    write_json(out/"history.json", data["history"])
+    write_json(out/"history.json", raw_history)
     (out/'index.html').write_text(dashboard(data))
 
 
