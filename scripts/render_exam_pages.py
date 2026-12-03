@@ -195,7 +195,7 @@ def download_rows(readme, subject):
 def read_workbooks(readme):
     """Read the public workbook table from the same source as the main downloads."""
     section = readme.split("#### 做题本专项 PDF 下载\n", 1)[1]
-    section = section.split("#### 考研初试答题卡 PDF 下载", 1)[0]
+    section = section.split("\n#### ", 1)[0]
     books = {}
     captions = json.loads((ROOT / "assets/workbook-pdf/captions.json").read_text())
     for line in section.splitlines():
@@ -279,7 +279,7 @@ def render_workbook_hub(output, books, template):
         "RELEASE": f"{REPO}#workbook-downloads",
         "WORKBOOKS": workbook_section(books, tuple(books), "previews/"),
         "RELATED_RESOURCES": related_resources("workbooks"),
-        "WORKBOOK_LINK": "",
+        "WORKBOOK_LINK": '<p><a href="../english/#hand-translation">下载英语一、英语二手译本</a></p>',
     }
     (page / "index.html").write_text(
         re.sub(r"__([A-Z_]+)__", lambda match: replacements[match[1]], template)
@@ -408,10 +408,33 @@ def render_sitemaps(output):
     (output / "sitemap.txt").write_text("\n".join(urls) + "\n", encoding="utf-8")
 
 
+def english_hand_translation_preview(page):
+    previews = {
+        "cover-toc": "英语一手译本封面与双栏目录第一页",
+        "spread": "左为 2025 年 Text 1 逐句手译，右为 2026 年 Text 2 真题与复盘",
+    }
+    figures = []
+    for kind, caption in previews.items():
+        filename = f"english-hand-translation-{kind}.jpg"
+        shutil.copyfile(ROOT / "assets/english-pdf" / filename, page / filename)
+        figures.append(
+            f'<figure><a href="{filename}"><img src="{filename}" alt="{caption}" loading="lazy"></a>'
+            f'<figcaption>{caption}</figcaption></figure>'
+        )
+    return (
+        '<section aria-labelledby="hand-translation">'
+        '<h2 id="hand-translation">考研英语手译本</h2>'
+        '<p>两册均为 A4 打印版，含逐句手译、真题复盘和英译汉。'
+        '<a href="#downloads">下载英语一或英语二 PDF</a>。</p>'
+        f'<div class="gallery workbook-gallery">{"".join(figures)}</div></section>'
+    )
+
+
 def render(output, measurement_id=""):
     readme = (ROOT / "README.md").read_text()
     template = (ROOT / "scripts/exam_download_page.html").read_text()
     books = read_workbooks(readme)
+    workbook_header = "做题本 PDF（动态留白）"
     for subject, config in PAGES.items():
         page = output / subject
         page.mkdir(parents=True, exist_ok=True)
@@ -452,8 +475,14 @@ def render(output, measurement_id=""):
             "PREVIEW_NOTE": config.get("preview_note", "点击图片查看大图。双页图展示目录、试卷、答案和解析的实际排版。"),
             "EXTRA": f'<h3>独立考试大纲</h3><ul class="syllabus">{syllabus_items}</ul>',
         }
+        page_template = template
+        if subject == "english":
+            page_template = template.replace(workbook_header, "手译本 PDF")
+            replacements["RELATED_RESOURCES"] = (
+                english_hand_translation_preview(page) + replacements["RELATED_RESOURCES"]
+            )
         (page / "index.html").write_text(
-            re.sub(r"__([A-Z_]+)__", lambda match: replacements[match[1]], template)
+            re.sub(r"__([A-Z_]+)__", lambda match: replacements[match[1]], page_template)
         )
     render_answer_sheets(output, readme, template)
     render_workbook_hub(output, books, template)
