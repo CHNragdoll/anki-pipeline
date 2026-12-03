@@ -91,7 +91,7 @@ PAGES = {
         "heading": "考研政治历年真题 PDF 下载（2003—2026）",
         "subtitle": "思想政治理论 101",
         "eyebrow": "思想政治理论 · 101",
-        "intro": "收录 2003—2026 年思想政治理论历年真题，提供四版 PDF、Anki 完整包及独立的 <strong>2027 考研政治考试大纲</strong>。2026-11-15 校订。政治 PDF 恢复作答说明、漏印字形和材料设问，修正误混入题面的解析。<a href='https://github.com/CHNragdoll/anki-pipeline/releases/download/politics-exams/SHA256SUMS-PDF-101-20261115.txt'>PDF 校验清单</a>。",
+        "intro": "收录 2003—2026 年思想政治理论历年真题，提供四版 PDF、Anki 完整包及独立的 <strong>2027 考研政治考试大纲</strong>。2026-12-03 更新。政治四版 PDF 已同步 Issue #98 勘误及补充解析。<a href='https://github.com/CHNragdoll/anki-pipeline/releases/download/politics-exams/SHA256SUMS-PDF-101-20261203.txt'>PDF 校验清单</a>。",
         "subjects": (("思想政治理论", 101),),
         "previews": {
             "covers.png": "考研政治四款 PDF 封面",
@@ -162,9 +162,9 @@ PAGES = {
 }
 
 
-def download_cell(label, url, *, workbook_badge=False):
+def download_cell(label, url, *, show_badge=False):
     title = escape(label)
-    if workbook_badge:
+    if show_badge:
         badge = f"{DOWNLOAD_BADGES}/{Path(url).stem}-downloads.svg"
         title += f'<img class="download-badge" src="{escape(badge)}" alt="下载量">'
     return f'<td><a href="{escape(url)}">{title}</a></td>'
@@ -188,7 +188,8 @@ def download_rows(readme, subject):
             match = re.match(r"\s*\[([^\]]+)\]\((" + re.escape(download) + r"[\w.-]+)\)", cell)
             if not match or not match[2].endswith(".pdf" if index < 5 else ".apkg"):
                 raise ValueError(f"Invalid {name} download in column {index+1}")
-            links.append(download_cell(*match.groups(), workbook_badge=index == 4))
+            show_badge = index == 4 or (subject == "politics" and index < 4)
+            links.append(download_cell(*match.groups(), show_badge=show_badge))
         yield f'<tr><th scope="row">{name}<small>{number}</small></th>{"".join(links)}</tr>'
 
 
@@ -231,7 +232,7 @@ def workbook_section(books, numbers, preview_root):
         for title, label, url, filename, description in formats:
             href = f"{preview_root}{filename}"
             caption = f"{name} · {title} · {description}"
-            cols.append(download_cell(label, url, workbook_badge=True))
+            cols.append(download_cell(label, url, show_badge=True))
             figures.append(
                 f'<figure><a href="{escape(href)}"><img src="{escape(href)}" '
                 f'alt="{escape(caption)}" loading="lazy"></a>'
