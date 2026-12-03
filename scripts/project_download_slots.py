@@ -42,11 +42,13 @@ EXAM_TYPES = {
     "a5-1": "做题本 PDF（A5 横向一页一题）",
     "anki": "Anki 完整包",
     "syllabus": "考试大纲 PDF",
+    "hand-translation": "手译本 PDF",
     "study-notes-2027": "2027 背诵笔记 PDF",
 }
 EXAM_HEADERS = {
     **{label: kind for kind, label in EXAM_TYPES.items()},
     "做题本 PDF（动态留白）": "a4-adaptive",
+    "做题本 PDF（动态留白／英语手译）": "a4-adaptive",
     "A4 动态留白": "a4-adaptive",
     "A4 每页最多两题": "a4-2",
     "A4 每页最多三题": "a4-3",
@@ -91,6 +93,7 @@ EXAM_FILE_RULES = {
     "syllabus": r"\d{{4}}-{subject}-syllabus(?:-\d{{8}}(?:-r\d+)?)?\.pdf",
     "study-notes-2027": r"2027-{subject}-study-notes(?:-\d{{8}}(?:-r\d+)?)?\.pdf",
     "anki": r"{subject}-past-exams-.+\.apkg",
+    "hand-translation": r"all-{subject}-hand-translation\.pdf",
     **{
         layout: r"{subject}-practice-workbook-{kind}-\d{{8}}(?:-r\d+)?\.pdf"
         for layout in ("a4-adaptive", "a4-2", "a4-3", "a5-1")
@@ -154,7 +157,10 @@ def readme_slots(readme):
             links = asset_links(cell)
             for link in links:
                 if subject and header in EXAM_HEADERS:
-                    assign(link, f"{subject[0]}.{EXAM_HEADERS[header]}")
+                    kind = EXAM_HEADERS[header]
+                    if kind == "a4-adaptive" and subject[2] == "english-exams":
+                        kind = "hand-translation"
+                    assign(link, f"{subject[0]}.{kind}")
                 elif cells[0] in SHEET_BY_LABEL and header in SHEET_TYPES.values():
                     kind = "old" if header == SHEET_TYPES["old"] else "new"
                     assign(link, f"sheet.{SHEET_BY_LABEL[cells[0]]}.{kind}")
