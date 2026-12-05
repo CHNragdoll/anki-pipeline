@@ -8,7 +8,11 @@ import re
 from urllib.parse import unquote
 
 BEIJING = timezone(timedelta(hours=8))
+AUDITED_RELEASE = "audited-exam-pdfs-round1"
+AUDITED_ZIP = "audited-exam-pdfs-round1.zip"
+AUDITED_SLOT = "audited-exam-pdfs.round1"
 DOWNLOAD_RELEASES = {
+    AUDITED_RELEASE: "首轮核查版 PDF",
     "math-exams": "考研数学历年真题",
     "politics-exams": "考研政治历年真题",
     "english-exams": "考研英语",
@@ -81,7 +85,7 @@ BOOKS = {
     "liuxiaoyan2027.anki": ("2027 刘晓艳", "v3.0.1", r"2027-liuxiaoyan-english-vocabulary-.+\.apkg"),
 }
 ASSET_LINK = re.compile(
-    r'https://github\.com/CHNragdoll/anki-pipeline/releases/download/([^/]+)/([^\s)"<>]+\.(?:apkg|pdf))',
+    r'https://github\.com/CHNragdoll/anki-pipeline/releases/download/([^/]+)/([^\s)"<>]+\.(?:apkg|pdf|zip))',
     re.IGNORECASE,
 )
 
@@ -109,6 +113,8 @@ SYLLABUS_SUBJECTS = {
 def asset_slot(tag, name):
     """Recognize published naming conventions for backfill; scoped to each fixed Release."""
     name = name.lower()
+    if (tag, name) == (AUDITED_RELEASE, AUDITED_ZIP):
+        return AUDITED_SLOT
     for slot, (_, release, pattern) in BOOKS.items():
         if tag == release and re.fullmatch(pattern, name):
             return slot
@@ -128,6 +134,24 @@ def asset_links(text):
     return {(unquote(tag), unquote(name)) for tag, name in ASSET_LINK.findall(text)}
 
 
+def exam_download_table(readme):
+    """Read the shared table and preserve the two-column English details cells."""
+    start = "<!-- exam-download-table:start -->"
+    end = "<!-- exam-download-table:end -->"
+    if start not in readme:
+        return
+    table = readme.split(start, 1)[1].split(end, 1)[0]
+    header = re.search(r"<thead><tr>(.*?)</tr></thead>", table).group(1)
+    labels = [unescape(text).replace("\u2060", "").replace("\xa0", " ").replace("<br/>", "")
+              for text in re.findall(r"<th>(.*?)</th>", header)]
+    for name, content in re.findall(r'<tr><th scope="row">(.*?)</th>(.*?)</tr>', table):
+        cells = [(2 if width else 1, cell)
+                 for width, cell in re.findall(r'<td( colspan="2")?>(.*?)</td>', content)]
+        if sum(width for width, _ in cells) != len(labels) - 1:
+            raise ValueError(f"Unexpected downloads table width for {name}")
+        yield name, labels[1:], cells
+
+
 def readme_slots(readme):
     """Map live links via table position, even when a replacement was named differently."""
     pinned = readme.split("## 项目概述", 1)[-1].split("<!-- pinned-entrypoints:end -->", 1)[0]
@@ -138,6 +162,20 @@ def readme_slots(readme):
             previous = mapped.setdefault(link, slot)
             if previous != slot:
                 raise ValueError(f"Release link is assigned to multiple download cells: {link}")
+
+    for name, labels, cells in exam_download_table(pinned):
+        code = name.rsplit(" · ", 1)[-1]
+        if code not in EXAM_SUBJECTS:
+            continue
+        subject, _, release = EXAM_SUBJECTS[code]
+        position = 0
+        for width, cell in cells:
+            kind = EXAM_HEADERS[labels[position]]
+            if kind == "a4-adaptive" and release == "english-exams":
+                kind = "hand-translation"
+            for link in asset_links(cell):
+                assign(link, f"{subject}.{kind}")
+            position += width
 
     headers = []
     for line in pinned.splitlines():
@@ -197,6 +235,8 @@ def record_slot_assets(archive, readme, releases):
 
 
 def slot_details(slot):
+    if slot == AUDITED_SLOT:
+        return "首轮核查版 PDF · ZIP", AUDITED_RELEASE
     if slot in BOOKS:
         label, release, _ = BOOKS[slot]
         return f"{label} · Anki 完整包", release

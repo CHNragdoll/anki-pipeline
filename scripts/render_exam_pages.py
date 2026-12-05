@@ -11,9 +11,9 @@ import sys
 import xml.etree.ElementTree as ET
 
 if __package__:
-    from .project_download_slots import asset_links, readme_slots
+    from .project_download_slots import AUDITED_RELEASE, AUDITED_ZIP, asset_links, exam_download_table, readme_slots
 else:
-    from project_download_slots import asset_links, readme_slots
+    from project_download_slots import AUDITED_RELEASE, AUDITED_ZIP, asset_links, exam_download_table, readme_slots
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = "https://chnragdoll.github.io/anki-pipeline"
@@ -117,9 +117,22 @@ PAGES = {
         "heading": "考研英语历年真题（带答题卡）PDF 下载（2000—2026）",
         "subtitle": "英语一、英语二",
         "eyebrow": "英语一 · 英语二",
-        "intro": "收录 2010—2026 年英语一（201）、英语二（204）历年真题，附 2000—2009 年统考英语，提供真题试卷（带答题卡）、答案速查及两份独立的 <strong>2027 考试大纲</strong>。",
+        "intro": "收录 2010—2026 年英语一（201）、英语二（204）历年真题，附 2000—2009 年统考英语，提供真题试卷（带答题卡）、答案速查、答案详解及两份独立的 <strong>2027 考试大纲</strong>。",
         "subjects": (("英语一", 201), ("英语二", 204)),
         "previews": {
+            "english-details-covers.jpg": "英语一与英语二答案详解封面",
+            "english-details-preface.jpg": "序言中的读法与词卡示例",
+            "english-details-navigation.jpg": "配套下载与可点击目录",
+            "english-details-cloze.jpg": "完形填空原文、译文、词义高亮与考频",
+            "english-details-vocabulary.jpg": "真题例句、词形与词源树、近义词与反义词",
+            "english-details-questions.jpg": "选项释义、原文定位、完整解析和错项辨析",
+            "english-details-reading.jpg": "阅读总体分析、背景词汇与双栏原译文",
+            "english-details-syntax.jpg": "难句分析与矢量句法结构图",
+            "english-details-supplement.jpg": "语篇分析、错项辨析与考点补充",
+            "english-details-translation.jpg": "英译汉原文、参考译文和段落解析",
+            "english-details-translation-notes.jpg": "英译汉逐题拆解与译法",
+            "english-details-writing.jpg": "作文题目重绘插图、审题和范文",
+            "english-details-writing-notes.jpg": "作文参考结构、写作方法与点评",
             "english-covers-4.jpg": "英语一、英语二的四款 PDF 封面",
             "english-directory-syllabus.jpg": "英语一目录与 2027 考试大纲双页预览",
             "english-questions-spread.jpg": "2026 年英语二完形填空正文与选项双页预览",
@@ -128,11 +141,11 @@ PAGES = {
             "english2-writing-answer-sheet.jpg": "2026 年英语二写作题双页预览（带答题卡）",
         },
         "note": (
-            "真题试卷适合整卷练习，答案速查按题号以表格列出客观题选项。斜线表示该版本暂无发行文件。<br>"
+            "真题试卷适合整卷练习，答案速查按题号以表格列出客观题选项。答案详解首批收录 2000 年公共统考卷，两册分开下载，逐年核查更新至最新年份。<br>"
             "<strong>2026-12-03 勘误更新</strong> · 英语一、英语二带答题卡试卷已修复 5 套试卷中的 6 处跨页断句，包括 2011 年英语一 Text 3 的 Toyota Motor。"
             f' <a href="{REPO}/discussions/92">更新公告</a>'
         ),
-        "preview_note": "点击图片查看四款封面，以及目录、大纲、完形填空、答案表格和翻译、写作（带答题卡）的双页截图。",
+        "preview_note": "点击查看答案详解的封面、词汇、句法、试题、英译汉和写作双页实图，也可查看带答题卡的真题预览。",
     },
     "management199": {
         "heading": "考研管综历年真题 PDF 下载（2010—2026）",
@@ -162,34 +175,32 @@ PAGES = {
 }
 
 
-def download_cell(label, url, *, show_badge=False):
+def download_cell(label, url, *, show_badge=False, width=1):
     title = escape(label)
     if show_badge:
         badge = f"{DOWNLOAD_BADGES}/{Path(url).stem}-downloads.svg"
         title += f'<img class="download-badge" src="{escape(badge)}" alt="下载量">'
-    return f'<td><a href="{escape(url)}">{title}</a></td>'
+    span = ' colspan="2"' if width == 2 else ""
+    return f'<td{span}><a href="{escape(url)}">{title}</a></td>'
 
 
 def download_rows(readme, subject):
-    section = readme.split("### 考研历年真题 PDF 与 Anki 下载\n", 1)[1]
-    section = section.split('<a id="workbook-downloads"></a>', 1)[0]
+    table = {name: cells for name, _, cells in exam_download_table(readme)}
     download = f"{RELEASES}/download/{subject}-exams/"
     for name, number in PAGES[subject]["subjects"]:
-        prefix = f"| {name} · {number} |"
-        row, = (line for line in section.splitlines() if line.startswith(prefix))
-        cells = row.strip("|").split("|")[1:]
-        if len(cells) != 6:
-            raise ValueError(f"{name} must have six download columns")
+        cells = table[f"{name} · {number}"]
         links = []
-        for index, cell in enumerate(cells):
-            if cell.strip() == "/":
+        index = 0
+        for width, cell in cells:
+            if cell == "/":
                 links.append("<td>/</td>")
-                continue
-            match = re.match(r"\s*\[([^\]]+)\]\((" + re.escape(download) + r"[\w.-]+)\)", cell)
-            if not match or not match[2].endswith(".pdf" if index < 5 else ".apkg"):
-                raise ValueError(f"Invalid {name} download in column {index+1}")
-            show_badge = index == 4 or (subject == "politics" and index < 4)
-            links.append(download_cell(*match.groups(), show_badge=show_badge))
+            else:
+                match = re.match(r'<a href="(' + re.escape(download) + r'[\w.-]+)">([^<]+)</a>', cell)
+                if not match or not match[1].endswith(".pdf" if index < 5 else ".apkg"):
+                    raise ValueError(f"Invalid {name} download in column {index+1}")
+                show_badge = width == 2 or index == 4 or (subject == "politics" and index < 4)
+                links.append(download_cell(match[2], match[1], show_badge=show_badge, width=width))
+            index += width
         yield f'<tr><th scope="row">{name}<small>{number}</small></th>{"".join(links)}</tr>'
 
 
@@ -431,9 +442,19 @@ def english_hand_translation_preview(page):
     )
 
 
+def audited_download_link():
+    url = f"{RELEASES}/download/{AUDITED_RELEASE}/{AUDITED_ZIP}"
+    badge = f"{DOWNLOAD_BADGES}/{Path(AUDITED_ZIP).stem}-downloads.svg"
+    return (
+        f'<p><a href="{url}">下载首轮核查版 PDF ZIP</a> '
+        f'<a href="{url}"><img class="download-badge" src="{badge}" alt="下载量"></a> · '
+        f'<a href="{RELEASES}/tag/{AUDITED_RELEASE}">查看 Release</a></p>'
+    )
+
+
 def render(output, measurement_id=""):
     readme = (ROOT / "README.md").read_text()
-    template = (ROOT / "scripts/exam_download_page.html").read_text()
+    template = (ROOT / "scripts/exam_download_page.html").read_text().replace("__AUDITED_LINK__", audited_download_link())
     books = read_workbooks(readme)
     workbook_header = "做题本 PDF（动态留白）"
     for subject, config in PAGES.items():
