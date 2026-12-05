@@ -19,11 +19,11 @@ from urllib.request import urlopen
 
 if not __package__:
     from project_download_slots import (
-        DOWNLOAD_RELEASES, asset_slot, build_download_slots, offline_slot_assets, readme_slots, record_slot_assets,
+        AUDITED_RELEASE, AUDITED_ZIP, DOWNLOAD_RELEASES, asset_slot, build_download_slots, offline_slot_assets, readme_slots, record_slot_assets,
     )
 else:
     from scripts.project_download_slots import (
-        DOWNLOAD_RELEASES, asset_slot, build_download_slots, offline_slot_assets, readme_slots, record_slot_assets,
+        AUDITED_RELEASE, AUDITED_ZIP, DOWNLOAD_RELEASES, asset_slot, build_download_slots, offline_slot_assets, readme_slots, record_slot_assets,
     )
 
 BEIJING = timezone(timedelta(hours=8))
@@ -63,16 +63,18 @@ def download_assets(releases: list[dict]) -> list[dict]:
     """Count downloadable study packages/documents, excluding drafts and metadata."""
     return [dict(asset, tag=release["tag_name"]) for release in releases
             if not release.get("draft") for asset in release.get("assets", [])
-            if asset["name"].lower().endswith((".apkg", ".pdf"))]
+            if asset["name"].lower().endswith((".apkg", ".pdf"))
+            or (release["tag_name"], asset["name"]) == (AUDITED_RELEASE, AUDITED_ZIP)]
 
 
 def current_download_rows(readme: str) -> list[dict]:
     """Exact current attachment links; repeated mentions never multiply counts."""
-    pattern = r"https://github\.com/([^/]+/[^/]+)/releases/download/([^/]+)/([^\s)]+\.(?:apkg|pdf))"
+    pattern = r'https://github\.com/([^/]+/[^/]+)/releases/download/([^/]+)/([^\s)"<>]+\.(?:apkg|pdf|zip))'
     rows = {}
     section = readme.split("## 项目概述", 1)[-1].split("<!-- pinned-entrypoints:end -->", 1)[0]
     for match in re.finditer(pattern, section, re.IGNORECASE):
-        if match[1] == REPO:
+        if match[1] == REPO and (not match[3].lower().endswith(".zip")
+                               or (match[2], match[3]) == (AUDITED_RELEASE, AUDITED_ZIP)):
             rows[(match[2], match[3])] = {"tag": match[2], "name": match[3]}
     return list(rows.values())
 
@@ -168,7 +170,7 @@ def cumulative_download_samples(archive):
     assets = {}
     for identity, (tag, name, *_) in archive.get("assets", {}).items():
         extension = Path(name).suffix.lower()[1:]
-        if extension in ("pdf", "apkg"):
+        if extension in ("pdf", "apkg") or (tag, name) == (AUDITED_RELEASE, AUDITED_ZIP):
             assets[identity] = (tag, extension)
 
     latest = {}
