@@ -402,7 +402,7 @@ PDF 可直接打开，附编辑权限设置、数字签名和隐形来源水印�
 
 ### 考研英语答案详解 · 双页实图
 
-英语一、英语二已各出一册，首批均收录 2000 年分科前统考卷。后续按年核查，持续更新到最新年份。两册可在[下载表](#math-downloads)分别下载，也可查看[英语 PDF 下载专题](https://chnragdoll.github.io/anki-pipeline/english/)。
+英语一、英语二已各出一册，首批均收录 2000 年分科前统考卷。后续按年核查，持续更新到最新年份。两册可在[下载表](#math-downloads)分别下载，也可查看[英语 PDF 下载专题](https://chnragdoll.github.io/anki-pipeline/english/)和[发布公告](https://github.com/CHNragdoll/anki-pipeline/discussions/101)。
 
 <a href="assets/english-pdf/english-details-covers.jpg"><img src="assets/english-pdf/english-details-covers.jpg" alt="英语一与英语二答案详解封面" width="48%"></a>
 <a href="assets/english-pdf/english-details-cloze.jpg"><img src="assets/english-pdf/english-details-cloze.jpg" alt="完形填空原文、译文、词义高亮与考频" width="48%"></a>
