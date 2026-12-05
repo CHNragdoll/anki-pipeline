@@ -241,7 +241,18 @@ CHOICE_SCRIPT = r"""<script>(function(){
     if(next&&next.matches('details.paper-answer')){next.addEventListener('toggle',paint);root._examLinkedDetail=next;}
     var choose=function(i){var label=labels[i];if(multi){picked=picked.indexOf(label)>=0?picked.filter(function(v){return v!==label;}):picked.concat([label]);picked.sort(function(a,b){return labels.indexOf(a)-labels.indexOf(b);});}else{picked=picked[0]===label?[]:[label];}paint();};
     body.setAttribute('role',multi?'group':'radiogroup');body.setAttribute('aria-label',boolean?'判断题选项':multi?'多选题选项':'单选题选项');
+    var paper=source.paper;
+    // The 2025 and 2026 politics records may only carry a namespaced paper ID.
+    var politics=paper&&(paper.category==='politics'||(!paper.category&&typeof paper.id==='string'&&paper.id.indexOf('politics:')===0));
+    var showChoiceMarkers=politics&&(type==='single_choice'||type==='multiple_choice');
     nodes.forEach(function(n,i){n.classList.add('exam-choice-interactive','tappable');n.setAttribute('role',multi?'checkbox':'radio');n.tabIndex=0;
+      if(showChoiceMarkers){
+        n.classList.add('exam-choice-marked');
+        var marker=document.createElement('span');
+        marker.className='exam-choice-marker tappable';
+        marker.setAttribute('aria-hidden','true');
+        n.prepend(marker);
+      }
       n.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();choose(i);});
       n.addEventListener('keydown',function(e){if(e.key===' '||e.key==='Enter'){e.preventDefault();e.stopPropagation();choose(i);}else if(!multi&&['ArrowDown','ArrowRight','ArrowUp','ArrowLeft'].indexOf(e.key)>=0){e.preventDefault();e.stopPropagation();var next=(i+(e.key==='ArrowDown'||e.key==='ArrowRight'?1:nodes.length-1))%nodes.length;nodes[next].focus();picked=[labels[next]];paint();}});
     });paint();
@@ -370,3 +381,53 @@ CSS += '.exam-scan-option-buttons{grid-template-columns:repeat(4,minmax(0,1fr))}
 CSS += '.exam-body .choice{align-items:center}.exam-body .choice>b{align-self:center}.exam-body .choice>span:not(.exam-choice-result){min-width:0}.exam-body .choice mjx-container{vertical-align:middle}'
 CSS += '.exam-boolean-choices{display:grid;grid-template-columns:repeat(2,minmax(0,120px));max-width:252px;gap:12px}.exam-boolean-choices .choice{display:flex;flex-direction:column;position:relative;justify-content:center;align-items:center;gap:3px;height:60px;min-height:0;padding:6px 12px;margin:0;text-align:center}.exam-boolean-choices .choice>span:not(.exam-choice-result){display:flex;align-items:center;justify-content:center;flex:0;font-size:0;line-height:1}.exam-boolean-choices .choice svg{display:block;width:22px;height:22px;flex:none}.exam-boolean-choices .choice>.exam-choice-result{position:static;flex:none;align-self:center;margin:0;font-size:11px;line-height:14px}'
 CSS += '.exam-body mjx-mo:has(mjx-c.mjx-c2C){margin-right:.25em}'
+
+# Decorate the existing controls. Their roles and checked states drive the marks.
+CSS += """
+.exam-choice-marked {
+  --exam-choice-ink:#355b91;
+  --exam-choice-active-ink:#386ec2;
+}
+.nightMode .exam-choice-marked,
+.night_mode .exam-choice-marked {
+  --exam-choice-ink:#acc0dc;
+  --exam-choice-active-ink:#9bb9e5;
+}
+.exam-choice-marked[aria-checked="true"] { --exam-choice-ink:var(--exam-choice-active-ink); }
+.exam-body .exam-choice-marked > b,
+.exam-body .exam-choice-marked > .exam-choice-marker { color:var(--exam-choice-ink); }
+.exam-body .choice > span.exam-choice-marker {
+  box-sizing:border-box;
+  display:grid;
+  place-items:center;
+  flex:none;
+  width:1em;
+  height:1em;
+  border:1.5px solid currentColor;
+}
+.exam-body .choice[role="radio"] > .exam-choice-marker { border-radius:50%; }
+.exam-body .choice[role="checkbox"] > .exam-choice-marker { border-radius:3px; }
+/* Match the existing grade text, including its night-mode colors. */
+.exam-body .exam-choice-wrong > .exam-choice-marker,
+.exam-body .exam-choice-right > .exam-choice-marker,
+.exam-body .exam-choice-missed > .exam-choice-marker { color:inherit; }
+:is(.nightMode,.night_mode) .exam-choice-marked.exam-choice-selected:not(.exam-choice-wrong,.exam-choice-right,.exam-choice-missed) {
+  border-color:var(--exam-choice-active-ink)!important;
+  box-shadow:inset 3px 0 var(--exam-choice-active-ink);
+}
+.exam-body .choice[aria-checked="true"] > .exam-choice-marker::after { content:""; }
+.exam-body .choice[role="radio"][aria-checked="true"] > .exam-choice-marker::after {
+  width:.48em;
+  height:.48em;
+  border-radius:50%;
+  background:currentColor;
+}
+.exam-body .choice[role="checkbox"][aria-checked="true"] > .exam-choice-marker::after {
+  box-sizing:border-box;
+  width:.56em;
+  height:.32em;
+  border:solid currentColor;
+  border-width:0 0 2px 2px;
+  transform:translateY(-.04em) rotate(-45deg);
+}
+"""

@@ -1,3 +1,9 @@
+## 2026-12-05 选择题样式与使用说明
+
+- [完整 APKG（2003—2026，909 张）](https://github.com/CHNragdoll/anki-pipeline/releases/download/politics-exams/Politics-Past-Exams-2003-2026-20261205.apkg) · [固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/politics-exams)
+- 单选用圆点，多选用方框勾选。翻面后标出选对、选错、漏选。使用说明增加政治真题、做题本、背诵笔记与讨论入口。
+- 桌面 Anki 临时库已验证全新导入及连续两次覆盖导入，保留卡片身份和复习状态。1,817 处隐形水印均通过验证。
+
 # 考研政治历年真题：固定发行入口
 
 - 固定标签：`politics-exams`；发行名称：**考研政治历年真题**。
