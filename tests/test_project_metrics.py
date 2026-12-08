@@ -145,7 +145,11 @@ class ProjectMetricsTests(unittest.TestCase):
         for n in (1, 2):
             self.assertIn({"tag": "english-exams", "name": f"all-english{n}-hand-translation.pdf"}, declared)
         for n in (1, 2):
-            self.assertIn({"tag": "english-exams", "name": f"all-english{n}-answer-details.pdf"}, declared)
+            name = f"all-english{n}-answer-details-20261208.pdf"
+            self.assertIn({"tag": "english-exams", "name": name}, declared)
+            slot = f"english{n}.answer-details"
+            self.assertEqual(metrics.asset_slot("english-exams", name), slot)
+            self.assertEqual(metrics.asset_slot("english-exams", f"all-english{n}-answer-details.pdf"), slot)
         self.assertIn({"tag": metrics.AUDITED_RELEASE, "name": metrics.AUDITED_ZIP}, declared)
         # One current PDF is absent before upload; it must receive zero, not a stale count.
         missing = next(row for row in math if row["name"].endswith(".pdf"))
@@ -191,7 +195,7 @@ class ProjectMetricsTests(unittest.TestCase):
             self.assertIn('Downloads: 70', (output / 'english-exams-downloads.svg').read_text())
             self.assertIn('Downloads: 5', (output / 'audited-exam-pdfs-round1-downloads.svg').read_text())
             for n in (1, 2):
-                self.assertIn('Downloads: 7', (output / f'all-english{n}-answer-details-downloads.svg').read_text())
+                self.assertIn('Downloads: 7', (output / f'all-english{n}-answer-details-20261208-downloads.svg').read_text())
 
             self.assertIn('PDF: 70', (output / 'politics-exams-pdf-downloads.svg').read_text())
             self.assertIn('Downloads: 208', (output / 'math-exams-downloads.svg').read_text())
