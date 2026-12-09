@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="924" height="124" viewBox="0 0 924 124"
+     role="img" aria-labelledby="title desc">
+  <title id="title">2027 考研初试倒计时</title>
+  <desc id="desc">北京时间 2026 年 12 月 19 日 08:30，9 天 12 小时 15 分 42 秒</desc>
+  <style>
+    .panel { fill: #f6f8fa; stroke: #d0d7de; }
+    .tile { fill: #fff; stroke: #d0d7de; }
+    .label { fill: #1f2328; }
+    .muted { fill: #59636e; }
+    .accent { fill: #0969da; }
+    .number { fill: #0969da; font-family: SFMono-Regular, Consolas, monospace; }
+    @media (prefers-color-scheme: dark) {
+      .panel { fill: #151b23; stroke: #3d444d; }
+      .tile { fill: #0d1117; stroke: #3d444d; }
+      .label { fill: #e6edf3; }
+      .muted { fill: #9198a1; }
+      .accent, .number { fill: #58a6ff; }
+    }
+  </style>
+  <rect class="panel" x=".5" y=".5" width="923" height="123" rx="14"/>
+  <rect class="accent" x="24" y="31" width="4" height="61" rx="2"/>
+  <g font-family="system-ui, -apple-system, PingFang SC, Microsoft YaHei, sans-serif">
+    <text class="label" x="42" y="56" font-size="24" font-weight="700">2027 考研初试倒计时</text>
+    <text class="muted" x="42" y="81" font-size="14">北京时间 2026 年 12 月 19 日 08:30</text>
+    <g>
+    <rect class="tile" x="390" y="24" width="120" height="76" rx="9"/>
+    <text x="450" y="71" text-anchor="middle"><tspan class="number" font-size="28" font-weight="700">09</tspan><tspan class="muted" dx="6" font-size="14">天</tspan></text>
+  </g><g>
+    <rect class="tile" x="518" y="24" width="120" height="76" rx="9"/>
+    <text x="578" y="71" text-anchor="middle"><tspan class="number" font-size="28" font-weight="700">12</tspan><tspan class="muted" dx="6" font-size="14">小时</tspan></text>
+  </g><g>
+    <rect class="tile" x="646" y="24" width="120" height="76" rx="9"/>
+    <text x="706" y="71" text-anchor="middle"><tspan class="number" font-size="28" font-weight="700">15</tspan><tspan class="muted" dx="6" font-size="14">分</tspan></text>
+  </g><g>
+    <rect class="tile" x="774" y="24" width="120" height="76" rx="9"/>
+    <text x="834" y="71" text-anchor="middle"><tspan class="number" font-size="28" font-weight="700">42</tspan><tspan class="muted" dx="6" font-size="14">秒</tspan></text>
+  </g>
+  </g>
+</svg>
