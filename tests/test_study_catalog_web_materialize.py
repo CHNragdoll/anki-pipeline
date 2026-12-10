@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -156,6 +157,21 @@ class PreparedDeliveryTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'audited'):
                 prepare_native_module('window.unknown=true;')
         self.assertNotIn('</script', prepared_frame_html().split('<script>', 1)[1].rsplit('</script>', 1)[0].lower())
+
+    def test_library_shell_adds_theme_without_changing_prepared_source_pins(self):
+        from anki_pipeline.study_catalog_web import library_html
+
+        frame = prepared_frame_html()
+        original = {'html': frame, 'preparedIndex': {'sha256': 'a' * 64}, 'policy': {}}
+        shell = library_html('book', shared_frame=original)
+        match = re.search(r'<script id="study-library-config" type="application/json">(.*?)</script>', shell)
+        config = json.loads(match[1])['sharedFrame']
+        patched = config.pop('html')
+        self.assertIn('data-cigen-theme', patched)
+        self.assertIn('cigen:appearance', patched)
+        self.assertEqual(config, {'preparedIndex': original['preparedIndex'], 'policy': {}})
+        self.assertEqual(original['html'], frame)
+        self.assertEqual(prepared_frame_html(), frame)
 
     def test_whole_book_factory_preserves_source_and_indexes_unknown_fallbacks(self):
         from anki_pipeline import study_catalog_web as web
