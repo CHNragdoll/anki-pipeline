@@ -43,10 +43,18 @@ class StudySharedClientTests(unittest.TestCase):
             with self.subTest(function=name):
                 self.assertEqual(block(before, name), block(after, name))
 
-    def test_preferences_preserve_all_rules_except_authored_side_selectors(self):
+    def test_preferences_preserve_other_rules_after_card_theme_changes(self):
         before = (FIXTURE / 'original-preferences.js').read_text()
         after = (RUNTIME / 'preferences.js').read_text()
+        after, substitutions = re.subn(
+            r'^  var etymologyThemes=.*?(?=^  function applyFrame)',
+            '', after, flags=re.M | re.S,
+        )
+        self.assertEqual(substitutions, 1)
         replacements = [
+            ("    var dark=theme()==='dark';",
+             "    var scheme=theme(),dark=scheme==='dark';\n    doc.documentElement.dataset.studyTheme=scheme;\n    applyEtymologyTheme(doc,scheme);"),
+            ("value.fontSize+'px!important}'", "value.fontSize+'px!important;color-scheme:only '+scheme+'}'"),
             ("'#preview-front .word{", "'#preview-front .word,.vocab-front .word,.vocab-back .word{"),
             ('html,body,#preview-front,#preview-back{', 'html,body,#preview-front,#preview-back,.vocab-front,.vocab-back{'),
             ('#preview-back h2,#preview-back h3,#preview-back h4,', '#preview-back h2,#preview-back h3,#preview-back h4,.vocab-back h2,.vocab-back h3,.vocab-back h4,'),

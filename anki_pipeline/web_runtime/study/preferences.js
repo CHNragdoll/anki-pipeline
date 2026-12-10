@@ -42,10 +42,25 @@
   function set(prefs){value=Object.assign({},defaults,prefs||{});document.documentElement.dataset.theme=theme();document.documentElement.dataset.intervals=String(value.showIntervals);document.documentElement.style.setProperty('--study-width',value.cardWidth+'px');['showRatingHints','showQueueCounts','showTimer','showPosition'].forEach(function(k){document.documentElement.dataset[k]=String(value[k]);});fill();}
   function read(){var result={};Object.keys(defaults).forEach(function(k){var n=document.getElementById('pref-'+k);result[k]=n.type==='checkbox'?n.checked:n.type==='number'?Number(n.value):n.value;});return result;}
   function lookup(word){var q=encodeURIComponent(word.trim());return value.lookup==='eudic'?'eudic://x-callback-url/searchword?word='+q:value.lookup==='oxford'?'https://www.oxfordlearnersdictionaries.com/search/english/?q='+q:value.lookup==='cambridge'?'https://dictionary.cambridge.org/zhs/词典/英语-汉语-简体/'+q:'https://www.merriam-webster.com/dictionary/'+q;}
+  var etymologyThemes=new WeakMap();
+  function applyEtymologyTheme(doc,scheme){
+    var selector='iframe.etymology-source-frame';
+    var state=etymologyThemes.get(doc);
+    if(!state){
+      state={scheme:scheme};
+      state.send=function(frame){frame.contentWindow?.postMessage({type:'cigen:appearance',scheme:state.scheme},'*');};
+      doc.addEventListener('load',function(event){if(event.target.matches?.(selector))state.send(event.target);},true);
+      etymologyThemes.set(doc,state);
+    }
+    state.scheme=scheme;
+    doc.querySelectorAll(selector).forEach(state.send);
+  }
   function applyFrame(doc,word){var style=doc.getElementById('study-preferences-style');if(!style){style=doc.createElement('style');style.id='study-preferences-style';doc.head.append(style);}
-    var dark=theme()==='dark';
+    var scheme=theme(),dark=scheme==='dark';
+    doc.documentElement.dataset.studyTheme=scheme;
+    applyEtymologyTheme(doc,scheme);
     var font=value.fontFamily==='serif'?'Georgia,"Noto Serif",serif':'-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
-    var rules=['html{font-size:'+value.fontSize+'px!important}',
+    var rules=['html{font-size:'+value.fontSize+'px!important;color-scheme:only '+scheme+'}',
       'body,.field-content,.example-text,.example-translation,.sense-text,.etymology-sentence{line-height:'+value.lineHeight+'!important;font-family:'+font+'!important}',
       '#preview-front .word,.vocab-front .word,.vocab-back .word{font-size:min('+value.wordSize+'px,10vw)!important;line-height:1.2!important}',
       '.phonetic-line{font-size:'+value.phoneticSize+'px!important}',
