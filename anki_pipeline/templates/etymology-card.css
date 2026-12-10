@@ -1,6 +1,5 @@
 /* Compact offline card viewer: original content and controls, card-native presentation. */
 :root {
-  color-scheme: light dark;
   --ety-blue: #215fbb;
   --ety-ink: #202b3c;
   --ety-secondary: #47566c;
@@ -157,9 +156,4 @@ body ::selection { background: #dce9fc; color: #173f7c; }
   .cigen-card-ety-actions { gap: .2em; }
   .cigen-card-ety-actions button { font-size: .72em; padding: .45em .5em; }
   .etymology .rootAffixLi { grid-template-columns: 2.7em minmax(0,1fr); gap: .55em; }
-}
-:root[data-cigen-theme="light"] { color-scheme: only light; }
-:root[data-cigen-theme="dark"] { color-scheme: only dark; --ety-ink: #e9edf5; --ety-secondary: #b9c5d7; --ety-muted: #a5b3c8; --ety-blue: #8dbaff; --ety-line: #354459; --ety-soft: #27394f; --ety-purple: #d2a7ef; --ety-memory-muted: #b9c5d7; --ety-memory-box: #202d40; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-cigen-theme]) { --ety-ink: #e9edf5; --ety-secondary: #b9c5d7; --ety-muted: #a5b3c8; --ety-blue: #8dbaff; --ety-line: #354459; --ety-soft: #27394f; --ety-purple: #d2a7ef; --ety-memory-muted: #b9c5d7; --ety-memory-box: #202d40; }
 }

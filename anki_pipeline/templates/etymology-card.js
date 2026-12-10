@@ -104,19 +104,8 @@
       [...row.children].forEach(decorateMemoryEntry);
     }
   }
-  const rootStyle = document.documentElement;
-  let studyScheme = null;
   window.addEventListener('message', event => {
-    const { type, scheme } = event.data || {};
-    const validScheme = scheme === 'dark' || scheme === 'light';
-    if (type === 'cigen:appearance' && event.source === window.top && validScheme) {
-      studyScheme = scheme;
-      rootStyle.dataset.cigenTheme = scheme;
-      return;
-    }
-    if (event.source !== window.parent || type !== 'cigen:theme') return;
-    if (!studyScheme && validScheme) rootStyle.dataset.cigenTheme = scheme;
-    else if (!studyScheme && scheme === null) delete rootStyle.dataset.cigenTheme;
+    if (event.source !== window.parent || event.data?.type !== 'cigen:theme') return;
     for (const [name, value] of Object.entries(event.data.metrics || {})) {
       if (!/^--ety-[a-z-]+$/.test(name) || typeof value !== 'string' || value.length > 160) continue;
       if (document.documentElement.style.getPropertyValue(name) !== value) document.documentElement.style.setProperty(name, value);

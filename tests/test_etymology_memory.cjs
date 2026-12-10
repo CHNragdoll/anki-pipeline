@@ -24,7 +24,7 @@ test('memory sentences use independent accessible disclosures and retain lookup 
 test('etymology follows Anki and web theme messages without letting layout reset the web choice', () => {
   const dom = page(legacy);
   const w = dom.window;
-  w.eval(script());
+  w.eval(fs.readFileSync(path.join(__dirname,'../anki_pipeline/templates/etymology-theme.js'),'utf8'));
   const { dataset } = w.document.documentElement;
   function send(type, scheme, source = w) {
     w.dispatchEvent(new w.MessageEvent('message', { source, data: { type, scheme } }));

@@ -184,7 +184,8 @@ def original_viewer_document(entry, bundle):
     converted = ''.join(_OriginalContent(content, bundle["images"]).output)
     templates = Path(__file__).with_name('templates')
     card_css = (templates / 'etymology-card.css').read_text(encoding='utf-8')
-    card_js = (templates / 'etymology-card.js').read_text(encoding='utf-8')
+    card_css += '\n' + (templates / 'etymology-theme.css').read_text(encoding='utf-8')
+    card_js = (templates / 'etymology-theme.js').read_text(encoding='utf-8') + '\n' + (templates / 'etymology-card.js').read_text(encoding='utf-8')
     assets = json.dumps(bundle["images"], ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     bridge = '''(function(){const assets=ASSETS;const original=Element.prototype.setAttribute;
 Element.prototype.setAttribute=function(name,value){if(this.tagName==='IMG'&&name==='src'&&String(value).startsWith('cigen-asset:')){const key=String(value).slice(12);if(!Object.hasOwn(assets,key))throw new Error('Unknown cigen image');value=assets[key];}return original.call(this,name,value);};})();'''.replace("ASSETS", assets)
