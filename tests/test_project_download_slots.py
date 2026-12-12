@@ -17,6 +17,15 @@ TAG = "math-exams"
 
 
 class ProjectDownloadSlotTests(unittest.TestCase):
+    def test_redbook_original_and_selection_packages_share_only_their_own_year(self):
+        legacy = "2026.+.+.apkg"
+        self.assertEqual(asset_slot("redbook-2026.10.06", legacy), "redbook2026.anki")
+        self.assertIsNone(asset_slot("redbook-2027.10.06", legacy))
+        self.assertIsNone(asset_slot("redbook-2026.10.06", "2026.extra.test.apkg"))
+        for year in (2026, 2027):
+            self.assertEqual(asset_slot(f"redbook-{year}.10.06", f"{year}-RedBook-Full-Selection-20261212.apkg"),
+                             f"redbook{year}.anki")
+
     def test_readme_uses_stable_slot_and_deduplicates_shared_workbook_link(self):
         scope = (Path(__file__).resolve().parents[1] / "README.md").read_text()
         mapping = readme_slots(scope)
