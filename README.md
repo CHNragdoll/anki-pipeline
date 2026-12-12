@@ -38,6 +38,8 @@ Anki Pipeline 整理考研数学历年真题、考研政治历年真题、考研
 
 ## 考研资料
 
+[核对 PDF、Anki 和 ZIP 下载文件的 SHA-256](docs/EXAM_DOWNLOAD_CHECKSUMS.md)
+
 <a id="备考笔记"></a>
 
 | 科&#8288;目 | 资料 | 下载 | 缩略图 | 讨论 | 发行页 |
