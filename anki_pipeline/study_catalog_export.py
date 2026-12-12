@@ -93,6 +93,9 @@ def project_note(db,book,note_id,*,apply_runtime=True,ordinary_media=None):
             if ordinary_media is None:ordinary_media=catalog_media(db,book)
             fields=list(fields)
             fields[index]=complete_examples(fields[index],ordinary_media)
+    if apply_runtime and book.get('joined_sources'):
+        from .study_joined_sentences import check_joined
+        check_joined(dict(zip(names, fields)), book['joined_sources'].get(source_id))
     if apply_runtime and book['runtime']['aliases']:
         fields=[presentation.rewrite_field_references(text,book['runtime']['aliases']) for text in fields]
     if apply_runtime and book.get('field_script_transport'):
@@ -396,6 +399,11 @@ def _export_projected(db,book,destination,*,format,callback=None,staging=None,co
         raise ValueError('native compiled delivery is explicit to APKG export')
     options={} if compiled_delivery is None and native_versions is None else {
         'compiled_delivery':compiled_delivery,'native_versions':native_versions}
+    if book.get('id') in ('redbook', 'redbook2027'):
+        from .sense_theme import themed_model
+        from .study_joined_sentences import joined_sources
+        book = {**book, 'joined_sources': joined_sources(db, book['id']),
+                'models': {key: themed_model(model) for key, model in book['models'].items()}}
     if format in APKG_FORMATS:
         if format=='apkg-modern':
             legacy=staging/'legacy';legacy.mkdir(mode=0o700)

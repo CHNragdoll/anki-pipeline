@@ -113,6 +113,9 @@ SYLLABUS_SUBJECTS = {
 def asset_slot(tag, name):
     """Recognize published naming conventions for backfill; scoped to each fixed Release."""
     name = name.lower()
+    # The first 2026 RedBook release used this literal filename (asset 614734248).
+    if (tag, name) == ("redbook-2026.10.06", "2026.+.+.apkg"):
+        return "redbook2026.anki"
     if (tag, name) == (AUDITED_RELEASE, AUDITED_ZIP):
         return AUDITED_SLOT
     for slot, (_, release, pattern) in BOOKS.items():
