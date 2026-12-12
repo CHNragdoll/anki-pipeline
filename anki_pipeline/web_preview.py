@@ -25,7 +25,7 @@ from . import packaging
 
 _UI_TEMPLATE_DIR = Path(__file__).with_name("templates")
 _UI_FILES = ("library-preview.html", "library-preview.css", "library-preview.js")
-_RENDERER_TEMPLATES = ("front.html", "back.html", "style.css", "script.js", "example-numbering.js", "countdown.js", "etymology-card.css", "etymology-card.js", "etymology-theme.css", "etymology-theme.js", "card-chunks.js", "card-chunks.css", "sense-frequency.css", "sense-frequency.js")
+_RENDERER_TEMPLATES = ("front.html", "back.html", "style.css", "script.js", "example-numbering.js", "countdown.js", "etymology-card.css", "etymology-card.js", "etymology-theme.css", "etymology-theme.js", "card-chunks.js", "card-chunks.css", "sense-frequency.css", "sense-dark.css", "sense-targets.js", "sense-frequency.js")
 _CATALOG_SCHEMA = "anki-web-catalog.v1"
 _MANIFEST_SCHEMA = "anki-web-preview-manifest.v1"
 _GENERATOR = "anki_pipeline.web_preview"
@@ -101,7 +101,7 @@ def _source_checksums() -> dict[str, dict[str, Any]]:
     """Fingerprint renderer code as well as every template that it consumes."""
     package_dir = Path(__file__).parent
     sources = {f"python/{name}": package_dir / name for name in
-               ("web_preview.py", "sense_frequency.py", "packaging.py", "presentation.py", "forms.py", "text.py", "exam_frequency.py", "etymology.py", "translation_alignment.py", "occurrence_exclusions.py", "reading_completion.py", "sentence_insertion.py", "option_context.py", "option_translation.py", "source_paths.py", "exam_library.py")}
+               ("web_preview.py", "sense_theme.py", "sense_frequency.py", "packaging.py", "presentation.py", "forms.py", "text.py", "exam_frequency.py", "etymology.py", "translation_alignment.py", "occurrence_exclusions.py", "reading_completion.py", "sentence_insertion.py", "option_context.py", "option_translation.py", "source_paths.py", "exam_library.py")}
     sources.update({f"renderer/{name}": packaging._TEMPLATE_DIR / name
                     for name in _RENDERER_TEMPLATES})
     return {label: _file_checksum(path) for label, path in sorted(sources.items())}

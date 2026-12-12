@@ -741,10 +741,11 @@ def library_html(title: str, *, navigation_href: str = 'navigation.json',
                  initial_path: str = '', shared_frame: dict | None = None) -> str:
     """Use the original three-column/drawer layout with bounded live rows."""
     if shared_frame and (shared_frame.get('preparedIndex') or shared_frame.get('prepared')):
-        from .study_catalog_web_materialize import with_etymology_theme
+        from .study_catalog_web_materialize import with_etymology_theme, with_sense_theme
         frame_html = shared_frame['html']
         if "frame.setAttribute('srcdoc',childHTML);" in frame_html:
-            shared_frame = {**shared_frame, 'html': with_etymology_theme(frame_html)}
+            frame_html = with_etymology_theme(frame_html)
+        shared_frame = {**shared_frame, 'html': with_sense_theme(frame_html)}
     config = _json({'navigation': navigation_href, 'navigationGzip': navigation_gzip_href,
                     'initial': initial, 'total': total, 'totals': totals, 'initialPath': initial_path, 'sharedFrame': shared_frame})
     stylesheet = (Path(__file__).parent / 'templates' / 'library-preview.css').read_text()

@@ -969,6 +969,20 @@ for _before, _after in _COMPILED_DELIVERY_FRAME_PATCHES:
     COMPILED_DELIVERY_FRAME_RUNTIME = COMPILED_DELIVERY_FRAME_RUNTIME.replace(_before, _after, 1)
 
 
+def with_sense_theme(frame_page: str) -> str:
+    """Style verified cards when promoted, leaving the signed source styles untouched."""
+    from .sense_theme import sense_theme_css, target_script
+
+    boundary = 'observe(view.doc,record,view.token);'
+    if 's.id="study-sense-theme"' in frame_page or boundary not in frame_page:
+        return frame_page
+    css = json.dumps(sense_theme_css()).replace('<', r'\u003c')
+    install = ('{const d=view.doc;if(!d.getElementById("study-sense-theme")){'
+               'const s=d.createElement("style");s.id="study-sense-theme";'
+               's.textContent=' + css + ';d.head.append(s);}' + target_script('d') + '}')
+    return frame_page.replace(boundary, install + boundary, 1)
+
+
 def with_etymology_theme(frame_page: str) -> str:
     """Apply the current theme after the prepared child source has been verified."""
     target = "frame.setAttribute('srcdoc',childHTML);"
