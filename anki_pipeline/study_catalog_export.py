@@ -399,7 +399,7 @@ def _export_projected(db,book,destination,*,format,callback=None,staging=None,co
         raise ValueError('native compiled delivery is explicit to APKG export')
     options={} if compiled_delivery is None and native_versions is None else {
         'compiled_delivery':compiled_delivery,'native_versions':native_versions}
-    if book['id'] in ('redbook', 'redbook2027'):
+    if book.get('id') in ('redbook', 'redbook2027'):
         from .sense_theme import themed_model
         from .study_joined_sentences import joined_sources
         book = {**book, 'joined_sources': joined_sources(db, book['id']),
