@@ -969,6 +969,20 @@ for _before, _after in _COMPILED_DELIVERY_FRAME_PATCHES:
     COMPILED_DELIVERY_FRAME_RUNTIME = COMPILED_DELIVERY_FRAME_RUNTIME.replace(_before, _after, 1)
 
 
+def with_etymology_theme(frame_page: str) -> str:
+    """Apply the current theme after the prepared child source has been verified."""
+    target = "frame.setAttribute('srcdoc',childHTML);"
+    if frame_page.count(target) != 1:
+        raise ValueError('prepared etymology injection boundary differs')
+    templates = Path(__file__).with_name('templates')
+    css = (templates / 'etymology-theme.css').read_text(encoding='utf-8')
+    script = (templates / 'etymology-theme.js').read_text(encoding='utf-8')
+    theme = '<style>' + css + '</style><script>' + script + '</script>'
+    payload = json.dumps(theme).replace('<', r'\u003c')
+    injection = r"frame.setAttribute('srcdoc',childHTML.replace(/<head(?:\s[^>]*)?>/i,value=>value+"
+    return frame_page.replace(target, injection + payload + "));", 1)
+
+
 def prepared_frame_html(compiled_assets: dict | None = None) -> str:
     from .study_catalog_web import shared_frame_html, DEFER_SCRIPTS_RUNTIME, SHARED_FRAME_RUNTIME, LAN_SHA256_RUNTIME
     original = shared_frame_html()

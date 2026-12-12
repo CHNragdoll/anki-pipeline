@@ -20,3 +20,25 @@ test('memory sentences use independent accessible disclosures and retain lookup 
  const link=row.querySelector('a');link.addEventListener('click',event=>event.preventDefault());link.click();assert.equal(sentences[1].hidden,true);assert.equal(link.getAttribute('href'),'entry://application');
  w.document.querySelector('.cigen-card-ety-actions button').click();assert.ok(sentences.every(s=>!s.hidden));w.document.querySelectorAll('.cigen-card-ety-actions button')[1].click();assert.ok(sentences.every(s=>s.hidden));assert.equal(row.textContent,original);d.window.close();
 });
+
+test('etymology follows Anki and web theme messages without letting layout reset the web choice', () => {
+  const dom = page(legacy);
+  const w = dom.window;
+  w.eval(fs.readFileSync(path.join(__dirname,'../anki_pipeline/templates/etymology-theme.js'),'utf8'));
+  const { dataset } = w.document.documentElement;
+  function send(type, scheme, source = w) {
+    w.dispatchEvent(new w.MessageEvent('message', { source, data: { type, scheme } }));
+  }
+  send('cigen:theme', 'dark');
+  assert.equal(dataset.cigenTheme, 'dark');
+  send('cigen:theme', null);
+  assert.equal(dataset.cigenTheme, undefined);
+  send('cigen:appearance', 'light');
+  send('cigen:theme', 'dark');
+  assert.equal(dataset.cigenTheme, 'light');
+  send('cigen:appearance', 'dark', null);
+  assert.equal(dataset.cigenTheme, 'light');
+  send('cigen:appearance', 'dark');
+  assert.equal(dataset.cigenTheme, 'dark');
+  dom.window.close();
+});

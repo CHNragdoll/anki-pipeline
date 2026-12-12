@@ -43,10 +43,18 @@ class StudySharedClientTests(unittest.TestCase):
             with self.subTest(function=name):
                 self.assertEqual(block(before, name), block(after, name))
 
-    def test_preferences_preserve_all_rules_except_authored_side_selectors(self):
+    def test_preferences_preserve_other_rules_after_card_theme_changes(self):
         before = (FIXTURE / 'original-preferences.js').read_text()
         after = (RUNTIME / 'preferences.js').read_text()
+        after, substitutions = re.subn(
+            r'^  var etymologyThemes=.*?(?=^  function applyFrame)',
+            '', after, flags=re.M | re.S,
+        )
+        self.assertEqual(substitutions, 1)
         replacements = [
+            ("    var dark=theme()==='dark';",
+             "    var scheme=theme(),dark=scheme==='dark';\n    doc.documentElement.dataset.studyTheme=scheme;\n    applyEtymologyTheme(doc,scheme);"),
+            ("value.fontSize+'px!important}'", "value.fontSize+'px!important;color-scheme:only '+scheme+'}'"),
             ("'#preview-front .word{", "'#preview-front .word,.vocab-front .word,.vocab-back .word{"),
             ('html,body,#preview-front,#preview-back{', 'html,body,#preview-front,#preview-back,.vocab-front,.vocab-back{'),
             ('#preview-back h2,#preview-back h3,#preview-back h4,', '#preview-back h2,#preview-back h3,#preview-back h4,.vocab-back h2,.vocab-back h3,.vocab-back h4,'),
@@ -99,14 +107,18 @@ class StudySharedClientTests(unittest.TestCase):
             index['cards'][identity]['front']['sha256'] = sha(text)
             next(row for row in payload['navigation']['cards'] if row[0] == identity)[4] = current
         payload['files']['prepared-index.json'] = packed(index)
-        payload['frame_page'] = materialize.prepared_frame_html()
-        payload['frame_runtime'] = web.LAN_SHA256_RUNTIME + '\n' + materialize.PREPARED_FRAME_RUNTIME
         payload['host_runtime'] = web.HOST_RUNTIME
         payload['host_sha256'] = sha(web.HOST_RUNTIME)
         payload['frame_sha256'] = sha(materialize.PREPARED_FRAME_RUNTIME)
-        shared = {'html': payload['frame_page'], 'policy': {'external': {}, 'inline': []},
+        shared = {'html': materialize.prepared_frame_html(), 'policy': {'external': {}, 'inline': []},
                   'preparedIndex': {'src': 'prepared-index.json', 'sha256': sha(payload['files']['prepared-index.json'])}}
         payload['page'] = web.library_html('通用实际小卡', total=2, shared_frame=shared)
+        config = re.search(
+            r'<script id="study-library-config" type="application/json">(.*?)</script>',
+            payload['page'],
+        )
+        payload['frame_page'] = json.loads(config[1])['sharedFrame']['html']
+        payload['frame_runtime'] = payload['frame_page'].rsplit('<script>', 1)[1].rsplit('</script>', 1)[0]
         return payload
 
     def test_actual_host_and_complete_prepared_frame_with_the_consumer(self):

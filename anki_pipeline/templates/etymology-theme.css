@@ -1,0 +1,6 @@
+:root { color-scheme: light dark; }
+:root[data-cigen-theme="light"] { color-scheme: only light; background: #fff; }
+:root[data-cigen-theme="dark"] { color-scheme: only dark; background: #1d2634; --ety-ink: #e9edf5; --ety-secondary: #b9c5d7; --ety-muted: #a5b3c8; --ety-blue: #8dbaff; --ety-line: #354459; --ety-soft: #27394f; --ety-purple: #d2a7ef; --ety-memory-muted: #b9c5d7; --ety-memory-box: #202d40; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-cigen-theme]) { background: #1d2634; --ety-ink: #e9edf5; --ety-secondary: #b9c5d7; --ety-muted: #a5b3c8; --ety-blue: #8dbaff; --ety-line: #354459; --ety-soft: #27394f; --ety-purple: #d2a7ef; --ety-memory-muted: #b9c5d7; --ety-memory-box: #202d40; }
+}

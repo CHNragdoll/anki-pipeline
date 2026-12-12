@@ -186,19 +186,19 @@ hr#answer { width: min(calc(100% - 3rem), 772px); height: 1px; margin: .7rem aut
   .preview-controls { padding: .8rem .85rem 0; }
 }
 @media (prefers-color-scheme: dark) {
-  .card, body {
+  :root:not([data-study-theme="light"]) :is(.card, body) {
     --page: #151b25; --surface: #1d2634; --soft: #27394f;
     --ink: #e9edf5; --secondary: #b9c5d7; --muted: #a5b3c8; --line: #354459;
     --blue: #8dbaff; --purple: #664197; --purple-soft: #302940; --pink: #f695d4; --pink-soft: #3b293a;
   }
-  .index-tag { color: #172538; }
+  :root:not([data-study-theme="light"]) .index-tag { color: #172538; }
 }
-.nightMode, .nightMode.card, body.nightMode, .nightMode body {
+:is(.nightMode, .night_mode), :is(.nightMode, .night_mode) body {
   --page: #151b25; --surface: #1d2634; --soft: #27394f;
   --ink: #e9edf5; --secondary: #b9c5d7; --muted: #a5b3c8; --line: #354459;
   --blue: #8dbaff; --purple: #664197; --purple-soft: #302940; --pink: #f695d4; --pink-soft: #3b293a;
 }
-.nightMode .index-tag { color: #172538; }
+:is(.nightMode, .night_mode) .index-tag { color: #172538; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
@@ -212,3 +212,5 @@ hr#answer { width: min(calc(100% - 3rem), 772px); height: 1px; margin: .7rem aut
 /* Original cigen styles live only inside each isolated source document. */
 .etymology-section { margin:.55rem 0 0; min-width:0; }
 .etymology-source-frame { display:block; width:100%; min-width:0; border:0; overflow:hidden; font:inherit; color:inherit; }
+/* Provide the reviewer’s explicit dark scheme to the frame bridge. */
+:is(.nightMode, .night_mode) .etymology-source-frame { color-scheme: only dark; }

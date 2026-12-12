@@ -44,8 +44,14 @@ class EtymologyPackagingTests(unittest.TestCase):
         self.assertEqual(styles[1], bundle['css'])
         self.assertEqual(scripts[1], bundle['viewer_js'])
         self.assertEqual(tree.xpath('//body/div/p/text()'), ['完整原文 & 对应译文'])
-        self.assertTrue(styles[2].endswith((templates / 'etymology-card.css').read_text()))
-        self.assertTrue(scripts[2].endswith((templates / 'etymology-card.js').read_text()))
+        expected_css = '\n'.join((templates / name).read_text() for name in (
+            'etymology-card.css', 'etymology-theme.css',
+        ))
+        expected_js = '\n'.join((templates / name).read_text() for name in (
+            'etymology-theme.js', 'etymology-card.js',
+        ))
+        self.assertTrue(styles[2].endswith(expected_css))
+        self.assertTrue(scripts[2].endswith(expected_js))
         self.assertIn('cigen:theme', scripts[2])
         self.assertIn('展开例句', scripts[2])
         self.assertIn('收起例句', scripts[2])
@@ -57,7 +63,7 @@ class EtymologyPackagingTests(unittest.TestCase):
         from anki_pipeline.web_preview import _source_checksums
         templates = Path(__file__).resolve().parents[1] / 'anki_pipeline/templates'
         checksums = _source_checksums()
-        for name in ('etymology-card.css', 'etymology-card.js'):
+        for name in ('etymology-card.css', 'etymology-card.js', 'etymology-theme.css', 'etymology-theme.js'):
             self.assertEqual(checksums['renderer/' + name]['sha256'],
                              hashlib.sha256((templates / name).read_bytes()).hexdigest())
 
