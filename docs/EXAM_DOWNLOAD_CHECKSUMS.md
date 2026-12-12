@@ -1,6 +1,6 @@
 # 考研资料下载校验
 
-下表记录 2026-12-10 仓库首页下载区引用的 PDF、Anki 卡包和 ZIP。文件大小和 SHA-256 来自 GitHub Releases 的附件元数据。当前版本和下载入口见[仓库首页](../README.md#考研资料)。
+下表记录 2026-12-12 仓库首页下载区引用的 PDF、Anki 卡包和 ZIP。文件大小和 SHA-256 来自 GitHub Releases 的附件元数据。当前版本和下载入口见[仓库首页](../README.md#考研资料)。
 
 下载后，可用 macOS 的 `shasum -a 256 文件名`、Linux 的 `sha256sum 文件名` 或 PowerShell 的 `Get-FileHash 文件名 -Algorithm SHA256` 核对摘要。
 
@@ -118,6 +118,6 @@
 | [politics-practice-workbook-a4-3-20261121-r5.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/politics-exams/politics-practice-workbook-a4-3-20261121-r5.pdf) | 22381711 | `7136f9c885790eb74433978e8a1d5dfa165299ff93bc6455c023e5fca975aca7` |
 | [politics-practice-workbook-a4-adaptive-20261121-r5.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/politics-exams/politics-practice-workbook-a4-adaptive-20261121-r5.pdf) | 22311514 | `af9155a628d1f10e9a742aa7f11bd0b9904978d3cc8462e81e031abc0aeb5822` |
 | [politics-practice-workbook-a5-1-20261121-r5.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/politics-exams/politics-practice-workbook-a5-1-20261121-r5.pdf) | 23801004 | `cd73824741f6d153c93ad4f0a669694827180833ba3d90fb2ae4ce72bafbd794` |
-| [2026-RedBook-Full-Unified-Inline-Examples-20261024.apkg](https://github.com/CHNragdoll/anki-pipeline/releases/download/redbook-2026.10.06/2026-RedBook-Full-Unified-Inline-Examples-20261024.apkg) | 300623002 | `f248866fd53a920573de1200dcb729f44233d8e52fdeb7349e7bf919abc0353f` |
-| [2027-RedBook-Full-Unified-Inline-Examples-20261024.apkg](https://github.com/CHNragdoll/anki-pipeline/releases/download/redbook-2027.10.06/2027-RedBook-Full-Unified-Inline-Examples-20261024.apkg) | 287185119 | `fb1756f2c37dc332b1a5bf7f015d969297be2976db6d3aca8869091e8f91ee58` |
+| [2026-RedBook-Full-Etymology-Theme-Fixed-20261210.apkg](https://github.com/CHNragdoll/anki-pipeline/releases/download/redbook-2026.10.06/2026-RedBook-Full-Etymology-Theme-Fixed-20261210.apkg) | 347546268 | `69870b112d0099e3d7373d1395fd3bf4d6a484eb8071807fddac840c0caaa307` |
+| [2027-RedBook-Full-Etymology-Theme-Fixed-20261210.apkg](https://github.com/CHNragdoll/anki-pipeline/releases/download/redbook-2027.10.06/2027-RedBook-Full-Etymology-Theme-Fixed-20261210.apkg) | 329776677 | `48d1b9353eefda77c40080cd5872cc0c32cb3066a3454c48bbbdfbf69d0ee4a6` |
 | [2027-LiuXiaoyan-English-Vocabulary-Mobile-Fixed-v3.0.1.apkg](https://github.com/CHNragdoll/anki-pipeline/releases/download/v3.0.1/2027-LiuXiaoyan-English-Vocabulary-Mobile-Fixed-v3.0.1.apkg) | 85835717 | `731614b6121a86593b37feb8ad8c31df9e7446521fb6942585130ad7dabad565` |
