@@ -15,10 +15,9 @@
 .sf-report .sf-zh { color:#c5d3e5; }
 .sf-report .sf-reason { color:#b5c7dc; border-color:#415672; }
 .sf-report .sf-pending { color:#ffda93; }
-.example-card .rb-target-chunk, .sf-report .sf-target-chunk { background:#284e71; color:#e0f2ff; }
-.examples .example-card mark.target-word, .example-card mark.target-word .rb-target-chunk,
+.sf-report .sf-target-chunk { background:#284e71; color:#e0f2ff; }
 .sf-report mark.target-word, .sf-report mark.target-word .sf-target-chunk { color:#a4e5ff; font-weight:700; }
-.example-card .example-translation .rb-target-chunk, .sf-report .sf-zh .sf-target-chunk { background:#1d5055; color:#baf8eb; }
+.sf-report .sf-zh .sf-target-chunk { background:#1d5055; color:#baf8eb; }
 .example-card .card-chunk.card-chunk-active, .example-card .example-translation .card-chunk.card-chunk-active,
 .examples .example-card .card-chunk.card-chunk-active mark.target-word,
 .example-card mark.target-word .card-chunk.card-chunk-active,
@@ -32,8 +31,4 @@
   background:var(--surface-soft); border:1px solid #68829f;
 }
 .exam-usage-labels > span:first-child:not(:only-child) { border-color:#937bac; }
-.example-card .example-source { color:#99c9ff; font-style:normal; }
-.example-card .example-translation { color:#c5d3e5; }
-.example-card .sentence-jump { color:#a4e5ff; }
-.example-card .translate-tag { background:#473857; color:#ecd7ff; }
-.sf-report a[href], .example-card a[href] { color:#a4d7ff; }
+.sf-report a[href], .example-card a[href]:not(.sentence-jump) { color:#a4d7ff; }

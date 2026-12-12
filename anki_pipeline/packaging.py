@@ -21,7 +21,7 @@ from typing import Any
 
 import genanki
 
-from .sense_theme import sense_theme_css, target_script
+from .sense_theme import sense_theme_css
 from .forms import explicit_forms
 from .exam_usage import candidate_markup
 from .text import word_variants
@@ -48,7 +48,6 @@ def _template(name: str) -> str:
     if name == 'style.css':
         source += '\n' + sense_theme_css()
     if name == 'script.js':
-        source += '\n' + target_script()
         source += '\n' + (_TEMPLATE_DIR / 'example-numbering.js').read_text(encoding='utf-8')
     return source
 

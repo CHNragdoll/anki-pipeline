@@ -1,6 +1,6 @@
 import unittest
 
-from anki_pipeline.sense_theme import sense_theme_css, target_script, themed_model
+from anki_pipeline.sense_theme import sense_theme_css, themed_model
 from anki_pipeline.study_catalog_web_materialize import prepared_frame_html, with_sense_theme
 from anki_pipeline.study_joined_sentences import check_joined
 
@@ -14,9 +14,10 @@ class RedBookDeliveryTests(unittest.TestCase):
         self.assertEqual(model['css'], 'body{}')
         self.assertEqual(themed_model(native), native)
         self.assertEqual(with_sense_theme(frame), frame)
-        self.assertIn(target_script(), native['tmpls'][0]['afmt'])
-        self.assertIn(target_script('d'), frame)
-        for selector in ('.exam-usage-labels', '.sf-target-chunk', '.rb-target-chunk',
+        self.assertEqual(native['tmpls'], model['tmpls'])
+        self.assertNotIn('rb-target-chunk', frame)
+        self.assertNotIn('.example-card mark.target-word {', native['css'])
+        for selector in ('.exam-usage-labels', '.sf-target-chunk',
                          '.card-chunk-active', '.sf-filters button'):
             self.assertIn(selector, native['css'])
             self.assertIn(selector, frame)
