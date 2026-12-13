@@ -1,0 +1,5792 @@
+{
+ "rows": [
+  {
+   "title": "第一章 函数 极限 连续",
+   "level": 1,
+   "page": 8,
+   "id": "math-8"
+  },
+  {
+   "title": "第一节 函数",
+   "level": 2,
+   "page": 9,
+   "id": "math-9"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 3,
+   "page": 9,
+   "id": "math-10"
+  },
+  {
+   "title": "一、函数的概念及常见函数",
+   "level": 4,
+   "page": 9,
+   "id": "math-11"
+  },
+  {
+   "title": "1. 函数",
+   "level": 5,
+   "page": 9,
+   "id": "math-12"
+  },
+  {
+   "title": "2. 复合函数",
+   "level": 5,
+   "page": 9,
+   "id": "math-13"
+  },
+  {
+   "title": "3. 反函数",
+   "level": 5,
+   "page": 9,
+   "id": "math-14"
+  },
+  {
+   "title": "4. 初等函数",
+   "level": 5,
+   "page": 10,
+   "id": "math-15"
+  },
+  {
+   "title": "5. 幂函数 y = x^μ（μ 为实数）",
+   "level": 5,
+   "page": 10,
+   "id": "math-16"
+  },
+  {
+   "title": "6. 指数函数 y = aˣ（a > 0, a ≠ 1）",
+   "level": 5,
+   "page": 10,
+   "id": "math-17"
+  },
+  {
+   "title": "7. 对数函数 y = logₐ x（a > 0, a ≠ 1）",
+   "level": 5,
+   "page": 10,
+   "id": "math-18"
+  },
+  {
+   "title": "8. 三角函数",
+   "level": 5,
+   "page": 10,
+   "id": "math-19"
+  },
+  {
+   "title": "（1）正弦函数 sin x 与余弦函数 cos x.",
+   "level": 6,
+   "page": 10,
+   "id": "math-20"
+  },
+  {
+   "title": "（2）正切函数 tan x 与余切函数 cot x.",
+   "level": 6,
+   "page": 10,
+   "id": "math-21"
+  },
+  {
+   "title": "9. 反三角函数 y = arcsin x, y = arccos x, y = arctan x",
+   "level": 5,
+   "page": 10,
+   "id": "math-22"
+  },
+  {
+   "title": "（1）反正弦函数 arcsin x 与反余弦函数 arccos x.",
+   "level": 6,
+   "page": 10,
+   "id": "math-23"
+  },
+  {
+   "title": "（2）反正切函数 arctan x.",
+   "level": 6,
+   "page": 10,
+   "id": "math-24"
+  },
+  {
+   "title": "二、函数的性质",
+   "level": 4,
+   "page": 11,
+   "id": "math-25"
+  },
+  {
+   "title": "1. 单调性",
+   "level": 5,
+   "page": 11,
+   "id": "math-26"
+  },
+  {
+   "title": "2. 奇偶性",
+   "level": 5,
+   "page": 11,
+   "id": "math-27"
+  },
+  {
+   "title": "3. 周期性",
+   "level": 5,
+   "page": 11,
+   "id": "math-28"
+  },
+  {
+   "title": "4. 有界性",
+   "level": 5,
+   "page": 11,
+   "id": "math-29"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 12,
+   "id": "math-30"
+  },
+  {
+   "title": "常考题型",
+   "level": 4,
+   "page": 12,
+   "id": "math-31"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 3,
+   "page": 12,
+   "id": "math-32"
+  },
+  {
+   "title": "（一）函数的概念及常见函数",
+   "level": 4,
+   "page": 12,
+   "id": "math-33"
+  },
+  {
+   "title": "1. 函数概念",
+   "level": 5,
+   "page": 12,
+   "id": "math-34"
+  },
+  {
+   "title": "2. 复合函数",
+   "level": 5,
+   "page": 12,
+   "id": "math-35"
+  },
+  {
+   "title": "3. 反函数",
+   "level": 5,
+   "page": 12,
+   "id": "math-36"
+  },
+  {
+   "title": "4. 初等函数",
+   "level": 5,
+   "page": 12,
+   "id": "math-37"
+  },
+  {
+   "title": "（二）函数的性态",
+   "level": 4,
+   "page": 13,
+   "id": "math-38"
+  },
+  {
+   "title": "1. 单调性",
+   "level": 5,
+   "page": 13,
+   "id": "math-39"
+  },
+  {
+   "title": "2. 奇偶性",
+   "level": 5,
+   "page": 13,
+   "id": "math-40"
+  },
+  {
+   "title": "3. 周期性",
+   "level": 5,
+   "page": 13,
+   "id": "math-41"
+  },
+  {
+   "title": "4. 有界性",
+   "level": 5,
+   "page": 14,
+   "id": "math-42"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 14,
+   "id": "math-43"
+  },
+  {
+   "title": "函数性态",
+   "level": 4,
+   "page": 14,
+   "id": "math-44"
+  },
+  {
+   "title": "考试大纲内容与要求数学一、二、三对比表",
+   "level": 3,
+   "page": 15,
+   "id": "math-45"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 15,
+   "id": "math-46"
+  },
+  {
+   "title": "分段函数的复合",
+   "level": 4,
+   "page": 16,
+   "id": "math-47"
+  },
+  {
+   "title": "指定取值范围时的反解",
+   "level": 4,
+   "page": 16,
+   "id": "math-48"
+  },
+  {
+   "title": "双曲正弦及其反函数",
+   "level": 4,
+   "page": 16,
+   "id": "math-49"
+  },
+  {
+   "title": "利用数列检验无界性",
+   "level": 4,
+   "page": 16,
+   "id": "math-50"
+  },
+  {
+   "title": "复合后重新检查定义域和周期",
+   "level": 4,
+   "page": 16,
+   "id": "math-51"
+  },
+  {
+   "title": "借助等式检验函数性质",
+   "level": 4,
+   "page": 16,
+   "id": "math-52"
+  },
+  {
+   "title": "第二节 极限",
+   "level": 2,
+   "page": 17,
+   "id": "math-53"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 3,
+   "page": 17,
+   "id": "math-54"
+  },
+  {
+   "title": "一、极限的概念",
+   "level": 4,
+   "page": 17,
+   "id": "math-55"
+  },
+  {
+   "title": "1. 数列的极限",
+   "level": 5,
+   "page": 17,
+   "id": "math-56"
+  },
+  {
+   "title": "2. 函数的极限",
+   "level": 5,
+   "page": 17,
+   "id": "math-57"
+  },
+  {
+   "title": "（1）自变量趋于无穷大时函数的极限.",
+   "level": 6,
+   "page": 17,
+   "id": "math-58"
+  },
+  {
+   "title": "（2）自变量趋于有限值时函数的极限.",
+   "level": 6,
+   "page": 17,
+   "id": "math-59"
+  },
+  {
+   "title": "二、极限的性质",
+   "level": 4,
+   "page": 18,
+   "id": "math-60"
+  },
+  {
+   "title": "1. 有界性",
+   "level": 5,
+   "page": 18,
+   "id": "math-61"
+  },
+  {
+   "title": "2. 保号性",
+   "level": 5,
+   "page": 18,
+   "id": "math-62"
+  },
+  {
+   "title": "3. 极限值与无穷小之间的关系",
+   "level": 5,
+   "page": 19,
+   "id": "math-63"
+  },
+  {
+   "title": "三、极限的存在准则",
+   "level": 4,
+   "page": 19,
+   "id": "math-64"
+  },
+  {
+   "title": "1. 夹逼准则",
+   "level": 5,
+   "page": 19,
+   "id": "math-65"
+  },
+  {
+   "title": "2. 单调有界准则",
+   "level": 5,
+   "page": 19,
+   "id": "math-66"
+  },
+  {
+   "title": "四、无穷小量",
+   "level": 4,
+   "page": 19,
+   "id": "math-67"
+  },
+  {
+   "title": "1. 无穷小量的概念",
+   "level": 5,
+   "page": 19,
+   "id": "math-68"
+  },
+  {
+   "title": "2. 无穷小的比较",
+   "level": 5,
+   "page": 19,
+   "id": "math-69"
+  },
+  {
+   "title": "3. 无穷小的性质",
+   "level": 5,
+   "page": 19,
+   "id": "math-70"
+  },
+  {
+   "title": "五、无穷大量",
+   "level": 4,
+   "page": 20,
+   "id": "math-71"
+  },
+  {
+   "title": "1. 无穷大量的概念",
+   "level": 5,
+   "page": 20,
+   "id": "math-72"
+  },
+  {
+   "title": "2. 常用的一些无穷大量的比较",
+   "level": 5,
+   "page": 20,
+   "id": "math-73"
+  },
+  {
+   "title": "3. 无穷大量的性质",
+   "level": 5,
+   "page": 20,
+   "id": "math-74"
+  },
+  {
+   "title": "4. 无穷大量与无界量的关系",
+   "level": 5,
+   "page": 20,
+   "id": "math-75"
+  },
+  {
+   "title": "5. 无穷大量与无穷小量的关系",
+   "level": 5,
+   "page": 20,
+   "id": "math-76"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 20,
+   "id": "math-77"
+  },
+  {
+   "title": "常考题型",
+   "level": 4,
+   "page": 20,
+   "id": "math-78"
+  },
+  {
+   "title": "二、求极限",
+   "level": 4,
+   "page": 20,
+   "id": "math-79"
+  },
+  {
+   "title": "1. 利用基本极限求极限",
+   "level": 5,
+   "page": 21,
+   "id": "math-80"
+  },
+  {
+   "title": "2. 利用等价无穷小代换求极限",
+   "level": 5,
+   "page": 21,
+   "id": "math-81"
+  },
+  {
+   "title": "3. 利用有理运算法则求极限",
+   "level": 5,
+   "page": 22,
+   "id": "math-82"
+  },
+  {
+   "title": "4. 利用洛必达法则求极限",
+   "level": 5,
+   "page": 22,
+   "id": "math-83"
+  },
+  {
+   "title": "5. 利用泰勒公式求极限",
+   "level": 5,
+   "page": 23,
+   "id": "math-84"
+  },
+  {
+   "title": "6. 利用夹逼准则求极限",
+   "level": 5,
+   "page": 23,
+   "id": "math-85"
+  },
+  {
+   "title": "7. 利用单调有界准则求极限",
+   "level": 5,
+   "page": 23,
+   "id": "math-86"
+  },
+  {
+   "title": "8. 利用定积分定义求极限",
+   "level": 5,
+   "page": 23,
+   "id": "math-87"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 3,
+   "page": 24,
+   "id": "math-88"
+  },
+  {
+   "title": "（一）极限的概念",
+   "level": 4,
+   "page": 24,
+   "id": "math-89"
+  },
+  {
+   "title": "1. 数列极限",
+   "level": 5,
+   "page": 24,
+   "id": "math-90"
+  },
+  {
+   "title": "2. 函数极限",
+   "level": 5,
+   "page": 24,
+   "id": "math-91"
+  },
+  {
+   "title": "（1）自变量趋于无穷大时函数的极限",
+   "level": 6,
+   "page": 24,
+   "id": "math-92"
+  },
+  {
+   "title": "（2）自变量趋于有限值时函数的极限",
+   "level": 6,
+   "page": 24,
+   "id": "math-93"
+  },
+  {
+   "title": "（二）极限的性质",
+   "level": 4,
+   "page": 25,
+   "id": "math-94"
+  },
+  {
+   "title": "1. 局部有界性",
+   "level": 5,
+   "page": 25,
+   "id": "math-95"
+  },
+  {
+   "title": "2. 保号性",
+   "level": 5,
+   "page": 25,
+   "id": "math-96"
+  },
+  {
+   "title": "3. 极限值与无穷小之间的关系",
+   "level": 5,
+   "page": 25,
+   "id": "math-97"
+  },
+  {
+   "title": "（三）极限存在准则",
+   "level": 4,
+   "page": 25,
+   "id": "math-98"
+  },
+  {
+   "title": "1. 夹逼准则",
+   "level": 5,
+   "page": 25,
+   "id": "math-99"
+  },
+  {
+   "title": "2. 单调有界准则",
+   "level": 5,
+   "page": 25,
+   "id": "math-100"
+  },
+  {
+   "title": "（四）无穷小",
+   "level": 4,
+   "page": 26,
+   "id": "math-101"
+  },
+  {
+   "title": "1. 无穷小的概念",
+   "level": 5,
+   "page": 26,
+   "id": "math-102"
+  },
+  {
+   "title": "2. 无穷小的比较",
+   "level": 5,
+   "page": 26,
+   "id": "math-103"
+  },
+  {
+   "title": "3. 无穷小的性质",
+   "level": 5,
+   "page": 26,
+   "id": "math-104"
+  },
+  {
+   "title": "（五）无穷大",
+   "level": 4,
+   "page": 26,
+   "id": "math-105"
+  },
+  {
+   "title": "1. 无穷大的概念",
+   "level": 5,
+   "page": 26,
+   "id": "math-106"
+  },
+  {
+   "title": "2. 常用的一些无穷大的比较",
+   "level": 5,
+   "page": 26,
+   "id": "math-107"
+  },
+  {
+   "title": "3. 无穷大与无界变量的关系",
+   "level": 5,
+   "page": 26,
+   "id": "math-108"
+  },
+  {
+   "title": "4. 无穷大与无穷小的关系",
+   "level": 5,
+   "page": 26,
+   "id": "math-109"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 27,
+   "id": "math-110"
+  },
+  {
+   "title": "极限的概念、性质及存在准则",
+   "level": 4,
+   "page": 27,
+   "id": "math-111"
+  },
+  {
+   "title": "求极限",
+   "level": 4,
+   "page": 27,
+   "id": "math-112"
+  },
+  {
+   "title": "（一）求极限的常用方法",
+   "level": 5,
+   "page": 27,
+   "id": "math-113"
+  },
+  {
+   "title": "方法 1　利用有理运算法则求极限",
+   "level": 6,
+   "page": 27,
+   "id": "math-114"
+  },
+  {
+   "title": "方法 2　利用基本极限求极限",
+   "level": 6,
+   "page": 27,
+   "id": "math-115"
+  },
+  {
+   "title": "方法 3　利用等价无穷小代换求极限",
+   "level": 6,
+   "page": 28,
+   "id": "math-116"
+  },
+  {
+   "title": "方法 4　利用洛必达法则求极限",
+   "level": 6,
+   "page": 28,
+   "id": "math-117"
+  },
+  {
+   "title": "方法 5　利用泰勒公式求极限",
+   "level": 5,
+   "page": 29,
+   "id": "math-118"
+  },
+  {
+   "title": "几个常用的泰勒公式",
+   "level": 6,
+   "page": 29,
+   "id": "math-119"
+  },
+  {
+   "title": "方法 6　利用夹逼准则求极限",
+   "level": 5,
+   "page": 29,
+   "id": "math-120"
+  },
+  {
+   "title": "方法 7　利用定积分的定义求极限",
+   "level": 5,
+   "page": 29,
+   "id": "math-121"
+  },
+  {
+   "title": "方法 8　利用单调有界准则求极限",
+   "level": 5,
+   "page": 30,
+   "id": "math-122"
+  },
+  {
+   "title": "（二）求极限常见题型",
+   "level": 4,
+   "page": 30,
+   "id": "math-123"
+  },
+  {
+   "title": "函数的极限",
+   "level": 5,
+   "page": 30,
+   "id": "math-124"
+  },
+  {
+   "title": "1. “零比零”型极限",
+   "level": 5,
+   "page": 30,
+   "id": "math-125"
+  },
+  {
+   "title": "常用方法",
+   "level": 4,
+   "page": 30,
+   "id": "math-126"
+  },
+  {
+   "title": "2. 无穷比无穷型极限",
+   "level": 5,
+   "page": 30,
+   "id": "math-127"
+  },
+  {
+   "title": "常用方法",
+   "level": 4,
+   "page": 30,
+   "id": "math-128"
+  },
+  {
+   "title": "3. 无穷减无穷型极限",
+   "level": 5,
+   "page": 30,
+   "id": "math-129"
+  },
+  {
+   "title": "常用方法",
+   "level": 4,
+   "page": 30,
+   "id": "math-130"
+  },
+  {
+   "title": "4. “0·∞”型极限",
+   "level": 5,
+   "page": 30,
+   "id": "math-131"
+  },
+  {
+   "title": "常用方法",
+   "level": 4,
+   "page": 30,
+   "id": "math-132"
+  },
+  {
+   "title": "5. “1 的无穷次幂”型极限",
+   "level": 5,
+   "page": 30,
+   "id": "math-133"
+  },
+  {
+   "title": "常用方法",
+   "level": 4,
+   "page": 30,
+   "id": "math-134"
+  },
+  {
+   "title": "6. “无穷的零次幂”和“零的零次幂”型极限",
+   "level": 5,
+   "page": 31,
+   "id": "math-135"
+  },
+  {
+   "title": "数列的极限",
+   "level": 4,
+   "page": 31,
+   "id": "math-136"
+  },
+  {
+   "title": "1. 不定式",
+   "level": 5,
+   "page": 31,
+   "id": "math-137"
+  },
+  {
+   "title": "2. n 项和的数列极限",
+   "level": 5,
+   "page": 31,
+   "id": "math-138"
+  },
+  {
+   "title": "常用方法",
+   "level": 4,
+   "page": 31,
+   "id": "math-139"
+  },
+  {
+   "title": "3. n 项连乘的数列极限",
+   "level": 5,
+   "page": 31,
+   "id": "math-140"
+  },
+  {
+   "title": "常用方法",
+   "level": 4,
+   "page": 31,
+   "id": "math-141"
+  },
+  {
+   "title": "4. 递推关系 x(n+1)=f(x(n)) 定义的数列",
+   "level": 5,
+   "page": 31,
+   "id": "math-142"
+  },
+  {
+   "title": "常用方法",
+   "level": 4,
+   "page": 31,
+   "id": "math-143"
+  },
+  {
+   "title": "无穷小量阶的比较",
+   "level": 4,
+   "page": 32,
+   "id": "math-144"
+  },
+  {
+   "title": "常用方法",
+   "level": 4,
+   "page": 32,
+   "id": "math-145"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 32,
+   "id": "math-146"
+  },
+  {
+   "title": "绝对值、子数列与反例",
+   "level": 4,
+   "page": 32,
+   "id": "math-147"
+  },
+  {
+   "title": "极限定义中允许等价的误差约束",
+   "level": 4,
+   "page": 32,
+   "id": "math-148"
+  },
+  {
+   "title": "由复合函数反推原变量的极限",
+   "level": 4,
+   "page": 32,
+   "id": "math-149"
+  },
+  {
+   "title": "左右极限与含参数的条件",
+   "level": 4,
+   "page": 33,
+   "id": "math-150"
+  },
+  {
+   "title": "借助保号性判定极值",
+   "level": 4,
+   "page": 33,
+   "id": "math-151"
+  },
+  {
+   "title": "幂指式的对数化",
+   "level": 4,
+   "page": 33,
+   "id": "math-152"
+  },
+  {
+   "title": "差式的分解与有理化",
+   "level": 4,
+   "page": 33,
+   "id": "math-153"
+  },
+  {
+   "title": "最低次幂原则与待定系数",
+   "level": 4,
+   "page": 33,
+   "id": "math-154"
+  },
+  {
+   "title": "用共同的幂比较无穷小的阶",
+   "level": 4,
+   "page": 33,
+   "id": "math-155"
+  },
+  {
+   "title": "夹逼求和与有限个幂的最大项",
+   "level": 4,
+   "page": 34,
+   "id": "math-156"
+  },
+  {
+   "title": "乘积递推、单调尾项和固定点",
+   "level": 4,
+   "page": 34,
+   "id": "math-157"
+  },
+  {
+   "title": "等分和化为定积分",
+   "level": 4,
+   "page": 34,
+   "id": "math-158"
+  },
+  {
+   "title": "递推数列的收敛顺序",
+   "level": 4,
+   "page": 34,
+   "id": "math-159"
+  },
+  {
+   "title": "含参极限与展开余项",
+   "level": 4,
+   "page": 34,
+   "id": "math-160"
+  },
+  {
+   "title": "绝对值与数列极限",
+   "level": 4,
+   "page": 34,
+   "id": "math-161"
+  },
+  {
+   "title": "幂指差和放缩",
+   "level": 4,
+   "page": 34,
+   "id": "math-162"
+  },
+  {
+   "title": "递推的不动点估计",
+   "level": 4,
+   "page": 34,
+   "id": "math-163"
+  },
+  {
+   "title": "第三节 函数的连续性",
+   "level": 2,
+   "page": 36,
+   "id": "math-164"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 3,
+   "page": 36,
+   "id": "math-165"
+  },
+  {
+   "title": "一、连续性的概念",
+   "level": 4,
+   "page": 36,
+   "id": "math-166"
+  },
+  {
+   "title": "二、间断点及其分类",
+   "level": 4,
+   "page": 36,
+   "id": "math-167"
+  },
+  {
+   "title": "1. 间断点的定义",
+   "level": 5,
+   "page": 36,
+   "id": "math-168"
+  },
+  {
+   "title": "2. 间断点的分类",
+   "level": 5,
+   "page": 36,
+   "id": "math-169"
+  },
+  {
+   "title": "三、连续性的运算与性质",
+   "level": 4,
+   "page": 36,
+   "id": "math-170"
+  },
+  {
+   "title": "四、闭区间上连续函数的性质",
+   "level": 4,
+   "page": 37,
+   "id": "math-171"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 37,
+   "id": "math-172"
+  },
+  {
+   "title": "常考题型",
+   "level": 4,
+   "page": 37,
+   "id": "math-173"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 3,
+   "page": 37,
+   "id": "math-174"
+  },
+  {
+   "title": "（一）连续的概念",
+   "level": 4,
+   "page": 37,
+   "id": "math-175"
+  },
+  {
+   "title": "（二）间断点及其类型",
+   "level": 4,
+   "page": 37,
+   "id": "math-176"
+  },
+  {
+   "title": "1. 间断点的概念",
+   "level": 5,
+   "page": 37,
+   "id": "math-177"
+  },
+  {
+   "title": "2. 间断点的分类",
+   "level": 5,
+   "page": 37,
+   "id": "math-178"
+  },
+  {
+   "title": "（三）连续函数的性质",
+   "level": 4,
+   "page": 38,
+   "id": "math-179"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 38,
+   "id": "math-180"
+  },
+  {
+   "title": "分段函数的接点与对称性",
+   "level": 4,
+   "page": 38,
+   "id": "math-181"
+  },
+  {
+   "title": "初等表达式的间断点检验",
+   "level": 4,
+   "page": 38,
+   "id": "math-182"
+  },
+  {
+   "title": "由数列极限给出的函数",
+   "level": 4,
+   "page": 38,
+   "id": "math-183"
+  },
+  {
+   "title": "介值定理与加权平均",
+   "level": 4,
+   "page": 38,
+   "id": "math-184"
+  },
+  {
+   "title": "连续延拓与零点的区间选择",
+   "level": 4,
+   "page": 38,
+   "id": "math-185"
+  },
+  {
+   "title": "等步长差的零点",
+   "level": 4,
+   "page": 39,
+   "id": "math-186"
+  },
+  {
+   "title": "第二章 导数与微分",
+   "level": 1,
+   "page": 40,
+   "id": "math-187"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 2,
+   "page": 40,
+   "id": "math-188"
+  },
+  {
+   "title": "一、导数与微分的概念",
+   "level": 3,
+   "page": 40,
+   "id": "math-189"
+  },
+  {
+   "title": "1. 导数的概念",
+   "level": 4,
+   "page": 40,
+   "id": "math-190"
+  },
+  {
+   "title": "2. 微分的概念",
+   "level": 4,
+   "page": 41,
+   "id": "math-191"
+  },
+  {
+   "title": "3. 导数与微分的几何意义",
+   "level": 4,
+   "page": 41,
+   "id": "math-192"
+  },
+  {
+   "title": "（1）导数的几何意义.",
+   "level": 5,
+   "page": 41,
+   "id": "math-193"
+  },
+  {
+   "title": "（2）微分的几何意义.",
+   "level": 5,
+   "page": 41,
+   "id": "math-194"
+  },
+  {
+   "title": "4. 连续、可导、可微之间的关系",
+   "level": 4,
+   "page": 42,
+   "id": "math-195"
+  },
+  {
+   "title": "二、导数公式及求导法则",
+   "level": 3,
+   "page": 42,
+   "id": "math-196"
+  },
+  {
+   "title": "1. 基本初等函数的导数公式",
+   "level": 4,
+   "page": 42,
+   "id": "math-197"
+  },
+  {
+   "title": "2. 求导法则",
+   "level": 4,
+   "page": 42,
+   "id": "math-198"
+  },
+  {
+   "title": "（1）有理运算法则.",
+   "level": 5,
+   "page": 42,
+   "id": "math-199"
+  },
+  {
+   "title": "（2）复合函数求导法.",
+   "level": 5,
+   "page": 42,
+   "id": "math-200"
+  },
+  {
+   "title": "（3）隐函数求导法.",
+   "level": 5,
+   "page": 43,
+   "id": "math-201"
+  },
+  {
+   "title": "（4）反函数的导数.",
+   "level": 5,
+   "page": 43,
+   "id": "math-202"
+  },
+  {
+   "title": "（5）参数方程求导法.（数学三不要求）",
+   "level": 5,
+   "page": 43,
+   "id": "math-203"
+  },
+  {
+   "title": "（6）对数求导法.",
+   "level": 5,
+   "page": 43,
+   "id": "math-204"
+  },
+  {
+   "title": "三、高阶导数",
+   "level": 3,
+   "page": 43,
+   "id": "math-205"
+  },
+  {
+   "title": "1. 高阶导数的概念",
+   "level": 4,
+   "page": 43,
+   "id": "math-206"
+  },
+  {
+   "title": "2. 常用的高阶导数公式",
+   "level": 4,
+   "page": 43,
+   "id": "math-207"
+  },
+  {
+   "title": "知识点补充",
+   "level": 2,
+   "page": 44,
+   "id": "math-208"
+  },
+  {
+   "title": "常考题型",
+   "level": 3,
+   "page": 44,
+   "id": "math-209"
+  },
+  {
+   "title": "四、导数应用",
+   "level": 3,
+   "page": 44,
+   "id": "math-210"
+  },
+  {
+   "title": "1. 导数的几何意义",
+   "level": 4,
+   "page": 44,
+   "id": "math-211"
+  },
+  {
+   "title": "2. 相关变化率（数三不要求）",
+   "level": 4,
+   "page": 44,
+   "id": "math-212"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 2,
+   "page": 44,
+   "id": "math-213"
+  },
+  {
+   "title": "（一）导数概念",
+   "level": 3,
+   "page": 44,
+   "id": "math-214"
+  },
+  {
+   "title": "（二）微分概念",
+   "level": 3,
+   "page": 45,
+   "id": "math-215"
+  },
+  {
+   "title": "（三）导数与微分的几何意义",
+   "level": 3,
+   "page": 45,
+   "id": "math-216"
+  },
+  {
+   "title": "（四）连续、可导、可微之间的关系",
+   "level": 3,
+   "page": 45,
+   "id": "math-217"
+  },
+  {
+   "title": "（五）求导公式",
+   "level": 3,
+   "page": 45,
+   "id": "math-218"
+  },
+  {
+   "title": "（六）求导法则",
+   "level": 3,
+   "page": 46,
+   "id": "math-219"
+  },
+  {
+   "title": "1. 有理运算法则",
+   "level": 4,
+   "page": 46,
+   "id": "math-220"
+  },
+  {
+   "title": "2. 复合函数求导法",
+   "level": 4,
+   "page": 46,
+   "id": "math-221"
+  },
+  {
+   "title": "3. 隐函数求导法",
+   "level": 4,
+   "page": 46,
+   "id": "math-222"
+  },
+  {
+   "title": "4. 反函数的导数",
+   "level": 4,
+   "page": 46,
+   "id": "math-223"
+  },
+  {
+   "title": "5. 参数方程求导法（数学三不要求）",
+   "level": 4,
+   "page": 46,
+   "id": "math-224"
+  },
+  {
+   "title": "6. 对数求导法",
+   "level": 4,
+   "page": 47,
+   "id": "math-225"
+  },
+  {
+   "title": "7. 高阶导数",
+   "level": 4,
+   "page": 47,
+   "id": "math-226"
+  },
+  {
+   "title": "常用公式",
+   "level": 3,
+   "page": 47,
+   "id": "math-227"
+  },
+  {
+   "title": "知识点补充",
+   "level": 2,
+   "page": 47,
+   "id": "math-228"
+  },
+  {
+   "title": "导数与微分的概念",
+   "level": 3,
+   "page": 47,
+   "id": "math-229"
+  },
+  {
+   "title": "（一）利用导数定义求极限",
+   "level": 4,
+   "page": 47,
+   "id": "math-230"
+  },
+  {
+   "title": "（二）利用导数定义求导数",
+   "level": 4,
+   "page": 47,
+   "id": "math-231"
+  },
+  {
+   "title": "（三）利用导数定义判定可导性",
+   "level": 4,
+   "page": 47,
+   "id": "math-232"
+  },
+  {
+   "title": "导数的几何意义",
+   "level": 3,
+   "page": 47,
+   "id": "math-233"
+  },
+  {
+   "title": "导数与微分的计算",
+   "level": 3,
+   "page": 48,
+   "id": "math-234"
+  },
+  {
+   "title": "（一）复合函数求导法",
+   "level": 4,
+   "page": 48,
+   "id": "math-235"
+  },
+  {
+   "title": "（二）隐函数求导法",
+   "level": 4,
+   "page": 48,
+   "id": "math-236"
+  },
+  {
+   "title": "（三）参数方程求导法（数学三不要求）",
+   "level": 4,
+   "page": 48,
+   "id": "math-237"
+  },
+  {
+   "title": "公式",
+   "level": 3,
+   "page": 48,
+   "id": "math-238"
+  },
+  {
+   "title": "方法",
+   "level": 3,
+   "page": 48,
+   "id": "math-239"
+  },
+  {
+   "title": "（四）反函数求导法",
+   "level": 4,
+   "page": 48,
+   "id": "math-240"
+  },
+  {
+   "title": "（五）对数求导法",
+   "level": 4,
+   "page": 48,
+   "id": "math-241"
+  },
+  {
+   "title": "（六）高阶导数",
+   "level": 4,
+   "page": 48,
+   "id": "math-242"
+  },
+  {
+   "title": "常用方法",
+   "level": 3,
+   "page": 48,
+   "id": "math-243"
+  },
+  {
+   "title": "考试大纲内容与要求数学一、二、三对比表",
+   "level": 2,
+   "page": 49,
+   "id": "math-244"
+  },
+  {
+   "title": "知识点补充",
+   "level": 2,
+   "page": 49,
+   "id": "math-245"
+  },
+  {
+   "title": "分段函数的单侧差商",
+   "level": 3,
+   "page": 49,
+   "id": "math-246"
+  },
+  {
+   "title": "函数等式传递导数",
+   "level": 3,
+   "page": 50,
+   "id": "math-247"
+  },
+  {
+   "title": "用一阶展开识别差商极限",
+   "level": 3,
+   "page": 50,
+   "id": "math-248"
+  },
+  {
+   "title": "对称差商与单侧信息",
+   "level": 3,
+   "page": 50,
+   "id": "math-249"
+  },
+  {
+   "title": "函数值与无穷小阶的导数判别",
+   "level": 3,
+   "page": 50,
+   "id": "math-250"
+  },
+  {
+   "title": "导数的奇偶性与周期性",
+   "level": 3,
+   "page": 50,
+   "id": "math-251"
+  },
+  {
+   "title": "复合函数与隐函数的二阶导数",
+   "level": 3,
+   "page": 50,
+   "id": "math-252"
+  },
+  {
+   "title": "对数求导中的幂与乘除",
+   "level": 3,
+   "page": 50,
+   "id": "math-253"
+  },
+  {
+   "title": "高阶导数的线性代换与系数法",
+   "level": 3,
+   "page": 51,
+   "id": "math-254"
+  },
+  {
+   "title": "切线、法线与极坐标（极坐标参数求导数学三不要求）",
+   "level": 3,
+   "page": 51,
+   "id": "math-255"
+  },
+  {
+   "title": "相关变化率（数学三不要求）",
+   "level": 3,
+   "page": 51,
+   "id": "math-256"
+  },
+  {
+   "title": "参数曲线、反函数与隐函数的二阶导数",
+   "level": 3,
+   "page": 51,
+   "id": "math-257"
+  },
+  {
+   "title": "幂指函数的实数定义域",
+   "level": 3,
+   "page": 52,
+   "id": "math-258"
+  },
+  {
+   "title": "含绝对值因子的接点可导性",
+   "level": 3,
+   "page": 52,
+   "id": "math-259"
+  },
+  {
+   "title": "第三章 微分中值定理及导数应用",
+   "level": 1,
+   "page": 53,
+   "id": "math-260"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 2,
+   "page": 53,
+   "id": "math-261"
+  },
+  {
+   "title": "一、微分中值定理",
+   "level": 3,
+   "page": 53,
+   "id": "math-262"
+  },
+  {
+   "title": "定理（费马引理）",
+   "level": 4,
+   "page": 53,
+   "id": "math-263"
+  },
+  {
+   "title": "定理（罗尔定理）",
+   "level": 4,
+   "page": 53,
+   "id": "math-264"
+  },
+  {
+   "title": "定理（拉格朗日中值定理）",
+   "level": 4,
+   "page": 53,
+   "id": "math-265"
+  },
+  {
+   "title": "定理（柯西中值定理）",
+   "level": 4,
+   "page": 53,
+   "id": "math-266"
+  },
+  {
+   "title": "定理（皮亚诺型余项泰勒公式）",
+   "level": 4,
+   "page": 54,
+   "id": "math-267"
+  },
+  {
+   "title": "定理（拉格朗日型余项泰勒公式）",
+   "level": 4,
+   "page": 54,
+   "id": "math-268"
+  },
+  {
+   "title": "几个常用的泰勒公式（拉格朗日型余项）.",
+   "level": 4,
+   "page": 54,
+   "id": "math-269"
+  },
+  {
+   "title": "二、导数应用",
+   "level": 3,
+   "page": 54,
+   "id": "math-270"
+  },
+  {
+   "title": "1. 函数的单调性",
+   "level": 4,
+   "page": 54,
+   "id": "math-271"
+  },
+  {
+   "title": "2. 函数的极值",
+   "level": 4,
+   "page": 54,
+   "id": "math-272"
+  },
+  {
+   "title": "定理（极值的必要条件）",
+   "level": 5,
+   "page": 55,
+   "id": "math-273"
+  },
+  {
+   "title": "定理（极值的第一充分条件）",
+   "level": 5,
+   "page": 55,
+   "id": "math-274"
+  },
+  {
+   "title": "定理（极值的第二充分条件）",
+   "level": 5,
+   "page": 55,
+   "id": "math-275"
+  },
+  {
+   "title": "3. 函数的最大值与最小值",
+   "level": 4,
+   "page": 55,
+   "id": "math-276"
+  },
+  {
+   "title": "4. 曲线的凹凸性",
+   "level": 4,
+   "page": 55,
+   "id": "math-277"
+  },
+  {
+   "title": "定理（拐点的必要条件）",
+   "level": 5,
+   "page": 56,
+   "id": "math-278"
+  },
+  {
+   "title": "定理（拐点的第一充分条件）",
+   "level": 5,
+   "page": 56,
+   "id": "math-279"
+  },
+  {
+   "title": "定理（拐点的第二充分条件）",
+   "level": 5,
+   "page": 56,
+   "id": "math-280"
+  },
+  {
+   "title": "5. 曲线的渐近线",
+   "level": 4,
+   "page": 56,
+   "id": "math-281"
+  },
+  {
+   "title": "（1）水平渐近线.",
+   "level": 5,
+   "page": 56,
+   "id": "math-282"
+  },
+  {
+   "title": "（2）铅直渐近线.",
+   "level": 5,
+   "page": 56,
+   "id": "math-283"
+  },
+  {
+   "title": "（3）斜渐近线.",
+   "level": 5,
+   "page": 56,
+   "id": "math-284"
+  },
+  {
+   "title": "6. 函数的作图",
+   "level": 4,
+   "page": 56,
+   "id": "math-285"
+  },
+  {
+   "title": "7. 曲线的弧微分与曲率（数学三不要求）",
+   "level": 4,
+   "page": 56,
+   "id": "math-286"
+  },
+  {
+   "title": "8. 导数在经济学中的应用（仅数学三要求）",
+   "level": 4,
+   "page": 57,
+   "id": "math-287"
+  },
+  {
+   "title": "（1）经济学中常见的函数.",
+   "level": 5,
+   "page": 57,
+   "id": "math-288"
+  },
+  {
+   "title": "（2）边际函数与边际分析.",
+   "level": 5,
+   "page": 57,
+   "id": "math-289"
+  },
+  {
+   "title": "（3）弹性函数与弹性分析.",
+   "level": 5,
+   "page": 57,
+   "id": "math-290"
+  },
+  {
+   "title": "知识点补充",
+   "level": 2,
+   "page": 58,
+   "id": "math-291"
+  },
+  {
+   "title": "常考题型",
+   "level": 3,
+   "page": 58,
+   "id": "math-292"
+  },
+  {
+   "title": "三、方程的根",
+   "level": 3,
+   "page": 58,
+   "id": "math-293"
+  },
+  {
+   "title": "1. 存在性",
+   "level": 4,
+   "page": 58,
+   "id": "math-294"
+  },
+  {
+   "title": "2. 根的个数",
+   "level": 4,
+   "page": 58,
+   "id": "math-295"
+  },
+  {
+   "title": "四、不等式的证明",
+   "level": 3,
+   "page": 58,
+   "id": "math-296"
+  },
+  {
+   "title": "五、中值定理证明题",
+   "level": 3,
+   "page": 58,
+   "id": "math-297"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 2,
+   "page": 59,
+   "id": "math-298"
+  },
+  {
+   "title": "（一）微分中值定理",
+   "level": 3,
+   "page": 59,
+   "id": "math-299"
+  },
+  {
+   "title": "（二）极值与最值",
+   "level": 3,
+   "page": 59,
+   "id": "math-300"
+  },
+  {
+   "title": "1. 极值的概念",
+   "level": 4,
+   "page": 59,
+   "id": "math-301"
+  },
+  {
+   "title": "2. 极值的必要条件",
+   "level": 4,
+   "page": 60,
+   "id": "math-302"
+  },
+  {
+   "title": "3. 极值的充分条件",
+   "level": 4,
+   "page": 60,
+   "id": "math-303"
+  },
+  {
+   "title": "第一充分条件",
+   "level": 3,
+   "page": 60,
+   "id": "math-304"
+  },
+  {
+   "title": "第二充分条件",
+   "level": 3,
+   "page": 60,
+   "id": "math-305"
+  },
+  {
+   "title": "第三充分条件",
+   "level": 3,
+   "page": 60,
+   "id": "math-306"
+  },
+  {
+   "title": "4. 函数的最值",
+   "level": 4,
+   "page": 60,
+   "id": "math-307"
+  },
+  {
+   "title": "（三）曲线的凹向与拐点",
+   "level": 3,
+   "page": 60,
+   "id": "math-308"
+  },
+  {
+   "title": "1. 曲线的凹向",
+   "level": 4,
+   "page": 60,
+   "id": "math-309"
+  },
+  {
+   "title": "曲线凹向的判定",
+   "level": 3,
+   "page": 61,
+   "id": "math-310"
+  },
+  {
+   "title": "2. 曲线的拐点",
+   "level": 4,
+   "page": 61,
+   "id": "math-311"
+  },
+  {
+   "title": "拐点的判定",
+   "level": 3,
+   "page": 61,
+   "id": "math-312"
+  },
+  {
+   "title": "（四）曲线的渐近线",
+   "level": 3,
+   "page": 61,
+   "id": "math-313"
+  },
+  {
+   "title": "1. 水平渐近线",
+   "level": 4,
+   "page": 61,
+   "id": "math-314"
+  },
+  {
+   "title": "2. 铅直渐近线",
+   "level": 4,
+   "page": 61,
+   "id": "math-315"
+  },
+  {
+   "title": "3. 斜渐近线",
+   "level": 4,
+   "page": 61,
+   "id": "math-316"
+  },
+  {
+   "title": "（五）平面曲线的曲率（数学三不要求）",
+   "level": 3,
+   "page": 61,
+   "id": "math-317"
+  },
+  {
+   "title": "1. 曲率的定义",
+   "level": 4,
+   "page": 61,
+   "id": "math-318"
+  },
+  {
+   "title": "2. 曲率的计算",
+   "level": 4,
+   "page": 61,
+   "id": "math-319"
+  },
+  {
+   "title": "曲率公式",
+   "level": 3,
+   "page": 61,
+   "id": "math-320"
+  },
+  {
+   "title": "3. 曲率圆与曲率半径",
+   "level": 4,
+   "page": 62,
+   "id": "math-321"
+  },
+  {
+   "title": "知识点补充",
+   "level": 2,
+   "page": 62,
+   "id": "math-322"
+  },
+  {
+   "title": "方程的根的存在性及个数",
+   "level": 3,
+   "page": 62,
+   "id": "math-323"
+  },
+  {
+   "title": "武老师小提示",
+   "level": 3,
+   "page": 62,
+   "id": "math-324"
+  },
+  {
+   "title": "函数不等式",
+   "level": 3,
+   "page": 62,
+   "id": "math-325"
+  },
+  {
+   "title": "常用方法",
+   "level": 3,
+   "page": 62,
+   "id": "math-326"
+  },
+  {
+   "title": "微分中值定理有关的证明题",
+   "level": 3,
+   "page": 62,
+   "id": "math-327"
+  },
+  {
+   "title": "（一）证明存在一个点使指定关系成立",
+   "level": 4,
+   "page": 62,
+   "id": "math-328"
+  },
+  {
+   "title": "常用方法",
+   "level": 3,
+   "page": 62,
+   "id": "math-329"
+  },
+  {
+   "title": "（二）证明存在两个中值点使指定关系成立",
+   "level": 4,
+   "page": 63,
+   "id": "math-330"
+  },
+  {
+   "title": "常用方法",
+   "level": 3,
+   "page": 63,
+   "id": "math-331"
+  },
+  {
+   "title": "（三）证明存在一个中值点，使高阶导数满足不等式",
+   "level": 4,
+   "page": 63,
+   "id": "math-332"
+  },
+  {
+   "title": "方法",
+   "level": 3,
+   "page": 63,
+   "id": "math-333"
+  },
+  {
+   "title": "导数在经济学中的应用（数学三）",
+   "level": 3,
+   "page": 63,
+   "id": "math-334"
+  },
+  {
+   "title": "1. 经济学中常见的函数",
+   "level": 4,
+   "page": 63,
+   "id": "math-335"
+  },
+  {
+   "title": "2. 边际函数与边际分析",
+   "level": 4,
+   "page": 64,
+   "id": "math-336"
+  },
+  {
+   "title": "知识点补充",
+   "level": 2,
+   "page": 65,
+   "id": "math-337"
+  },
+  {
+   "title": "知识点补充",
+   "level": 2,
+   "page": 65,
+   "id": "math-338"
+  },
+  {
+   "title": "用局部符号和导数的变化判断极值",
+   "level": 3,
+   "page": 65,
+   "id": "math-339"
+  },
+  {
+   "title": "约束最值中选择计算更简单的变量",
+   "level": 3,
+   "page": 65,
+   "id": "math-340"
+  },
+  {
+   "title": "按方向分别求渐近线",
+   "level": 3,
+   "page": 65,
+   "id": "math-341"
+  },
+  {
+   "title": "零点的存在性、个数与含参方程",
+   "level": 3,
+   "page": 65,
+   "id": "math-342"
+  },
+  {
+   "title": "构造函数证明不等式",
+   "level": 3,
+   "page": 65,
+   "id": "math-343"
+  },
+  {
+   "title": "中值定理的重复使用",
+   "level": 3,
+   "page": 65,
+   "id": "math-344"
+  },
+  {
+   "title": "边际分析与弹性的换算（数学三）",
+   "level": 3,
+   "page": 65,
+   "id": "math-345"
+  },
+  {
+   "title": "按目标式构造辅助函数",
+   "level": 3,
+   "page": 66,
+   "id": "math-346"
+  },
+  {
+   "title": "分段找渐近线与最值",
+   "level": 3,
+   "page": 66,
+   "id": "math-347"
+  },
+  {
+   "title": "中值定理证明中的乘积和积分因子",
+   "level": 3,
+   "page": 66,
+   "id": "math-348"
+  },
+  {
+   "title": "对数不等式",
+   "level": 3,
+   "page": 66,
+   "id": "math-349"
+  },
+  {
+   "title": "第四章 不定积分",
+   "level": 1,
+   "page": 67,
+   "id": "math-350"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 2,
+   "page": 67,
+   "id": "math-351"
+  },
+  {
+   "title": "一、不定积分的概念与性质",
+   "level": 3,
+   "page": 67,
+   "id": "math-352"
+  },
+  {
+   "title": "1. 原函数",
+   "level": 4,
+   "page": 67,
+   "id": "math-353"
+  },
+  {
+   "title": "2. 不定积分",
+   "level": 4,
+   "page": 67,
+   "id": "math-354"
+  },
+  {
+   "title": "3. 不定积分的几何意义",
+   "level": 4,
+   "page": 67,
+   "id": "math-355"
+  },
+  {
+   "title": "4. 原函数存在定理",
+   "level": 4,
+   "page": 67,
+   "id": "math-356"
+  },
+  {
+   "title": "5. 不定积分的性质",
+   "level": 4,
+   "page": 67,
+   "id": "math-357"
+  },
+  {
+   "title": "二、不定积分基本公式",
+   "level": 3,
+   "page": 68,
+   "id": "math-358"
+  },
+  {
+   "title": "三、三种主要积分法",
+   "level": 3,
+   "page": 68,
+   "id": "math-359"
+  },
+  {
+   "title": "1. 第一换元积分法",
+   "level": 4,
+   "page": 68,
+   "id": "math-360"
+  },
+  {
+   "title": "2. 第二换元积分法",
+   "level": 4,
+   "page": 69,
+   "id": "math-361"
+  },
+  {
+   "title": "3. 分部积分法",
+   "level": 4,
+   "page": 69,
+   "id": "math-362"
+  },
+  {
+   "title": "（1）分部积分公式.",
+   "level": 5,
+   "page": 69,
+   "id": "math-363"
+  },
+  {
+   "title": "（2）分部积分法所适用的函数类.",
+   "level": 5,
+   "page": 69,
+   "id": "math-364"
+  },
+  {
+   "title": "（3）分部积分法中 u, v 的选取.",
+   "level": 5,
+   "page": 69,
+   "id": "math-365"
+  },
+  {
+   "title": "四、三类常见可积函数积分",
+   "level": 3,
+   "page": 70,
+   "id": "math-366"
+  },
+  {
+   "title": "1. 有理函数积分 ∫ R(x) dx",
+   "level": 4,
+   "page": 70,
+   "id": "math-367"
+  },
+  {
+   "title": "2. 三角有理式积分 ∫ R(sin x, cos x) dx",
+   "level": 4,
+   "page": 70,
+   "id": "math-368"
+  },
+  {
+   "title": "3. 简单无理函数积分 ∫ R(x, n 次根式) dx",
+   "level": 4,
+   "page": 70,
+   "id": "math-369"
+  },
+  {
+   "title": "知识点补充",
+   "level": 2,
+   "page": 71,
+   "id": "math-370"
+  },
+  {
+   "title": "常考题型",
+   "level": 3,
+   "page": 71,
+   "id": "math-371"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 2,
+   "page": 71,
+   "id": "math-372"
+  },
+  {
+   "title": "（一）两个基本概念",
+   "level": 3,
+   "page": 71,
+   "id": "math-373"
+  },
+  {
+   "title": "1. 原函数",
+   "level": 4,
+   "page": 71,
+   "id": "math-374"
+  },
+  {
+   "title": "2. 不定积分",
+   "level": 4,
+   "page": 71,
+   "id": "math-375"
+  },
+  {
+   "title": "（二）原函数的存在性",
+   "level": 3,
+   "page": 71,
+   "id": "math-376"
+  },
+  {
+   "title": "（三）不定积分的性质",
+   "level": 3,
+   "page": 71,
+   "id": "math-377"
+  },
+  {
+   "title": "（四）基本积分公式",
+   "level": 3,
+   "page": 71,
+   "id": "math-378"
+  },
+  {
+   "title": "（五）三种主要积分法",
+   "level": 3,
+   "page": 72,
+   "id": "math-379"
+  },
+  {
+   "title": "1. 第一类换元法（凑微分法）",
+   "level": 4,
+   "page": 72,
+   "id": "math-380"
+  },
+  {
+   "title": "2. 第二类换元法",
+   "level": 4,
+   "page": 72,
+   "id": "math-381"
+  },
+  {
+   "title": "3. 分部积分法",
+   "level": 4,
+   "page": 72,
+   "id": "math-382"
+  },
+  {
+   "title": "（六）三类常见可积函数积分",
+   "level": 3,
+   "page": 73,
+   "id": "math-383"
+  },
+  {
+   "title": "1. 有理函数积分",
+   "level": 4,
+   "page": 73,
+   "id": "math-384"
+  },
+  {
+   "title": "2. 三角有理式积分",
+   "level": 4,
+   "page": 73,
+   "id": "math-385"
+  },
+  {
+   "title": "3. 简单无理函数积分",
+   "level": 4,
+   "page": 73,
+   "id": "math-386"
+  },
+  {
+   "title": "考试大纲内容与要求数学一、二、三对比表",
+   "level": 2,
+   "page": 74,
+   "id": "math-387"
+  },
+  {
+   "title": "知识点补充",
+   "level": 2,
+   "page": 74,
+   "id": "math-388"
+  },
+  {
+   "title": "分段原函数的连接条件",
+   "level": 3,
+   "page": 75,
+   "id": "math-389"
+  },
+  {
+   "title": "凑微分、配方和有理式拆分",
+   "level": 3,
+   "page": 75,
+   "id": "math-390"
+  },
+  {
+   "title": "换元分支和原函数的定义区间",
+   "level": 3,
+   "page": 75,
+   "id": "math-391"
+  },
+  {
+   "title": "分部积分与换元的组合",
+   "level": 3,
+   "page": 75,
+   "id": "math-392"
+  },
+  {
+   "title": "有理函数与根式换元的选择",
+   "level": 3,
+   "page": 75,
+   "id": "math-393"
+  },
+  {
+   "title": "连续连接与不同定义区间",
+   "level": 3,
+   "page": 75,
+   "id": "math-394"
+  },
+  {
+   "title": "第五章 定积分与反常积分",
+   "level": 1,
+   "page": 76,
+   "id": "math-395"
+  },
+  {
+   "title": "第一节 定积分",
+   "level": 2,
+   "page": 77,
+   "id": "math-396"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 3,
+   "page": 77,
+   "id": "math-397"
+  },
+  {
+   "title": "一、定积分的概念",
+   "level": 4,
+   "page": 77,
+   "id": "math-398"
+  },
+  {
+   "title": "1. 定积分的定义",
+   "level": 5,
+   "page": 77,
+   "id": "math-399"
+  },
+  {
+   "title": "2. 定积分存在的充分条件",
+   "level": 5,
+   "page": 77,
+   "id": "math-400"
+  },
+  {
+   "title": "3. 定积分的几何意义",
+   "level": 5,
+   "page": 78,
+   "id": "math-401"
+  },
+  {
+   "title": "二、定积分的性质",
+   "level": 4,
+   "page": 78,
+   "id": "math-402"
+  },
+  {
+   "title": "1. 不等式性质",
+   "level": 5,
+   "page": 78,
+   "id": "math-403"
+  },
+  {
+   "title": "2. 中值定理",
+   "level": 5,
+   "page": 78,
+   "id": "math-404"
+  },
+  {
+   "title": "（1）积分中值定理.",
+   "level": 6,
+   "page": 78,
+   "id": "math-405"
+  },
+  {
+   "title": "（2）广义积分中值定理.",
+   "level": 6,
+   "page": 78,
+   "id": "math-406"
+  },
+  {
+   "title": "三、积分上限函数",
+   "level": 4,
+   "page": 78,
+   "id": "math-407"
+  },
+  {
+   "title": "四、定积分的计算",
+   "level": 4,
+   "page": 79,
+   "id": "math-408"
+  },
+  {
+   "title": "1. 牛顿—莱布尼茨公式",
+   "level": 5,
+   "page": 79,
+   "id": "math-409"
+  },
+  {
+   "title": "2. 换元积分法",
+   "level": 5,
+   "page": 79,
+   "id": "math-410"
+  },
+  {
+   "title": "3. 分部积分法",
+   "level": 5,
+   "page": 79,
+   "id": "math-411"
+  },
+  {
+   "title": "4. 利用奇偶性和周期性",
+   "level": 5,
+   "page": 80,
+   "id": "math-412"
+  },
+  {
+   "title": "5. 利用已有公式",
+   "level": 5,
+   "page": 80,
+   "id": "math-413"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 80,
+   "id": "math-414"
+  },
+  {
+   "title": "常考题型",
+   "level": 4,
+   "page": 80,
+   "id": "math-415"
+  },
+  {
+   "title": "二、定积分的计算",
+   "level": 4,
+   "page": 80,
+   "id": "math-416"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 3,
+   "page": 80,
+   "id": "math-417"
+  },
+  {
+   "title": "（一）定积分的概念",
+   "level": 4,
+   "page": 80,
+   "id": "math-418"
+  },
+  {
+   "title": "（二）定积分的几何意义",
+   "level": 4,
+   "page": 81,
+   "id": "math-419"
+  },
+  {
+   "title": "（三）可积性",
+   "level": 4,
+   "page": 81,
+   "id": "math-420"
+  },
+  {
+   "title": "1. 必要条件",
+   "level": 5,
+   "page": 81,
+   "id": "math-421"
+  },
+  {
+   "title": "2. 充分条件",
+   "level": 5,
+   "page": 81,
+   "id": "math-422"
+  },
+  {
+   "title": "（四）定积分的计算",
+   "level": 4,
+   "page": 82,
+   "id": "math-423"
+  },
+  {
+   "title": "1. 牛顿–莱布尼茨公式",
+   "level": 5,
+   "page": 82,
+   "id": "math-424"
+  },
+  {
+   "title": "2. 换元积分法",
+   "level": 5,
+   "page": 82,
+   "id": "math-425"
+  },
+  {
+   "title": "3. 分部积分法",
+   "level": 5,
+   "page": 82,
+   "id": "math-426"
+  },
+  {
+   "title": "4. 利用奇偶性和周期性",
+   "level": 5,
+   "page": 82,
+   "id": "math-427"
+  },
+  {
+   "title": "5. 利用公式",
+   "level": 5,
+   "page": 82,
+   "id": "math-428"
+  },
+  {
+   "title": "（五）变上限积分",
+   "level": 4,
+   "page": 82,
+   "id": "math-429"
+  },
+  {
+   "title": "变上限求导的三个类型",
+   "level": 5,
+   "page": 83,
+   "id": "math-430"
+  },
+  {
+   "title": "（六）定积分的性质",
+   "level": 4,
+   "page": 83,
+   "id": "math-431"
+  },
+  {
+   "title": "1. 不等式",
+   "level": 5,
+   "page": 83,
+   "id": "math-432"
+  },
+  {
+   "title": "2. 积分中值定理",
+   "level": 5,
+   "page": 83,
+   "id": "math-433"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 83,
+   "id": "math-434"
+  },
+  {
+   "title": "定积分计算",
+   "level": 4,
+   "page": 83,
+   "id": "math-435"
+  },
+  {
+   "title": "变上限积分函数及其应用",
+   "level": 4,
+   "page": 84,
+   "id": "math-436"
+  },
+  {
+   "title": "1. 连续性",
+   "level": 5,
+   "page": 84,
+   "id": "math-437"
+  },
+  {
+   "title": "2. 可导性",
+   "level": 5,
+   "page": 84,
+   "id": "math-438"
+  },
+  {
+   "title": "3. 奇偶性",
+   "level": 5,
+   "page": 84,
+   "id": "math-439"
+  },
+  {
+   "title": "积分不等式",
+   "level": 4,
+   "page": 84,
+   "id": "math-440"
+  },
+  {
+   "title": "证明积分不等式常用的方法",
+   "level": 4,
+   "page": 84,
+   "id": "math-441"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 84,
+   "id": "math-442"
+  },
+  {
+   "title": "从求和极限识别定积分",
+   "level": 4,
+   "page": 84,
+   "id": "math-443"
+  },
+  {
+   "title": "用图形比较或直接计算积分",
+   "level": 4,
+   "page": 85,
+   "id": "math-444"
+  },
+  {
+   "title": "对称区间上带线性权重的积分",
+   "level": 4,
+   "page": 85,
+   "id": "math-445"
+  },
+  {
+   "title": "带参数或分段被积函数的求导",
+   "level": 4,
+   "page": 85,
+   "id": "math-446"
+  },
+  {
+   "title": "对积分上限函数再积分",
+   "level": 4,
+   "page": 85,
+   "id": "math-447"
+  },
+  {
+   "title": "用等价式或积分中值定理估计阶数",
+   "level": 4,
+   "page": 86,
+   "id": "math-448"
+  },
+  {
+   "title": "等价替换和变上限积分",
+   "level": 4,
+   "page": 86,
+   "id": "math-449"
+  },
+  {
+   "title": "区间反射、半周期与跳跃端点",
+   "level": 4,
+   "page": 86,
+   "id": "math-450"
+  },
+  {
+   "title": "变上限函数的奇偶性",
+   "level": 4,
+   "page": 86,
+   "id": "math-451"
+  },
+  {
+   "title": "第二节 反常积分",
+   "level": 2,
+   "page": 87,
+   "id": "math-452"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 3,
+   "page": 87,
+   "id": "math-453"
+  },
+  {
+   "title": "一、无穷区间上的反常积分",
+   "level": 4,
+   "page": 87,
+   "id": "math-454"
+  },
+  {
+   "title": "常用结论：",
+   "level": 4,
+   "page": 88,
+   "id": "math-455"
+  },
+  {
+   "title": "二、无界函数的反常积分",
+   "level": 4,
+   "page": 88,
+   "id": "math-456"
+  },
+  {
+   "title": "常用结论：",
+   "level": 4,
+   "page": 89,
+   "id": "math-457"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 89,
+   "id": "math-458"
+  },
+  {
+   "title": "常考题型",
+   "level": 4,
+   "page": 89,
+   "id": "math-459"
+  },
+  {
+   "title": "一、反常积分的敛散性",
+   "level": 4,
+   "page": 89,
+   "id": "math-460"
+  },
+  {
+   "title": "二、反常积分的计算",
+   "level": 4,
+   "page": 89,
+   "id": "math-461"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 3,
+   "page": 89,
+   "id": "math-462"
+  },
+  {
+   "title": "（一）无穷区间上的反常积分",
+   "level": 4,
+   "page": 89,
+   "id": "math-463"
+  },
+  {
+   "title": "（二）无界函数的反常积分",
+   "level": 4,
+   "page": 90,
+   "id": "math-464"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 91,
+   "id": "math-465"
+  },
+  {
+   "title": "每个反常端点单独判断",
+   "level": 4,
+   "page": 91,
+   "id": "math-466"
+  },
+  {
+   "title": "识别幂、对数和指数的量级",
+   "level": 4,
+   "page": 92,
+   "id": "math-467"
+  },
+  {
+   "title": "反常积分的换元和分部积分",
+   "level": 4,
+   "page": 92,
+   "id": "math-468"
+  },
+  {
+   "title": "拆分反常积分与比较基准",
+   "level": 4,
+   "page": 92,
+   "id": "math-469"
+  },
+  {
+   "title": "换元、分部与瑕点补值",
+   "level": 4,
+   "page": 92,
+   "id": "math-470"
+  },
+  {
+   "title": "第六章 定积分的应用",
+   "level": 1,
+   "page": 93,
+   "id": "math-471"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 2,
+   "page": 93,
+   "id": "math-472"
+  },
+  {
+   "title": "一、几何应用",
+   "level": 3,
+   "page": 93,
+   "id": "math-473"
+  },
+  {
+   "title": "1. 平面图形的面积",
+   "level": 4,
+   "page": 93,
+   "id": "math-474"
+  },
+  {
+   "title": "2. 旋转体体积",
+   "level": 4,
+   "page": 93,
+   "id": "math-475"
+  },
+  {
+   "title": "3. 曲线弧长（数学三不要求）",
+   "level": 4,
+   "page": 93,
+   "id": "math-476"
+  },
+  {
+   "title": "4. 旋转体侧面积（数学三不要求）",
+   "level": 4,
+   "page": 94,
+   "id": "math-477"
+  },
+  {
+   "title": "二、物理应用（数学三不要求）",
+   "level": 3,
+   "page": 94,
+   "id": "math-478"
+  },
+  {
+   "title": "知识点补充",
+   "level": 2,
+   "page": 94,
+   "id": "math-479"
+  },
+  {
+   "title": "常考题型",
+   "level": 3,
+   "page": 94,
+   "id": "math-480"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 2,
+   "page": 94,
+   "id": "math-481"
+  },
+  {
+   "title": "（一）几何应用",
+   "level": 3,
+   "page": 94,
+   "id": "math-482"
+  },
+  {
+   "title": "1. 平面图形的面积",
+   "level": 4,
+   "page": 94,
+   "id": "math-483"
+  },
+  {
+   "title": "2. 空间体的体积",
+   "level": 4,
+   "page": 95,
+   "id": "math-484"
+  },
+  {
+   "title": "3. 曲线弧长（数学三不要求）",
+   "level": 4,
+   "page": 97,
+   "id": "math-485"
+  },
+  {
+   "title": "4. 旋转体侧面积（数学三不要求）",
+   "level": 4,
+   "page": 97,
+   "id": "math-486"
+  },
+  {
+   "title": "（二）物理应用（数学三不要求）",
+   "level": 3,
+   "page": 97,
+   "id": "math-487"
+  },
+  {
+   "title": "知识点补充",
+   "level": 2,
+   "page": 97,
+   "id": "math-488"
+  },
+  {
+   "title": "按截线或截面列式",
+   "level": 3,
+   "page": 97,
+   "id": "math-489"
+  },
+  {
+   "title": "液体静压力与抽水做功（数学三不要求）",
+   "level": 3,
+   "page": 98,
+   "id": "math-490"
+  },
+  {
+   "title": "变力做功的方向与细棒质心（数学三不要求）",
+   "level": 3,
+   "page": 98,
+   "id": "math-491"
+  },
+  {
+   "title": "旋转体和功的微元选择",
+   "level": 3,
+   "page": 98,
+   "id": "math-492"
+  },
+  {
+   "title": "实际截面与位移分量",
+   "level": 3,
+   "page": 98,
+   "id": "math-493"
+  },
+  {
+   "title": "第七章 微分方程",
+   "level": 1,
+   "page": 99,
+   "id": "math-494"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 2,
+   "page": 99,
+   "id": "math-495"
+  },
+  {
+   "title": "一、常微分方程的基本概念",
+   "level": 3,
+   "page": 99,
+   "id": "math-496"
+  },
+  {
+   "title": "1. 微分方程",
+   "level": 4,
+   "page": 99,
+   "id": "math-497"
+  },
+  {
+   "title": "2. 微分方程的阶",
+   "level": 4,
+   "page": 99,
+   "id": "math-498"
+  },
+  {
+   "title": "3. 微分方程的解",
+   "level": 4,
+   "page": 99,
+   "id": "math-499"
+  },
+  {
+   "title": "4. 微分方程的通解",
+   "level": 4,
+   "page": 99,
+   "id": "math-500"
+  },
+  {
+   "title": "5. 微分方程的特解",
+   "level": 4,
+   "page": 99,
+   "id": "math-501"
+  },
+  {
+   "title": "6. 初始条件",
+   "level": 4,
+   "page": 100,
+   "id": "math-502"
+  },
+  {
+   "title": "7. 积分曲线",
+   "level": 4,
+   "page": 100,
+   "id": "math-503"
+  },
+  {
+   "title": "二、一阶微分方程",
+   "level": 3,
+   "page": 100,
+   "id": "math-504"
+  },
+  {
+   "title": "1. 可分离变量的方程",
+   "level": 4,
+   "page": 100,
+   "id": "math-505"
+  },
+  {
+   "title": "2. 齐次微分方程",
+   "level": 4,
+   "page": 100,
+   "id": "math-506"
+  },
+  {
+   "title": "3. 一阶线性微分方程",
+   "level": 4,
+   "page": 100,
+   "id": "math-507"
+  },
+  {
+   "title": "4. 伯努利方程（仅数学一要求）",
+   "level": 4,
+   "page": 100,
+   "id": "math-508"
+  },
+  {
+   "title": "5. 全微分方程（仅数学一要求）",
+   "level": 4,
+   "page": 100,
+   "id": "math-509"
+  },
+  {
+   "title": "三、可降阶的高阶方程（数学三不要求）",
+   "level": 3,
+   "page": 101,
+   "id": "math-510"
+  },
+  {
+   "title": "1. y⁽ⁿ⁾ = f(x) 型的微分方程",
+   "level": 4,
+   "page": 101,
+   "id": "math-511"
+  },
+  {
+   "title": "2. y″ = f(x, y′) 型的方程",
+   "level": 4,
+   "page": 101,
+   "id": "math-512"
+  },
+  {
+   "title": "3. y″ = f(y, y′) 型的方程",
+   "level": 4,
+   "page": 101,
+   "id": "math-513"
+  },
+  {
+   "title": "四、高阶线性微分方程",
+   "level": 3,
+   "page": 101,
+   "id": "math-514"
+  },
+  {
+   "title": "1. 线性微分方程的解的结构",
+   "level": 4,
+   "page": 101,
+   "id": "math-515"
+  },
+  {
+   "title": "2. 常系数齐次线性微分方程",
+   "level": 4,
+   "page": 102,
+   "id": "math-516"
+  },
+  {
+   "title": "3. 常系数非齐次线性微分方程",
+   "level": 4,
+   "page": 102,
+   "id": "math-517"
+  },
+  {
+   "title": "4. 欧拉方程（仅数学一要求）",
+   "level": 4,
+   "page": 102,
+   "id": "math-518"
+  },
+  {
+   "title": "5. 差分方程（仅数学三要求）",
+   "level": 4,
+   "page": 103,
+   "id": "math-519"
+  },
+  {
+   "title": "知识点补充",
+   "level": 2,
+   "page": 103,
+   "id": "math-520"
+  },
+  {
+   "title": "常考题型",
+   "level": 3,
+   "page": 103,
+   "id": "math-521"
+  },
+  {
+   "title": "三、应用题",
+   "level": 3,
+   "page": 103,
+   "id": "math-522"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 2,
+   "page": 104,
+   "id": "math-523"
+  },
+  {
+   "title": "（一）常微分方程的基本概念",
+   "level": 3,
+   "page": 104,
+   "id": "math-524"
+  },
+  {
+   "title": "1. 微分方程",
+   "level": 4,
+   "page": 104,
+   "id": "math-525"
+  },
+  {
+   "title": "2. 微分方程的阶",
+   "level": 4,
+   "page": 104,
+   "id": "math-526"
+  },
+  {
+   "title": "3. 微分方程的解",
+   "level": 4,
+   "page": 104,
+   "id": "math-527"
+  },
+  {
+   "title": "4. 微分方程的通解",
+   "level": 4,
+   "page": 104,
+   "id": "math-528"
+  },
+  {
+   "title": "5. 微分方程的特解",
+   "level": 4,
+   "page": 104,
+   "id": "math-529"
+  },
+  {
+   "title": "6. 初始条件",
+   "level": 4,
+   "page": 104,
+   "id": "math-530"
+  },
+  {
+   "title": "7. 积分曲线",
+   "level": 4,
+   "page": 104,
+   "id": "math-531"
+  },
+  {
+   "title": "（二）一阶微分方程",
+   "level": 3,
+   "page": 104,
+   "id": "math-532"
+  },
+  {
+   "title": "1. 可分离变量的方程",
+   "level": 4,
+   "page": 104,
+   "id": "math-533"
+  },
+  {
+   "title": "2. 齐次方程",
+   "level": 4,
+   "page": 104,
+   "id": "math-534"
+  },
+  {
+   "title": "3. 线性方程",
+   "level": 4,
+   "page": 104,
+   "id": "math-535"
+  },
+  {
+   "title": "4. 伯努利方程（仅数学一要求）",
+   "level": 4,
+   "page": 104,
+   "id": "math-536"
+  },
+  {
+   "title": "5. 全微分方程（仅数学一要求）",
+   "level": 4,
+   "page": 105,
+   "id": "math-537"
+  },
+  {
+   "title": "（三）可降阶的高阶方程（数学三不要求）",
+   "level": 3,
+   "page": 105,
+   "id": "math-538"
+  },
+  {
+   "title": "1. y 的 n 阶导数等于 f(x) 型的微分方程",
+   "level": 4,
+   "page": 105,
+   "id": "math-539"
+  },
+  {
+   "title": "2. y''=f(x,y') 型的方程",
+   "level": 4,
+   "page": 105,
+   "id": "math-540"
+  },
+  {
+   "title": "3. y''=f(y,y') 型的方程",
+   "level": 4,
+   "page": 105,
+   "id": "math-541"
+  },
+  {
+   "title": "（四）高阶线性微分方程",
+   "level": 3,
+   "page": 105,
+   "id": "math-542"
+  },
+  {
+   "title": "1. 线性微分方程的解的结构",
+   "level": 4,
+   "page": 105,
+   "id": "math-543"
+  },
+  {
+   "title": "2. 常系数齐次线性微分方程",
+   "level": 4,
+   "page": 106,
+   "id": "math-544"
+  },
+  {
+   "title": "3. 常系数非齐次线性微分方程",
+   "level": 4,
+   "page": 106,
+   "id": "math-545"
+  },
+  {
+   "title": "4. 欧拉方程（仅数学一要求）",
+   "level": 4,
+   "page": 107,
+   "id": "math-546"
+  },
+  {
+   "title": "（五）差分方程（仅数学三要求）",
+   "level": 3,
+   "page": 107,
+   "id": "math-547"
+  },
+  {
+   "title": "考试大纲内容与要求数学一、二、三对比表",
+   "level": 2,
+   "page": 107,
+   "id": "math-548"
+  },
+  {
+   "title": "知识点补充",
+   "level": 2,
+   "page": 108,
+   "id": "math-549"
+  },
+  {
+   "title": "分离变量时检查被除因子和解的区间",
+   "level": 3,
+   "page": 109,
+   "id": "math-550"
+  },
+  {
+   "title": "从已知的解反求方程与通解",
+   "level": 3,
+   "page": 110,
+   "id": "math-551"
+  },
+  {
+   "title": "由方程直接求局部信息",
+   "level": 3,
+   "page": 110,
+   "id": "math-552"
+  },
+  {
+   "title": "由增量或积分关系建立微分方程",
+   "level": 3,
+   "page": 110,
+   "id": "math-553"
+  },
+  {
+   "title": "从切线、面积和递推关系列方程",
+   "level": 3,
+   "page": 110,
+   "id": "math-554"
+  },
+  {
+   "title": "线性方程的叠加与共振",
+   "level": 3,
+   "page": 110,
+   "id": "math-555"
+  },
+  {
+   "title": "一阶递推的有限求和式（数学三）",
+   "level": 3,
+   "page": 110,
+   "id": "math-556"
+  },
+  {
+   "title": "积分方程转初值问题",
+   "level": 3,
+   "page": 110,
+   "id": "math-557"
+  },
+  {
+   "title": "第八章 多元函数微分学",
+   "level": 1,
+   "page": 111,
+   "id": "math-558"
+  },
+  {
+   "title": "第一节 多元函数的基本概念",
+   "level": 2,
+   "page": 112,
+   "id": "math-559"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 3,
+   "page": 112,
+   "id": "math-560"
+  },
+  {
+   "title": "一、多元函数的极限",
+   "level": 4,
+   "page": 112,
+   "id": "math-561"
+  },
+  {
+   "title": "二、多元函数的连续性",
+   "level": 4,
+   "page": 112,
+   "id": "math-562"
+  },
+  {
+   "title": "1. 连续的概念",
+   "level": 5,
+   "page": 112,
+   "id": "math-563"
+  },
+  {
+   "title": "2. 连续函数的性质",
+   "level": 5,
+   "page": 112,
+   "id": "math-564"
+  },
+  {
+   "title": "三、偏导数",
+   "level": 4,
+   "page": 113,
+   "id": "math-565"
+  },
+  {
+   "title": "1. 偏导数的定义",
+   "level": 5,
+   "page": 113,
+   "id": "math-566"
+  },
+  {
+   "title": "2. 二元函数偏导数的几何意义",
+   "level": 5,
+   "page": 113,
+   "id": "math-567"
+  },
+  {
+   "title": "3. 高阶偏导数",
+   "level": 5,
+   "page": 113,
+   "id": "math-568"
+  },
+  {
+   "title": "四、全微分",
+   "level": 4,
+   "page": 114,
+   "id": "math-569"
+  },
+  {
+   "title": "连续、可偏导及可微之间的关系",
+   "level": 5,
+   "page": 114,
+   "id": "math-570"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 114,
+   "id": "math-571"
+  },
+  {
+   "title": "常考题型",
+   "level": 4,
+   "page": 114,
+   "id": "math-572"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 3,
+   "page": 115,
+   "id": "math-573"
+  },
+  {
+   "title": "（一）重极限",
+   "level": 4,
+   "page": 115,
+   "id": "math-574"
+  },
+  {
+   "title": "（二）连续",
+   "level": 4,
+   "page": 116,
+   "id": "math-575"
+  },
+  {
+   "title": "性质",
+   "level": 5,
+   "page": 116,
+   "id": "math-576"
+  },
+  {
+   "title": "（三）偏导数",
+   "level": 4,
+   "page": 116,
+   "id": "math-577"
+  },
+  {
+   "title": "1. 定义",
+   "level": 5,
+   "page": 116,
+   "id": "math-578"
+  },
+  {
+   "title": "2. 几何意义",
+   "level": 5,
+   "page": 116,
+   "id": "math-579"
+  },
+  {
+   "title": "3. 高阶偏导数",
+   "level": 5,
+   "page": 116,
+   "id": "math-580"
+  },
+  {
+   "title": "（四）全微分",
+   "level": 4,
+   "page": 116,
+   "id": "math-581"
+  },
+  {
+   "title": "1. 定义",
+   "level": 5,
+   "page": 116,
+   "id": "math-582"
+  },
+  {
+   "title": "2. 可微性判定",
+   "level": 5,
+   "page": 117,
+   "id": "math-583"
+  },
+  {
+   "title": "3. 计算",
+   "level": 5,
+   "page": 117,
+   "id": "math-584"
+  },
+  {
+   "title": "（五）连续、可导、可微的关系",
+   "level": 4,
+   "page": 117,
+   "id": "math-585"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 118,
+   "id": "math-586"
+  },
+  {
+   "title": "讨论连续性、可导性、可微性",
+   "level": 4,
+   "page": 118,
+   "id": "math-587"
+  },
+  {
+   "title": "考试大纲内容与要求数学一、二、三对比表",
+   "level": 3,
+   "page": 119,
+   "id": "math-588"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 119,
+   "id": "math-589"
+  },
+  {
+   "title": "二元极限的统一估计",
+   "level": 4,
+   "page": 119,
+   "id": "math-590"
+  },
+  {
+   "title": "用增量表达式读取全微分",
+   "level": 4,
+   "page": 119,
+   "id": "math-591"
+  },
+  {
+   "title": "连续、偏导数存在与可微性的典型反例",
+   "level": 4,
+   "page": 119,
+   "id": "math-592"
+  },
+  {
+   "title": "利用偏导数符号比较函数值",
+   "level": 4,
+   "page": 119,
+   "id": "math-593"
+  },
+  {
+   "title": "沿曲线找反例和统一控制",
+   "level": 4,
+   "page": 120,
+   "id": "math-594"
+  },
+  {
+   "title": "局部估计的实用写法",
+   "level": 4,
+   "page": 120,
+   "id": "math-595"
+  },
+  {
+   "title": "第二节 多元函数的微分法",
+   "level": 2,
+   "page": 121,
+   "id": "math-596"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 3,
+   "page": 121,
+   "id": "math-597"
+  },
+  {
+   "title": "一、复合函数微分法",
+   "level": 4,
+   "page": 121,
+   "id": "math-598"
+  },
+  {
+   "title": "全微分形式的不变性（仅数学一要求）",
+   "level": 5,
+   "page": 121,
+   "id": "math-599"
+  },
+  {
+   "title": "二、隐函数微分法",
+   "level": 4,
+   "page": 121,
+   "id": "math-600"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 122,
+   "id": "math-601"
+  },
+  {
+   "title": "常考题型",
+   "level": 4,
+   "page": 122,
+   "id": "math-602"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 3,
+   "page": 122,
+   "id": "math-603"
+  },
+  {
+   "title": "1. 复合函数求导法",
+   "level": 4,
+   "page": 122,
+   "id": "math-604"
+  },
+  {
+   "title": "2. 全微分形式不变性",
+   "level": 4,
+   "page": 122,
+   "id": "math-605"
+  },
+  {
+   "title": "3. 隐函数求导法",
+   "level": 4,
+   "page": 122,
+   "id": "math-606"
+  },
+  {
+   "title": "方法",
+   "level": 4,
+   "page": 122,
+   "id": "math-607"
+  },
+  {
+   "title": "方法",
+   "level": 4,
+   "page": 122,
+   "id": "math-608"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 123,
+   "id": "math-609"
+  },
+  {
+   "title": "求一点处的偏导数与全微分",
+   "level": 4,
+   "page": 123,
+   "id": "math-610"
+  },
+  {
+   "title": "求已给出具体表达式函数的偏导数与全微分",
+   "level": 4,
+   "page": 123,
+   "id": "math-611"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 123,
+   "id": "math-612"
+  },
+  {
+   "title": "变上限积分与幂指函数的偏导数",
+   "level": 4,
+   "page": 123,
+   "id": "math-613"
+  },
+  {
+   "title": "复合函数的二阶导数与定点计算",
+   "level": 4,
+   "page": 123,
+   "id": "math-614"
+  },
+  {
+   "title": "隐函数的定点高阶偏导与齐次关系",
+   "level": 4,
+   "page": 123,
+   "id": "math-615"
+  },
+  {
+   "title": "把隐函数组的各阶导数化为线性方程组",
+   "level": 4,
+   "page": 124,
+   "id": "math-616"
+  },
+  {
+   "title": "定点偏导和混合偏导的计算顺序",
+   "level": 4,
+   "page": 124,
+   "id": "math-617"
+  },
+  {
+   "title": "第三节 多元函数的极值与最值",
+   "level": 2,
+   "page": 125,
+   "id": "math-618"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 3,
+   "page": 125,
+   "id": "math-619"
+  },
+  {
+   "title": "一、无约束极值",
+   "level": 4,
+   "page": 125,
+   "id": "math-620"
+  },
+  {
+   "title": "二、条件极值及拉格朗日乘数法",
+   "level": 4,
+   "page": 125,
+   "id": "math-621"
+  },
+  {
+   "title": "三、最大最小值",
+   "level": 4,
+   "page": 126,
+   "id": "math-622"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 126,
+   "id": "math-623"
+  },
+  {
+   "title": "常考题型",
+   "level": 4,
+   "page": 126,
+   "id": "math-624"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 3,
+   "page": 126,
+   "id": "math-625"
+  },
+  {
+   "title": "（一）无条件极值",
+   "level": 4,
+   "page": 126,
+   "id": "math-626"
+  },
+  {
+   "title": "（二）条件极值及拉格朗日乘数法",
+   "level": 4,
+   "page": 127,
+   "id": "math-627"
+  },
+  {
+   "title": "（三）最大最小值",
+   "level": 4,
+   "page": 128,
+   "id": "math-628"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 128,
+   "id": "math-629"
+  },
+  {
+   "title": "求无条件极值",
+   "level": 4,
+   "page": 128,
+   "id": "math-630"
+  },
+  {
+   "title": "求最大最小值",
+   "level": 4,
+   "page": 128,
+   "id": "math-631"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 128,
+   "id": "math-632"
+  },
+  {
+   "title": "由全微分恢复目标函数",
+   "level": 4,
+   "page": 128,
+   "id": "math-633"
+  },
+  {
+   "title": "二次曲线边界上的降维",
+   "level": 4,
+   "page": 128,
+   "id": "math-634"
+  },
+  {
+   "title": "约束边界、奇异点和二阶退化",
+   "level": 4,
+   "page": 129,
+   "id": "math-635"
+  },
+  {
+   "title": "正变量约束下的乘积最值",
+   "level": 4,
+   "page": 129,
+   "id": "math-636"
+  },
+  {
+   "title": "第九章 二重积分",
+   "level": 1,
+   "page": 130,
+   "id": "math-637"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 2,
+   "page": 130,
+   "id": "math-638"
+  },
+  {
+   "title": "一、二重积分的概念及性质",
+   "level": 3,
+   "page": 130,
+   "id": "math-639"
+  },
+  {
+   "title": "1. 二重积分的概念",
+   "level": 4,
+   "page": 130,
+   "id": "math-640"
+  },
+  {
+   "title": "2. 二重积分的性质",
+   "level": 4,
+   "page": 130,
+   "id": "math-641"
+  },
+  {
+   "title": "性质 1（不等式性质）.",
+   "level": 5,
+   "page": 130,
+   "id": "math-642"
+  },
+  {
+   "title": "性质 2（中值定理）.",
+   "level": 5,
+   "page": 131,
+   "id": "math-643"
+  },
+  {
+   "title": "二、二重积分的计算",
+   "level": 3,
+   "page": 131,
+   "id": "math-644"
+  },
+  {
+   "title": "1. 利用直角坐标计算",
+   "level": 4,
+   "page": 131,
+   "id": "math-645"
+  },
+  {
+   "title": "2. 利用极坐标计算",
+   "level": 4,
+   "page": 131,
+   "id": "math-646"
+  },
+  {
+   "title": "3. 利用函数的奇偶性计算",
+   "level": 4,
+   "page": 131,
+   "id": "math-647"
+  },
+  {
+   "title": "4. 利用变量的轮换对称性计算",
+   "level": 4,
+   "page": 131,
+   "id": "math-648"
+  },
+  {
+   "title": "知识点补充",
+   "level": 2,
+   "page": 132,
+   "id": "math-649"
+  },
+  {
+   "title": "常考题型",
+   "level": 3,
+   "page": 132,
+   "id": "math-650"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 2,
+   "page": 132,
+   "id": "math-651"
+  },
+  {
+   "title": "（一）二重积分的概念",
+   "level": 3,
+   "page": 132,
+   "id": "math-652"
+  },
+  {
+   "title": "（二）二重积分的几何意义",
+   "level": 3,
+   "page": 132,
+   "id": "math-653"
+  },
+  {
+   "title": "（三）二重积分的性质",
+   "level": 3,
+   "page": 132,
+   "id": "math-654"
+  },
+  {
+   "title": "1. 不等式性质",
+   "level": 4,
+   "page": 132,
+   "id": "math-655"
+  },
+  {
+   "title": "2. 积分中值定理",
+   "level": 4,
+   "page": 132,
+   "id": "math-656"
+  },
+  {
+   "title": "（四）二重积分的计算",
+   "level": 3,
+   "page": 133,
+   "id": "math-657"
+  },
+  {
+   "title": "1. 利用直角坐标计算",
+   "level": 4,
+   "page": 133,
+   "id": "math-658"
+  },
+  {
+   "title": "2. 利用极坐标计算",
+   "level": 4,
+   "page": 133,
+   "id": "math-659"
+  },
+  {
+   "title": "3. 利用对称性和奇偶性计算",
+   "level": 4,
+   "page": 134,
+   "id": "math-660"
+  },
+  {
+   "title": "4. 利用变量对称性计算",
+   "level": 4,
+   "page": 134,
+   "id": "math-661"
+  },
+  {
+   "title": "知识点补充",
+   "level": 2,
+   "page": 135,
+   "id": "math-662"
+  },
+  {
+   "title": "计算二重积分",
+   "level": 3,
+   "page": 135,
+   "id": "math-663"
+  },
+  {
+   "title": "考试大纲内容与要求数学一、二、三对比表",
+   "level": 2,
+   "page": 135,
+   "id": "math-664"
+  },
+  {
+   "title": "知识点补充",
+   "level": 2,
+   "page": 135,
+   "id": "math-665"
+  },
+  {
+   "title": "交换积分次序与选择坐标",
+   "level": 3,
+   "page": 135,
+   "id": "math-666"
+  },
+  {
+   "title": "把奇项、常数项与难算项分开",
+   "level": 3,
+   "page": 135,
+   "id": "math-667"
+  },
+  {
+   "title": "含绝对值的积分",
+   "level": 3,
+   "page": 135,
+   "id": "math-668"
+  },
+  {
+   "title": "交换变量后取平均",
+   "level": 3,
+   "page": 136,
+   "id": "math-669"
+  },
+  {
+   "title": "平移后的对称性与对称域拆分",
+   "level": 3,
+   "page": 136,
+   "id": "math-670"
+  },
+  {
+   "title": "换序后对可变积分限求导",
+   "level": 3,
+   "page": 136,
+   "id": "math-671"
+  },
+  {
+   "title": "积分中值、对称拆分与符号",
+   "level": 3,
+   "page": 136,
+   "id": "math-672"
+  },
+  {
+   "title": "第十章 无穷级数",
+   "level": 1,
+   "page": 137,
+   "id": "math-673"
+  },
+  {
+   "title": "第一节 常数项级数",
+   "level": 2,
+   "page": 138,
+   "id": "math-674"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 3,
+   "page": 138,
+   "id": "math-675"
+  },
+  {
+   "title": "一、级数的概念与性质",
+   "level": 4,
+   "page": 138,
+   "id": "math-676"
+  },
+  {
+   "title": "1. 级数的概念",
+   "level": 5,
+   "page": 138,
+   "id": "math-677"
+  },
+  {
+   "title": "2. 级数的性质",
+   "level": 5,
+   "page": 138,
+   "id": "math-678"
+  },
+  {
+   "title": "二、级数的审敛准则",
+   "level": 4,
+   "page": 139,
+   "id": "math-679"
+  },
+  {
+   "title": "1. 正项级数（通项非负）",
+   "level": 5,
+   "page": 139,
+   "id": "math-680"
+  },
+  {
+   "title": "2. 交错级数（正项交替变号）",
+   "level": 5,
+   "page": 140,
+   "id": "math-681"
+  },
+  {
+   "title": "3. 任意项级数（各项为任意实数）",
+   "level": 5,
+   "page": 140,
+   "id": "math-682"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 140,
+   "id": "math-683"
+  },
+  {
+   "title": "常考题型",
+   "level": 4,
+   "page": 140,
+   "id": "math-684"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 3,
+   "page": 140,
+   "id": "math-685"
+  },
+  {
+   "title": "（一）级数的概念与性质",
+   "level": 4,
+   "page": 140,
+   "id": "math-686"
+  },
+  {
+   "title": "1. 级数的概念",
+   "level": 5,
+   "page": 140,
+   "id": "math-687"
+  },
+  {
+   "title": "2. 级数的性质",
+   "level": 5,
+   "page": 141,
+   "id": "math-688"
+  },
+  {
+   "title": "（二）级数的审敛准则",
+   "level": 4,
+   "page": 141,
+   "id": "math-689"
+  },
+  {
+   "title": "1. 正项级数",
+   "level": 5,
+   "page": 141,
+   "id": "math-690"
+  },
+  {
+   "title": "2. 交错级数",
+   "level": 5,
+   "page": 142,
+   "id": "math-691"
+  },
+  {
+   "title": "3. 任意项级数",
+   "level": 5,
+   "page": 143,
+   "id": "math-692"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 143,
+   "id": "math-693"
+  },
+  {
+   "title": "任意项级数敛散性的判定",
+   "level": 4,
+   "page": 143,
+   "id": "math-694"
+  },
+  {
+   "title": "考试大纲内容与要求数学一、二、三对比表",
+   "level": 3,
+   "page": 144,
+   "id": "math-695"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 144,
+   "id": "math-696"
+  },
+  {
+   "title": "等比级数和相消型级数",
+   "level": 4,
+   "page": 144,
+   "id": "math-697"
+  },
+  {
+   "title": "带对数因子的比较基准",
+   "level": 4,
+   "page": 144,
+   "id": "math-698"
+  },
+  {
+   "title": "有限部分和拆分与逐项相乘",
+   "level": 4,
+   "page": 144,
+   "id": "math-699"
+  },
+  {
+   "title": "审敛方法的切换",
+   "level": 4,
+   "page": 145,
+   "id": "math-700"
+  },
+  {
+   "title": "绝对收敛和条件收敛的加减",
+   "level": 4,
+   "page": 145,
+   "id": "math-701"
+  },
+  {
+   "title": "第二节 幂级数",
+   "level": 2,
+   "page": 146,
+   "id": "math-702"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 3,
+   "page": 146,
+   "id": "math-703"
+  },
+  {
+   "title": "一、幂级数的收敛半径、收敛区间及收敛域",
+   "level": 4,
+   "page": 146,
+   "id": "math-704"
+  },
+  {
+   "title": "二、幂级数的性质",
+   "level": 4,
+   "page": 146,
+   "id": "math-705"
+  },
+  {
+   "title": "1. 有理运算性质",
+   "level": 5,
+   "page": 146,
+   "id": "math-706"
+  },
+  {
+   "title": "2. 分析性质",
+   "level": 5,
+   "page": 147,
+   "id": "math-707"
+  },
+  {
+   "title": "三、函数的幂级数展开",
+   "level": 4,
+   "page": 148,
+   "id": "math-708"
+  },
+  {
+   "title": "几个常用的展开式：",
+   "level": 5,
+   "page": 148,
+   "id": "math-709"
+  },
+  {
+   "title": "函数展开为幂级数的两种方法：",
+   "level": 5,
+   "page": 149,
+   "id": "math-710"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 149,
+   "id": "math-711"
+  },
+  {
+   "title": "常考题型",
+   "level": 4,
+   "page": 149,
+   "id": "math-712"
+  },
+  {
+   "title": "三、级数求和",
+   "level": 4,
+   "page": 149,
+   "id": "math-713"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 3,
+   "page": 149,
+   "id": "math-714"
+  },
+  {
+   "title": "（一）收敛半径、收敛区间、收敛域",
+   "level": 4,
+   "page": 149,
+   "id": "math-715"
+  },
+  {
+   "title": "（二）幂级数的性质",
+   "level": 4,
+   "page": 150,
+   "id": "math-716"
+  },
+  {
+   "title": "1. 有理运算性质",
+   "level": 5,
+   "page": 150,
+   "id": "math-717"
+  },
+  {
+   "title": "2. 分析性质",
+   "level": 5,
+   "page": 151,
+   "id": "math-718"
+  },
+  {
+   "title": "（三）函数的幂级数展开",
+   "level": 4,
+   "page": 151,
+   "id": "math-719"
+  },
+  {
+   "title": "几个常用的展开式",
+   "level": 5,
+   "page": 152,
+   "id": "math-720"
+  },
+  {
+   "title": "函数展开为幂级数的两种方法",
+   "level": 5,
+   "page": 152,
+   "id": "math-721"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 153,
+   "id": "math-722"
+  },
+  {
+   "title": "求收敛区间及收敛域",
+   "level": 4,
+   "page": 153,
+   "id": "math-723"
+  },
+  {
+   "title": "武老师小提示",
+   "level": 4,
+   "page": 153,
+   "id": "math-724"
+  },
+  {
+   "title": "将函数展开为幂级数",
+   "level": 4,
+   "page": 153,
+   "id": "math-725"
+  },
+  {
+   "title": "常用方法",
+   "level": 4,
+   "page": 153,
+   "id": "math-726"
+  },
+  {
+   "title": "级数求和",
+   "level": 4,
+   "page": 153,
+   "id": "math-727"
+  },
+  {
+   "title": "武老师小提示",
+   "level": 4,
+   "page": 153,
+   "id": "math-728"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 154,
+   "id": "math-729"
+  },
+  {
+   "title": "缺项幂级数与收敛域平移",
+   "level": 4,
+   "page": 154,
+   "id": "math-730"
+  },
+  {
+   "title": "端点通项的分离",
+   "level": 4,
+   "page": 154,
+   "id": "math-731"
+  },
+  {
+   "title": "展开中心与逐项运算",
+   "level": 4,
+   "page": 154,
+   "id": "math-732"
+  },
+  {
+   "title": "常用和函数",
+   "level": 4,
+   "page": 154,
+   "id": "math-733"
+  },
+  {
+   "title": "逐项运算、求和常数与端点",
+   "level": 4,
+   "page": 154,
+   "id": "math-734"
+  },
+  {
+   "title": "缺项级数与常用对数级数",
+   "level": 4,
+   "page": 155,
+   "id": "math-735"
+  },
+  {
+   "title": "第三节 傅里叶级数（仅数学一要求）",
+   "level": 2,
+   "page": 156,
+   "id": "math-736"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 3,
+   "page": 156,
+   "id": "math-737"
+  },
+  {
+   "title": "一、傅里叶系数与傅里叶级数",
+   "level": 4,
+   "page": 156,
+   "id": "math-738"
+  },
+  {
+   "title": "二、收敛定理（狄利克雷）",
+   "level": 4,
+   "page": 156,
+   "id": "math-739"
+  },
+  {
+   "title": "三、周期为 2π 的函数的展开",
+   "level": 4,
+   "page": 156,
+   "id": "math-740"
+  },
+  {
+   "title": "1. [−π,π] 上展开",
+   "level": 5,
+   "page": 156,
+   "id": "math-741"
+  },
+  {
+   "title": "2. [−π,π] 上奇偶函数的展开",
+   "level": 5,
+   "page": 156,
+   "id": "math-742"
+  },
+  {
+   "title": "3. 在 [0,π] 上展为正弦或展为余弦级数",
+   "level": 5,
+   "page": 157,
+   "id": "math-743"
+  },
+  {
+   "title": "四、周期为 2l 的函数的展开",
+   "level": 4,
+   "page": 157,
+   "id": "math-744"
+  },
+  {
+   "title": "1. [−l,l] 上展开",
+   "level": 5,
+   "page": 157,
+   "id": "math-745"
+  },
+  {
+   "title": "2. [−l,l] 上奇偶函数的展开",
+   "level": 5,
+   "page": 157,
+   "id": "math-746"
+  },
+  {
+   "title": "3. 在 [0,l] 上展为正弦或展为余弦级数",
+   "level": 5,
+   "page": 157,
+   "id": "math-747"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 158,
+   "id": "math-748"
+  },
+  {
+   "title": "常考题型",
+   "level": 4,
+   "page": 158,
+   "id": "math-749"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 3,
+   "page": 158,
+   "id": "math-750"
+  },
+  {
+   "title": "1. 傅里叶系数与傅里叶级数",
+   "level": 4,
+   "page": 158,
+   "id": "math-751"
+  },
+  {
+   "title": "2. 收敛定理（狄利克雷）",
+   "level": 4,
+   "page": 158,
+   "id": "math-752"
+  },
+  {
+   "title": "3. 周期为 2π 的函数的展开",
+   "level": 4,
+   "page": 158,
+   "id": "math-753"
+  },
+  {
+   "title": "4. 周期为 2l 的函数的展开",
+   "level": 4,
+   "page": 159,
+   "id": "math-754"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 160,
+   "id": "math-755"
+  },
+  {
+   "title": "将函数展开为傅里叶级数",
+   "level": 4,
+   "page": 160,
+   "id": "math-756"
+  },
+  {
+   "title": "武老师小提示",
+   "level": 4,
+   "page": 160,
+   "id": "math-757"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 160,
+   "id": "math-758"
+  },
+  {
+   "title": "半区间展开的延拓",
+   "level": 4,
+   "page": 160,
+   "id": "math-759"
+  },
+  {
+   "title": "取特殊点求系数和",
+   "level": 4,
+   "page": 160,
+   "id": "math-760"
+  },
+  {
+   "title": "傅里叶展开先选延拓和周期",
+   "level": 4,
+   "page": 160,
+   "id": "math-761"
+  },
+  {
+   "title": "在完整周期上求系数",
+   "level": 4,
+   "page": 160,
+   "id": "math-762"
+  },
+  {
+   "title": "第十一章 向量代数与空间解析几何及多元微分学在几何上的应用",
+   "level": 1,
+   "page": 161,
+   "id": "math-763"
+  },
+  {
+   "title": "第一节 向量代数",
+   "level": 2,
+   "page": 162,
+   "id": "math-764"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 3,
+   "page": 162,
+   "id": "math-765"
+  },
+  {
+   "title": "1. 数量积",
+   "level": 4,
+   "page": 162,
+   "id": "math-766"
+  },
+  {
+   "title": "2. 向量积",
+   "level": 4,
+   "page": 162,
+   "id": "math-767"
+  },
+  {
+   "title": "3. 混合积",
+   "level": 4,
+   "page": 162,
+   "id": "math-768"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 163,
+   "id": "math-769"
+  },
+  {
+   "title": "常考题型",
+   "level": 4,
+   "page": 163,
+   "id": "math-770"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 3,
+   "page": 163,
+   "id": "math-771"
+  },
+  {
+   "title": "1. 数量积",
+   "level": 4,
+   "page": 163,
+   "id": "math-772"
+  },
+  {
+   "title": "2. 向量积",
+   "level": 4,
+   "page": 163,
+   "id": "math-773"
+  },
+  {
+   "title": "3. 混合积",
+   "level": 4,
+   "page": 163,
+   "id": "math-774"
+  },
+  {
+   "title": "考试大纲内容与要求数学一、二、三对比表",
+   "level": 3,
+   "page": 164,
+   "id": "math-775"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 164,
+   "id": "math-776"
+  },
+  {
+   "title": "混合积展开时的消项",
+   "level": 4,
+   "page": 164,
+   "id": "math-777"
+  },
+  {
+   "title": "混合积与退化位置关系",
+   "level": 4,
+   "page": 164,
+   "id": "math-778"
+  },
+  {
+   "title": "投影、垂直分量与夹角",
+   "level": 4,
+   "page": 164,
+   "id": "math-779"
+  },
+  {
+   "title": "第二节 空间平面与直线",
+   "level": 2,
+   "page": 165,
+   "id": "math-780"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 3,
+   "page": 165,
+   "id": "math-781"
+  },
+  {
+   "title": "1. 平面方程",
+   "level": 4,
+   "page": 165,
+   "id": "math-782"
+  },
+  {
+   "title": "2. 直线方程",
+   "level": 4,
+   "page": 165,
+   "id": "math-783"
+  },
+  {
+   "title": "3. 平面与直线的位置关系（平行、垂直、夹角）",
+   "level": 4,
+   "page": 165,
+   "id": "math-784"
+  },
+  {
+   "title": "4. 点到平面的距离",
+   "level": 4,
+   "page": 165,
+   "id": "math-785"
+  },
+  {
+   "title": "5. 点到直线的距离",
+   "level": 4,
+   "page": 165,
+   "id": "math-786"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 165,
+   "id": "math-787"
+  },
+  {
+   "title": "常考题型",
+   "level": 4,
+   "page": 165,
+   "id": "math-788"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 3,
+   "page": 165,
+   "id": "math-789"
+  },
+  {
+   "title": "1. 平面方程",
+   "level": 4,
+   "page": 165,
+   "id": "math-790"
+  },
+  {
+   "title": "2. 直线方程",
+   "level": 4,
+   "page": 166,
+   "id": "math-791"
+  },
+  {
+   "title": "3. 平面与直线的位置关系（平行、垂直、夹角）",
+   "level": 4,
+   "page": 166,
+   "id": "math-792"
+  },
+  {
+   "title": "4. 点到面的距离",
+   "level": 4,
+   "page": 166,
+   "id": "math-793"
+  },
+  {
+   "title": "5. 点到直线的距离",
+   "level": 4,
+   "page": 166,
+   "id": "math-794"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 166,
+   "id": "math-795"
+  },
+  {
+   "title": "由方向关系取法向量",
+   "level": 4,
+   "page": 166,
+   "id": "math-796"
+  },
+  {
+   "title": "由交线求方向和夹角",
+   "level": 4,
+   "page": 166,
+   "id": "math-797"
+  },
+  {
+   "title": "平面束与平行、相交、异面",
+   "level": 4,
+   "page": 166,
+   "id": "math-798"
+  },
+  {
+   "title": "点到平面的距离与垂足",
+   "level": 4,
+   "page": 166,
+   "id": "math-799"
+  },
+  {
+   "title": "第三节 曲面与空间曲线",
+   "level": 2,
+   "page": 167,
+   "id": "math-800"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 3,
+   "page": 167,
+   "id": "math-801"
+  },
+  {
+   "title": "1. 曲面方程",
+   "level": 4,
+   "page": 167,
+   "id": "math-802"
+  },
+  {
+   "title": "2. 空间曲线",
+   "level": 4,
+   "page": 167,
+   "id": "math-803"
+  },
+  {
+   "title": "3. 常见曲面",
+   "level": 4,
+   "page": 167,
+   "id": "math-804"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 168,
+   "id": "math-805"
+  },
+  {
+   "title": "常考题型",
+   "level": 4,
+   "page": 168,
+   "id": "math-806"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 3,
+   "page": 168,
+   "id": "math-807"
+  },
+  {
+   "title": "1. 曲面方程",
+   "level": 4,
+   "page": 168,
+   "id": "math-808"
+  },
+  {
+   "title": "2. 空间曲线",
+   "level": 4,
+   "page": 168,
+   "id": "math-809"
+  },
+  {
+   "title": "3. 常见曲面",
+   "level": 4,
+   "page": 168,
+   "id": "math-810"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 169,
+   "id": "math-811"
+  },
+  {
+   "title": "旋转和投影方程的取值限制",
+   "level": 4,
+   "page": 169,
+   "id": "math-812"
+  },
+  {
+   "title": "曲面生成和投影的范围",
+   "level": 4,
+   "page": 169,
+   "id": "math-813"
+  },
+  {
+   "title": "零分量与退化的曲面方程",
+   "level": 4,
+   "page": 169,
+   "id": "math-814"
+  },
+  {
+   "title": "第四节 多元微分学在几何上的应用",
+   "level": 2,
+   "page": 170,
+   "id": "math-815"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 3,
+   "page": 170,
+   "id": "math-816"
+  },
+  {
+   "title": "1. 曲面的切平面与法线",
+   "level": 4,
+   "page": 170,
+   "id": "math-817"
+  },
+  {
+   "title": "2. 曲线的切线与法平面",
+   "level": 4,
+   "page": 170,
+   "id": "math-818"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 170,
+   "id": "math-819"
+  },
+  {
+   "title": "常考题型",
+   "level": 4,
+   "page": 170,
+   "id": "math-820"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 3,
+   "page": 170,
+   "id": "math-821"
+  },
+  {
+   "title": "1. 曲面的切平面与法线",
+   "level": 4,
+   "page": 170,
+   "id": "math-822"
+  },
+  {
+   "title": "2. 曲线的切线与法平面",
+   "level": 4,
+   "page": 170,
+   "id": "math-823"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 170,
+   "id": "math-824"
+  },
+  {
+   "title": "切平面、法线、切线与法平面的方程",
+   "level": 4,
+   "page": 170,
+   "id": "math-825"
+  },
+  {
+   "title": "切点条件和单位法向量",
+   "level": 4,
+   "page": 170,
+   "id": "math-826"
+  },
+  {
+   "title": "切向量、法向量和正则性",
+   "level": 4,
+   "page": 171,
+   "id": "math-827"
+  },
+  {
+   "title": "从平行或垂直条件反求切点",
+   "level": 4,
+   "page": 171,
+   "id": "math-828"
+  },
+  {
+   "title": "第十二章 多元积分学及其应用",
+   "level": 1,
+   "page": 172,
+   "id": "math-829"
+  },
+  {
+   "title": "第一节 三重积分",
+   "level": 2,
+   "page": 173,
+   "id": "math-830"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 3,
+   "page": 173,
+   "id": "math-831"
+  },
+  {
+   "title": "三重积分",
+   "level": 4,
+   "page": 173,
+   "id": "math-832"
+  },
+  {
+   "title": "1. 定义",
+   "level": 5,
+   "page": 173,
+   "id": "math-833"
+  },
+  {
+   "title": "2. 性质",
+   "level": 5,
+   "page": 173,
+   "id": "math-834"
+  },
+  {
+   "title": "3. 计算",
+   "level": 5,
+   "page": 173,
+   "id": "math-835"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 174,
+   "id": "math-836"
+  },
+  {
+   "title": "常考题型",
+   "level": 4,
+   "page": 174,
+   "id": "math-837"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 3,
+   "page": 174,
+   "id": "math-838"
+  },
+  {
+   "title": "（一）三重积分",
+   "level": 4,
+   "page": 174,
+   "id": "math-839"
+  },
+  {
+   "title": "1. 定义",
+   "level": 5,
+   "page": 174,
+   "id": "math-840"
+  },
+  {
+   "title": "2. 性质",
+   "level": 5,
+   "page": 174,
+   "id": "math-841"
+  },
+  {
+   "title": "3. 计算",
+   "level": 5,
+   "page": 174,
+   "id": "math-842"
+  },
+  {
+   "title": "计算三重积分",
+   "level": 4,
+   "page": 175,
+   "id": "math-843"
+  },
+  {
+   "title": "考试大纲内容与要求数学一、二、三对比表",
+   "level": 3,
+   "page": 175,
+   "id": "math-844"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 175,
+   "id": "math-845"
+  },
+  {
+   "title": "轮换对称性与分层截面",
+   "level": 4,
+   "page": 175,
+   "id": "math-846"
+  },
+  {
+   "title": "三重积分的选区和雅可比",
+   "level": 4,
+   "page": 176,
+   "id": "math-847"
+  },
+  {
+   "title": "选取坐标后的对称性",
+   "level": 4,
+   "page": 176,
+   "id": "math-848"
+  },
+  {
+   "title": "第二节 曲线积分",
+   "level": 2,
+   "page": 177,
+   "id": "math-849"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 3,
+   "page": 177,
+   "id": "math-850"
+  },
+  {
+   "title": "一、对弧长的曲线积分（第一类曲线积分）",
+   "level": 4,
+   "page": 177,
+   "id": "math-851"
+  },
+  {
+   "title": "1. 定义",
+   "level": 5,
+   "page": 177,
+   "id": "math-852"
+  },
+  {
+   "title": "2. 性质",
+   "level": 5,
+   "page": 177,
+   "id": "math-853"
+  },
+  {
+   "title": "3. 计算方法（平面）",
+   "level": 5,
+   "page": 177,
+   "id": "math-854"
+  },
+  {
+   "title": "（1）直接法.",
+   "level": 6,
+   "page": 177,
+   "id": "math-855"
+  },
+  {
+   "title": "（2）利用奇偶性.",
+   "level": 6,
+   "page": 177,
+   "id": "math-856"
+  },
+  {
+   "title": "（3）利用对称性.",
+   "level": 6,
+   "page": 177,
+   "id": "math-857"
+  },
+  {
+   "title": "二、对坐标的曲线积分（第二类曲线积分）",
+   "level": 4,
+   "page": 178,
+   "id": "math-858"
+  },
+  {
+   "title": "1. 定义",
+   "level": 5,
+   "page": 178,
+   "id": "math-859"
+  },
+  {
+   "title": "2. 性质",
+   "level": 5,
+   "page": 178,
+   "id": "math-860"
+  },
+  {
+   "title": "3. 计算方法（平面）",
+   "level": 5,
+   "page": 178,
+   "id": "math-861"
+  },
+  {
+   "title": "（1）直接法.",
+   "level": 6,
+   "page": 178,
+   "id": "math-862"
+  },
+  {
+   "title": "（2）格林公式.",
+   "level": 6,
+   "page": 178,
+   "id": "math-863"
+  },
+  {
+   "title": "（3）补线用格林公式（利用曲线积分与路径无关）.",
+   "level": 6,
+   "page": 178,
+   "id": "math-864"
+  },
+  {
+   "title": "4. 两类曲线积分的联系",
+   "level": 5,
+   "page": 179,
+   "id": "math-865"
+  },
+  {
+   "title": "5. 计算方法（空间）",
+   "level": 5,
+   "page": 179,
+   "id": "math-866"
+  },
+  {
+   "title": "（1）直接法.",
+   "level": 6,
+   "page": 179,
+   "id": "math-867"
+  },
+  {
+   "title": "（2）斯托克斯公式.",
+   "level": 6,
+   "page": 179,
+   "id": "math-868"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 179,
+   "id": "math-869"
+  },
+  {
+   "title": "常考题型",
+   "level": 4,
+   "page": 179,
+   "id": "math-870"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 3,
+   "page": 179,
+   "id": "math-871"
+  },
+  {
+   "title": "（二）对弧长的线积分（第一类线积分）",
+   "level": 4,
+   "page": 180,
+   "id": "math-872"
+  },
+  {
+   "title": "1. 定义",
+   "level": 5,
+   "page": 180,
+   "id": "math-873"
+  },
+  {
+   "title": "2. 性质",
+   "level": 5,
+   "page": 180,
+   "id": "math-874"
+  },
+  {
+   "title": "3. 计算（平面）",
+   "level": 5,
+   "page": 180,
+   "id": "math-875"
+  },
+  {
+   "title": "（三）对坐标的线积分（第二类线积分）",
+   "level": 4,
+   "page": 180,
+   "id": "math-876"
+  },
+  {
+   "title": "1. 定义",
+   "level": 5,
+   "page": 180,
+   "id": "math-877"
+  },
+  {
+   "title": "2. 性质",
+   "level": 5,
+   "page": 180,
+   "id": "math-878"
+  },
+  {
+   "title": "3. 计算方法（平面）",
+   "level": 5,
+   "page": 180,
+   "id": "math-879"
+  },
+  {
+   "title": "5. 计算方法（空间）",
+   "level": 5,
+   "page": 181,
+   "id": "math-880"
+  },
+  {
+   "title": "计算对弧长的线积分",
+   "level": 4,
+   "page": 181,
+   "id": "math-881"
+  },
+  {
+   "title": "计算对坐标的线积分",
+   "level": 4,
+   "page": 181,
+   "id": "math-882"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 181,
+   "id": "math-883"
+  },
+  {
+   "title": "用曲线方程化简第一类积分",
+   "level": 4,
+   "page": 181,
+   "id": "math-884"
+  },
+  {
+   "title": "补线闭合与沿坐标轴积分",
+   "level": 4,
+   "page": 181,
+   "id": "math-885"
+  },
+  {
+   "title": "空间曲线积分化为平面曲线积分",
+   "level": 4,
+   "page": 182,
+   "id": "math-886"
+  },
+  {
+   "title": "补线、挖孔和方向",
+   "level": 4,
+   "page": 182,
+   "id": "math-887"
+  },
+  {
+   "title": "绕原点的平面曲线积分",
+   "level": 4,
+   "page": 182,
+   "id": "math-888"
+  },
+  {
+   "title": "第三节 曲面积分",
+   "level": 2,
+   "page": 183,
+   "id": "math-889"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 3,
+   "page": 183,
+   "id": "math-890"
+  },
+  {
+   "title": "一、对面积的曲面积分（第一类曲面积分）",
+   "level": 4,
+   "page": 183,
+   "id": "math-891"
+  },
+  {
+   "title": "1. 定义",
+   "level": 5,
+   "page": 183,
+   "id": "math-892"
+  },
+  {
+   "title": "2. 性质",
+   "level": 5,
+   "page": 183,
+   "id": "math-893"
+  },
+  {
+   "title": "3. 计算",
+   "level": 5,
+   "page": 183,
+   "id": "math-894"
+  },
+  {
+   "title": "二、对坐标的曲面积分（第二类曲面积分）",
+   "level": 4,
+   "page": 183,
+   "id": "math-895"
+  },
+  {
+   "title": "1. 定义",
+   "level": 5,
+   "page": 183,
+   "id": "math-896"
+  },
+  {
+   "title": "2. 性质",
+   "level": 5,
+   "page": 184,
+   "id": "math-897"
+  },
+  {
+   "title": "3. 计算",
+   "level": 5,
+   "page": 184,
+   "id": "math-898"
+  },
+  {
+   "title": "4. 两类面积分的联系",
+   "level": 5,
+   "page": 184,
+   "id": "math-899"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 184,
+   "id": "math-900"
+  },
+  {
+   "title": "常考题型",
+   "level": 4,
+   "page": 184,
+   "id": "math-901"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 3,
+   "page": 185,
+   "id": "math-902"
+  },
+  {
+   "title": "（四）对面积的面积分（第一类面积分）",
+   "level": 4,
+   "page": 185,
+   "id": "math-903"
+  },
+  {
+   "title": "1. 定义",
+   "level": 5,
+   "page": 185,
+   "id": "math-904"
+  },
+  {
+   "title": "2. 性质",
+   "level": 5,
+   "page": 185,
+   "id": "math-905"
+  },
+  {
+   "title": "3. 计算",
+   "level": 5,
+   "page": 185,
+   "id": "math-906"
+  },
+  {
+   "title": "（五）对坐标的面积分（第二类面积分）",
+   "level": 4,
+   "page": 185,
+   "id": "math-907"
+  },
+  {
+   "title": "1. 定义",
+   "level": 5,
+   "page": 185,
+   "id": "math-908"
+  },
+  {
+   "title": "2. 性质",
+   "level": 5,
+   "page": 185,
+   "id": "math-909"
+  },
+  {
+   "title": "3. 计算",
+   "level": 5,
+   "page": 185,
+   "id": "math-910"
+  },
+  {
+   "title": "4. 两类面积分的联系",
+   "level": 5,
+   "page": 185,
+   "id": "math-911"
+  },
+  {
+   "title": "4. 两类面积分的联系",
+   "level": 5,
+   "page": 186,
+   "id": "math-912"
+  },
+  {
+   "title": "计算对面积的面积分",
+   "level": 4,
+   "page": 186,
+   "id": "math-913"
+  },
+  {
+   "title": "常用方法",
+   "level": 4,
+   "page": 186,
+   "id": "math-914"
+  },
+  {
+   "title": "计算对坐标的面积分",
+   "level": 4,
+   "page": 186,
+   "id": "math-915"
+  },
+  {
+   "title": "常用方法",
+   "level": 4,
+   "page": 186,
+   "id": "math-916"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 186,
+   "id": "math-917"
+  },
+  {
+   "title": "第一类积分中的反射和轮换",
+   "level": 4,
+   "page": 186,
+   "id": "math-918"
+  },
+  {
+   "title": "用补面把通量化为闭曲面积分",
+   "level": 4,
+   "page": 186,
+   "id": "math-919"
+  },
+  {
+   "title": "图形曲面的通量与补面",
+   "level": 4,
+   "page": 187,
+   "id": "math-920"
+  },
+  {
+   "title": "通量场在奇点的处理",
+   "level": 4,
+   "page": 187,
+   "id": "math-921"
+  },
+  {
+   "title": "第四节 多元积分应用",
+   "level": 2,
+   "page": 188,
+   "id": "math-922"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 3,
+   "page": 188,
+   "id": "math-923"
+  },
+  {
+   "title": "1. 变力做功",
+   "level": 4,
+   "page": 188,
+   "id": "math-924"
+  },
+  {
+   "title": "2. 通量",
+   "level": 4,
+   "page": 188,
+   "id": "math-925"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 188,
+   "id": "math-926"
+  },
+  {
+   "title": "常考题型",
+   "level": 4,
+   "page": 188,
+   "id": "math-927"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 3,
+   "page": 189,
+   "id": "math-928"
+  },
+  {
+   "title": "1. 变力做功",
+   "level": 4,
+   "page": 189,
+   "id": "math-929"
+  },
+  {
+   "title": "2. 通量",
+   "level": 4,
+   "page": 189,
+   "id": "math-930"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 189,
+   "id": "math-931"
+  },
+  {
+   "title": "求几何量",
+   "level": 4,
+   "page": 189,
+   "id": "math-932"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 189,
+   "id": "math-933"
+  },
+  {
+   "title": "用截面积和对称性求形心",
+   "level": 4,
+   "page": 189,
+   "id": "math-934"
+  },
+  {
+   "title": "由大小与方向写出平面力场",
+   "level": 4,
+   "page": 189,
+   "id": "math-935"
+  },
+  {
+   "title": "形心、质心和转动惯量",
+   "level": 4,
+   "page": 190,
+   "id": "math-936"
+  },
+  {
+   "title": "分片质心与平行轴",
+   "level": 4,
+   "page": 190,
+   "id": "math-937"
+  },
+  {
+   "title": "第五节 场论初步",
+   "level": 2,
+   "page": 191,
+   "id": "math-938"
+  },
+  {
+   "title": "考试内容概要",
+   "level": 3,
+   "page": 191,
+   "id": "math-939"
+  },
+  {
+   "title": "1. 方向导数",
+   "level": 4,
+   "page": 191,
+   "id": "math-940"
+  },
+  {
+   "title": "2. 梯度",
+   "level": 4,
+   "page": 191,
+   "id": "math-941"
+  },
+  {
+   "title": "3. 散度",
+   "level": 4,
+   "page": 191,
+   "id": "math-942"
+  },
+  {
+   "title": "4. 旋度",
+   "level": 4,
+   "page": 191,
+   "id": "math-943"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 191,
+   "id": "math-944"
+  },
+  {
+   "title": "常考题型",
+   "level": 4,
+   "page": 191,
+   "id": "math-945"
+  },
+  {
+   "title": "知识要点与方法",
+   "level": 3,
+   "page": 191,
+   "id": "math-946"
+  },
+  {
+   "title": "方向导数与梯度",
+   "level": 4,
+   "page": 191,
+   "id": "math-947"
+  },
+  {
+   "title": "1. 方向导数",
+   "level": 5,
+   "page": 191,
+   "id": "math-948"
+  },
+  {
+   "title": "2. 梯度",
+   "level": 5,
+   "page": 192,
+   "id": "math-949"
+  },
+  {
+   "title": "1. 梯度",
+   "level": 5,
+   "page": 192,
+   "id": "math-950"
+  },
+  {
+   "title": "2. 散度",
+   "level": 5,
+   "page": 192,
+   "id": "math-951"
+  },
+  {
+   "title": "3. 旋度",
+   "level": 5,
+   "page": 192,
+   "id": "math-952"
+  },
+  {
+   "title": "知识点补充",
+   "level": 3,
+   "page": 192,
+   "id": "math-953"
+  },
+  {
+   "title": "由两点确定方向导数及其约束最值",
+   "level": 4,
+   "page": 192,
+   "id": "math-954"
+  },
+  {
+   "title": "径向函数与方向导数",
+   "level": 4,
+   "page": 192,
+   "id": "math-955"
+  },
+  {
+   "title": "势函数与方向导数极值",
+   "level": 4,
+   "page": 193,
+   "id": "math-956"
+  }
+ ],
+ "pairs": [
+  [
+   5,
+   192
+  ],
+  [
+   75,
+   258
+  ],
+  [
+   76,
+   259
+  ],
+  [
+   187,
+   562
+  ],
+  [
+   192,
+   590
+  ],
+  [
+   197,
+   560
+  ],
+  [
+   268,
+   610
+  ],
+  [
+   346,
+   401
+  ],
+  [
+   352,
+   402
+  ],
+  [
+   354,
+   403
+  ],
+  [
+   399,
+   222
+  ],
+  [
+   466,
+   632
+  ],
+  [
+   467,
+   822
+  ],
+  [
+   501,
+   561
+  ],
+  [
+   558,
+   932
+  ],
+  [
+   559,
+   809
+  ],
+  [
+   638,
+   822
+  ],
+  [
+   671,
+   61
+  ],
+  [
+   700,
+   261
+  ],
+  [
+   759,
+   917
+  ],
+  [
+   810,
+   278
+  ],
+  [
+   855,
+   632
+  ],
+  [
+   933,
+   809
+  ]
+ ]
+}
