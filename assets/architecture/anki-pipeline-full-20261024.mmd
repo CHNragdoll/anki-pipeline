@@ -294,3 +294,16 @@ click MetricsDashboard "https://github.com/CHNragdoll/anki-pipeline/blob/main/sc
 
 click MetricsPages "https://github.com/CHNragdoll/anki-pipeline/blob/d19c18e/.github/workflows/project-metrics.yml"
 click MetricsMac "https://github.com/CHNragdoll/anki-pipeline/tree/main/apps/star-roster"
+
+  subgraph StudyRoom["研习室 · apps/kaoyan-platform"]
+    StudyTools["离线构建工具<br/>题面、译文与笔记"] --> StudyBooks["本地只读资源包<br/>books"]
+    StudyBooks --> StudyAPI["FastAPI · Docker Compose"]
+    StudyAPI <--> StudyDB[("PostgreSQL 18<br/>作答、批注、卡片与复习记录")]
+    StudyUI["Vue 3 · 整卷与逐题练习<br/>摘录制卡与 FSRS 复习"] <--> StudyAPI
+  end
+  PrivateBuild --> StudyTools
+  Learner --> StudyUI
+  class StudyTools projection;
+  class StudyBooks,StudyDB data;
+  class StudyUI delivery;
+  class StudyAPI host;

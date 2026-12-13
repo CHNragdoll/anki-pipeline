@@ -1,0 +1,33 @@
+name: kaoyan-local
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: study
+      POSTGRES_DB: study
+      POSTGRES_PASSWORD: ${STUDY_PASSWORD:?Set STUDY_PASSWORD in .env}
+    volumes:
+      - progress:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U study -d study"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+  web:
+    build: .
+    environment:
+      PGHOST: db
+      PGUSER: study
+      PGDATABASE: study
+      PGPASSWORD: ${STUDY_PASSWORD}
+    ports:
+      - "127.0.0.1:${STUDY_PORT:-8780}:8000"
+    volumes:
+      - ./books:/app/books:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  progress:

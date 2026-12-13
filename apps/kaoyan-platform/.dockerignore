@@ -1,0 +1,11 @@
+*
+!requirements.txt
+!server.py
+!web/dist
+!web/dist/**
+!wheels/*.whl
+
+!vector_delivery.py
+!delivery_guard.py
+!political_paths.py
+!wheels/.keep

@@ -1,0 +1,9 @@
+% Use the natural dimensions measured by XeTeX, even inside adjustbox.
+\newsavebox{\webfig}
+\let\originalgraphic\includegraphics
+\renewcommand{\includegraphics}[2][]{%
+  \begingroup
+  \sbox{\webfig}{\originalgraphic[#1]{#2}}%
+  \special{dvisvgm:raw <rect x="{?x}" y="{?y}" width="0" height="0" data-src="#2" data-w="\number\wd\webfig" data-h="\number\ht\webfig"/>}%
+  \usebox{\webfig}\endgroup}
+\renewcommand{\sourcepara}[1]{\noindent\special{dvisvgm:raw <circle r="0" data-start="1"/>}#1\special{dvisvgm:raw <circle r="0" data-end="1"/>}\par}
