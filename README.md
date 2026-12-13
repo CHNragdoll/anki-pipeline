@@ -19,6 +19,14 @@ Anki Pipeline 整理考研数学历年真题、考研政治历年真题、考研
 
 [![2027 考研初试倒计时，北京时间 2026 年 12 月 19 日 08:30 开考](https://anki-exam-countdown.paint-blue.workers.dev/countdown.svg)](https://www.moe.gov.cn/srcsite/A15/moe_778/s3261/202609/t20260923_1451734.html)
 
+### 研习室宣传片
+
+https://github.com/user-attachments/assets/89a6e5b0-564e-4fd2-841c-3fcfb9b58458
+
+[下载原无损视频](https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/6e1b9c5620be226850ccfdae8296ca5f7c2b63e2/apps/kaoyan-platform/demo/study.mp4) · [前往讨论帖留言](https://github.com/CHNragdoll/anki-pipeline/discussions/115)
+
+你想要研习室加什么功能？有功能建议、使用场景或反馈，欢迎在这个帖子下面留言。
+
 **做题本**覆盖数学一、二、三、政治、408、199 管综和 396 经综。想直接开始练习，可从[做题本专项下载](#workbook-downloads)选择 A4 动态留白版，也可按纸型和每页题数选择其他版式。
 
 | 资料 | 覆盖范围与内容 | 下载入口 |
