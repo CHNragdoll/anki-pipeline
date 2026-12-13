@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import Excerpt from './Excerpt.vue'
+import ExcerptView from './ExcerptView.vue'
+import MarkCounts from './MarkCounts.vue'
+import type {Part,Box} from './paperSelection'
 import {blockSelector,units,nearest,rangeKey,slices,clearMarks,highlight,type Run,type Spot} from './selection'
 import Thread from './Thread.vue'
 import {stamp} from './timeline'
@@ -11,6 +13,7 @@ import BookLeaf from './BookLeaf.vue'
 import {api} from './study'
 import {titles,type Library} from './library'
 const props=defineProps<{volume:string,start:number}>()
+const initialLink=location.hash.split('/')[3]
 const book=ref<Library[string]>(),query=ref(''),page=ref(1),zoom=ref(100),drawer=ref(false),err=ref(''),view=ref<HTMLElement>()
 const rows=computed(()=>book.value?.toc.filter(([l,t])=>query.value.trim()?t.includes(query.value.trim()):l<=2)||[])
 const active=computed(()=>rows.value.filter(r=>r[2]<=page.value).at(-1))
@@ -130,64 +133,109 @@ onBeforeUnmount(()=>{
  window.removeEventListener('pagehide',save)
 })
 const commenting=ref(false),current=ref(''),panel=ref(false)
-const threads=ref<{uid:string,n:number,latest:string,preview:string,has_photo:boolean}[]>([])
-const label=(id:string)=>'第 '+id.split(':')[1]+' 页 · '+(id.split(':').length>3?'选文':id.endsWith(':0')?'整页':'段落 '+id.split(':')[2])
+type Note={uid:string,n:number,latest:string,preview:string,has_photo?:boolean,parts?:Part[],prompt?:string,response?:string,on_back?:boolean}
+const threads=ref<Note[]>([]),pendingNote=ref<Note>()
+const mode=ref(0),chosen=ref<Part[]>([]),touchSelect=ref(false)
+const editing=ref(false),prompt=ref(''),response=ref(''),onBack=ref(false),saving=ref(false)
+const marks=ref<Box[]>([])
+const entries=computed(()=>{
+ const map=new Map(threads.value.map(t=>[t.uid,t]))
+ if(pendingNote.value&&!map.has(pendingNote.value.uid))map.set(pendingNote.value.uid,pendingNote.value)
+ return map
+})
+const parts=(uid:string):Part[]=>entries.value.get(uid)?.parts||[{owner:uid.split(':').slice(0,2).join(':'),anchor:uid}]
+const activeNote=computed(()=>entries.value.get(current.value))
+function label(uid:string){
+ const a=parts(uid),m=a[0].mode
+ return '第 '+uid.split(':')[1]+' 页 · '+(m==='rect'?'框选':m==='block'?a.length+' 个块':uid.split(':').length>3?'选文':uid.endsWith(':0')?'整页':'段落 '+uid.split(':')[2])
+}
 async function readIndex(){
  try{threads.value=await api('threads/'+props.volume+'/index')}
  catch{err.value='批注读取失败'}
 }
-onMounted(readIndex)
+onMounted(async()=>{
+ const link=initialLink
+ await readIndex()
+ if(link&&entries.value.has(link)){panel.value=commenting.value=true;visit(link)}
+})
 let pendingAnchor=''
 function paint(){
- const root=view.value
+ const root=view.value?.querySelector<HTMLElement>('.scrollbook')
  if(!root)return
- const counts=new Map(threads.value.map(t=>[t.uid,t.n]))
+ const base=root.getBoundingClientRect(),out:typeof marks.value=[]
+ const visible=new Set(threads.value.map(t=>t.uid))
+ if(panel.value&&current.value)visible.add(current.value)
  for(const leaf of root.querySelectorAll<HTMLElement>('[data-leaf]')){
   const prefix=props.volume+':'+leaf.dataset.leaf+':'
   const blocks=leaf.querySelectorAll<HTMLElement>(blockSelector)
-  clearMarks(leaf)
-  const selected=panel.value?current.value:''
-  const ranges=threads.value.map(t=>t.uid).filter(id=>id.startsWith(prefix)&&id.split(':').length===7&&id!==selected)
-  if(selected.startsWith(prefix)&&selected.split(':').length===7)ranges.push(selected)
-  if(ranges.length){
-   const nodes=units(leaf)
-   for(const id of ranges){
-    highlight(nodes,id,id===selected?'#f4ad2780':'#f4c95666')
-    if(pendingAnchor===id){
-     const el=slices(nodes,id)[0]?.el
-     if(el){
-      pendingAnchor=''
-      requestAnimationFrame(()=>{if(el.isConnected)root.scrollTop+=el.getBoundingClientRect().top-root.getBoundingClientRect().top-110})
-     }
+  blocks.forEach((b,i)=>b.dataset.anchor=prefix+(b.tagName==='IMG'?0:i+1))
+  const nodes=units(leaf)
+  function draw(uid:string,p:Part){
+   if(!p.anchor.startsWith(prefix))return
+   const block=blocks[Number(p.anchor.split(':')[2])-1]||leaf.querySelector('img')
+   const pieces=p.anchor.split(':').length===7?slices(nodes,p.anchor):block?[{el:block,left:0,right:100}]:[]
+   for(const {el,left,right} of pieces){
+    const b=el.getBoundingClientRect()
+    const [x,y,w,h]=p.box||[left/100,0,(right-left)/100,1]
+    out.push({uid,left:b.left-base.left+x*b.width,top:b.top-base.top+y*b.height,width:w*b.width,height:h*b.height})
+    if(uid===pendingAnchor){
+     pendingAnchor=''
+     requestAnimationFrame(()=>{if(el.isConnected&&view.value)view.value.scrollTop+=el.getBoundingClientRect().top-view.value.getBoundingClientRect().top-110})
     }
    }
   }
-  blocks.forEach((block,i)=>{
-   const uid=prefix+(block.tagName==='IMG'?0:i+1)
-   block.dataset.anchor=uid
-   const n=counts.get(uid)
-   if(n)block.dataset.comments=String(n)
-   else delete block.dataset.comments
-   block.classList.toggle('annotated-now',current.value===uid&&panel.value)
-   if(uid===pendingAnchor){
-    pendingAnchor=''
-    requestAnimationFrame(()=>{if(block.isConnected)root.scrollTop+=block.getBoundingClientRect().top-root.getBoundingClientRect().top-40})
-   }
-  })
+  for(const uid of visible)if(uid.startsWith(prefix))for(const p of parts(uid))draw(uid,p)
+  for(const p of chosen.value)draw('',p)
  }
+ marks.value=out
 }
-watch([threads,current,panel],paint,{flush:'post'})
-const touchSelect=ref(false)
-let drag:{id:number,sx:number,sy:number,leaf:HTMLElement,nodes:Run[],start:Spot,key:string}|undefined
-let suppress=false
+const pins=computed(()=>marks.value.map(b=>{
+ const m=entries.value.get(b.uid)
+ return {uid:b.uid,top:b.top,left:b.left+b.width,n:m?.n||0,card:m?.on_back!=null}
+}))
+watch([threads,current,panel,chosen,offsets,zoom,visible],paint,{flush:'post'})
+watch(current,()=>editing.value=false)
+function changeMode(i:number){
+ mode.value=i;current.value='';chosen.value=[];touchSelect.value=i===2;editing.value=false
+}
+function open(uid:string){
+ commenting.value=panel.value=true
+ current.value=uid;chosen.value=[]
+ nextTick(()=>document.querySelector('.margin-notes')?.scrollTo(0,0))
+}
+function merge(a:Part[]){
+ if(!a.length)return
+ const existing=threads.value.find(t=>t.parts&&JSON.stringify(t.parts.map(p=>[p.anchor,p.mode,p.box||null]))===JSON.stringify(a.map(p=>[p.anchor,p.mode,p.box||null])))
+ if(existing){open(existing.uid);return}
+ const uid=a[0].owner+':group:'+crypto.randomUUID().replaceAll('-','')
+ pendingNote.value={uid,n:0,parts:a,preview:'',latest:''}
+ open(uid)
+}
+function edit(){
+ const m=activeNote.value
+ prompt.value=m?.prompt||'';response.value=m?.response||m?.preview||'';onBack.value=!!m?.on_back;editing.value=true
+}
+async function saveCard(){
+ const uid=current.value
+ saving.value=true
+ try{
+  await api('excerpts/'+uid,{parts:parts(uid),prompt:prompt.value,response:response.value,on_back:onBack.value})
+  await readIndex();editing.value=false
+ }catch{err.value='保存失败，请重试'}
+ finally{saving.value=false}
+}
+type Drag={id:number,sx:number,sy:number,leaf:HTMLElement,nodes:Run[],start:Spot,key:string,block:HTMLElement|null}
+let drag:Drag|undefined,suppress=false
+const draft=ref<Box>()
 function begin(e:PointerEvent){
  suppress=false
- if(e.button!==0||!e.isPrimary||e.pointerType==='touch'&&!touchSelect.value)return
- const leaf=(e.target as Element).closest<HTMLElement>('[data-leaf]')
- if(!leaf||!(e.target as Element).closest('[data-anchor]'))return
+ const target=e.target as Element
+ if(target.closest('.mark-count')||e.button!==0||!e.isPrimary||e.pointerType==='touch'&&!touchSelect.value&&mode.value!==1)return
+ const leaf=target.closest<HTMLElement>('[data-leaf]'),block=target.closest<HTMLElement>('[data-anchor]')
+ if(!leaf||(!block&&mode.value!==2))return
  const nodes=units(leaf)
- if(!nodes.length)return
- drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,leaf,nodes,start:nearest(nodes,e.clientX,e.clientY),key:''}
+ if(!nodes.length&&mode.value===0)return
+ drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,leaf,nodes,start:nodes.length?nearest(nodes,e.clientX,e.clientY):{i:0,x:0},key:'',block}
 }
 function move(e:PointerEvent){
  const d=drag
@@ -195,49 +243,69 @@ function move(e:PointerEvent){
  if(!suppress&&Math.hypot(e.clientX-d.sx,e.clientY-d.sy)<4)return
  if(!suppress&&e.buttons)view.value.setPointerCapture(e.pointerId)
  suppress=true
+ if(mode.value){
+  const base=d.leaf.parentElement!.getBoundingClientRect()
+  draft.value={uid:'',left:Math.min(d.sx,e.clientX)-base.left,top:Math.min(d.sy,e.clientY)-base.top,width:Math.abs(d.sx-e.clientX),height:Math.abs(d.sy-e.clientY)}
+  return
+ }
  const key=rangeKey(d.nodes,d.start,nearest(d.nodes,e.clientX,e.clientY))
  if(d.key===key)return
- d.key=key
- clearMarks(d.leaf)
+ d.key=key;clearMarks(d.leaf)
  if(key)highlight(d.nodes,key,'#559eff59')
 }
 function end(e:PointerEvent){
  const d=drag
  if(!d||d.id!==e.pointerId)return
  if(e.type==='pointerup')move(e)
- drag=undefined
- if(e.type==='pointerup'&&d.key){
-  pendingAnchor=''
-  commenting.value=true
-  panel.value=true
-  current.value=d.key
-  touchSelect.value=false
-  nextTick(()=>{paint();if(innerWidth>800)document.querySelector<HTMLTextAreaElement>('.margin-notes textarea')?.focus({preventScroll:true})})
- }else if(suppress)paint()
+ drag=undefined;draft.value=undefined;clearMarks(d.leaf)
+ if(e.type!=='pointerup')return
+ const owner=props.volume+':'+d.leaf.dataset.leaf
+ if(mode.value===1&&d.block){
+  suppress=true
+  const bs=Array.from(d.leaf.querySelectorAll<HTMLElement>(blockSelector))
+  const i=bs.indexOf(d.block),j=bs.findIndex(b=>b===document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-anchor]'))
+  const group=j<0?[d.block]:bs.slice(Math.min(i,j),Math.max(i,j)+1)
+  const set=new Set(chosen.value.filter(p=>p.owner===owner).map(p=>p.anchor))
+  for(const b of group){
+   const id=b.dataset.anchor!
+   if(group.length===1&&set.has(id))set.delete(id)
+   else set.add(id)
+  }
+  current.value=''
+  chosen.value=bs.filter(b=>set.has(b.dataset.anchor!)).map(b=>({owner,anchor:b.dataset.anchor!,mode:'block'}))
+ }else if(mode.value===2&&suppress){
+  const parts:Part[]=[]
+  const runs=d.nodes.length?d.nodes:Array.from(d.leaf.querySelectorAll<HTMLImageElement>(':scope>img'))
+  runs.forEach((el,i)=>{
+   const r=el.getBoundingClientRect()
+   const l=Math.max(r.left,Math.min(d.sx,e.clientX)),t=Math.max(r.top,Math.min(d.sy,e.clientY))
+   const w=Math.min(r.right,Math.max(d.sx,e.clientX))-l,h=Math.min(r.bottom,Math.max(d.sy,e.clientY))-t
+   if(w<1||h<1)return
+   const x=(l-r.left)/r.width
+   const anchor=d.nodes.length?rangeKey(d.nodes,{i,x:Math.round(x*1000)},{i,x:Math.round((x+w/r.width)*1000)}):owner+':0'
+   if(anchor)parts.push({owner,anchor,mode:'rect',box:[x,(t-r.top)/r.height,Math.min(1,w/r.width),Math.min(1,h/r.height)]})
+  })
+  merge(parts)
+ }else if(d.key){pendingAnchor='';open(d.key);touchSelect.value=false}
 }
 function choose(e:MouseEvent){
  if(suppress){suppress=false;return}
- const mark=(e.target as Element).closest<HTMLElement>('[data-marks]')
- if(mark){
-  const rect=mark.getBoundingClientRect(),pos=100*(e.clientX-rect.left)/rect.width
-  const nodes=units(mark.closest('[data-leaf]')!)
-  const hit=mark.dataset.marks!.split(' ').find(id=>slices(nodes,id).some(s=>s.el===mark&&pos>=s.left&&pos<=s.right))
-  if(hit){current.value=hit;panel.value=true;commenting.value=true;return}
- }
+ const base=view.value!.querySelector('.scrollbook')!.getBoundingClientRect()
+ const x=e.clientX-base.left,y=e.clientY-base.top
+ const hit=marks.value.find(b=>b.uid&&x>=b.left&&x<=b.left+b.width&&y>=b.top&&y<=b.top+b.height)
+ if(hit){open(hit.uid);return}
  const target=(e.target as Element).closest<HTMLElement>('[data-anchor]')
- if(!target||(!commenting.value&&!target.dataset.comments))return
- pendingAnchor=''
- commenting.value=true
- current.value=target.dataset.anchor!
- panel.value=true
+ if(target&&commenting.value&&!mode.value)open(target.dataset.anchor!)
 }
 function visit(id:string){
+ chosen.value=[]
  current.value=id
  pendingAnchor=id
  go(Number(id.split(':')[1]))
  nextTick(paint)
 }
 function toggleNotes(){
+ changeMode(0)
  touchSelect.value=false
  commenting.value=!commenting.value
  panel.value=commenting.value
@@ -263,24 +331,44 @@ function toggleNotes(){
 <div class="scrollbook" :style="{height:offsets.at(-1)+'px','--estimate':estimate+'px'}">
 <div class="book-leaf" v-for="n in visible" :key="n" v-measure :data-leaf="n" :style="{top:offsets[n-1]+'px'}">
 <BookLeaf @ready="paint" :volume="volume" :n="n" :zoom="zoom"/>
-</div></div>
+</div>
+<div v-for="(b,i) in draft?[...marks,draft]:marks" :key="i" class="book-mark" :class="{active:b.uid===current&&panel,picked:!b.uid}" :style="{left:b.left+'px',top:b.top+'px',width:b.width+'px',height:b.height+'px'}"/>
+<MarkCounts :pins="pins" @open="open"/>
+</div>
 </div></div><div class="margin-notes" v-if="panel">
-<div class="line"><b>行间批注</b><i/><button aria-label="关闭批注" @click="panel=false;commenting=false;touchSelect=false"><X/></button></div>
+<div class="line"><b>行间批注 · {{threads.length}}</b><i/><button aria-label="关闭批注" @click="panel=false;commenting=false;changeMode(0)"><X/></button></div>
+<div class="mode-tabs"><button v-for="(m,i) in ['字符','块选','框选']" :key="m" :aria-pressed="mode===i" @click="changeMode(i)">{{m}}</button></div>
+<div v-if="mode===1&&chosen.length" class="block-bar"><button @click="chosen=[]">清空</button><button class="primary" @click="merge(chosen)">合并选取 · {{chosen.length}}</button></div>
 <template v-if="current">
 <button class="accent" @click="current=''">‹ 全书批注</button>
-<h3>{{label(current)}}</h3><Excerpt :key="current" :uid="current"/>
-<Thread :key="current" :uid="current" @saved="readIndex"/>
+<button class="accent" @click="visit(current)">{{label(current)}} · {{activeNote?.n||0}} 条 · 定位原文</button>
+<ExcerptView :key="current" :parts="parts(current)"/>
+<div v-if="!editing" class="block-bar">
+<button class="soft" @click="edit">{{activeNote?.on_back!=null?'编辑卡片':'制作卡片'}}</button>
+<a v-if="activeNote?.on_back!=null" :href="'#review/all/free/'+current">查看卡片</a></div>
+<form v-else class="make-card" @submit.prevent="saveCard">
+<label>摘录位置<select v-model="onBack"><option :value="false">正面</option><option :value="true">背面</option></select></label>
+<textarea v-model="prompt" maxlength="4000" aria-label="卡片问题" :placeholder="onBack?'正面问题（必填）':'正面提示（选填）'"/>
+<textarea v-model="response" maxlength="6000" aria-label="卡片答案" :placeholder="onBack?'背面补充（选填）':'背面答案（必填）'"/>
+<div class="block-bar"><button type="button" @click="editing=false">取消</button><button class="primary" :disabled="saving||!(onBack?prompt:response).trim()">保存卡片</button></div>
+</form>
+
+<Thread v-if="!editing" :parts="activeNote?.parts" :key="current" :uid="current" @saved="readIndex"/>
 </template>
 <template v-else>
-<p class="hint">拖选字词或公式写批注，单击可批注整段。</p>
+<p class="hint">{{['拖选字符，可连续跨段。点按选中整段。','在同一页中点选多个段落，或拖选连续的块。','按住鼠标左键拖出矩形，松开后批注或制卡。'][mode]}}</p>
 <button class="touch-mark soft" @click="touchSelect=!touchSelect">{{touchSelect?'取消划选':'用手指划选'}}</button>
 <button class="soft" @click="current=volume+':'+page+':0'">在第 {{page}} 页写笔记</button>
-<button class="anchor-link" v-for="t in threads" :key="t.uid" @click="visit(t.uid)"><span class="where">{{label(t.uid)}} · {{t.n}} 条</span><Excerpt :uid="t.uid"/><span class="comment-body">{{t.preview||'手写照片'}}</span><small>{{t.has_photo?'含照片 · ':''}}{{stamp(t.latest)}}</small></button>
+<button class="anchor-link" v-for="t in threads" :key="t.uid" @click="visit(t.uid)"><span class="where">{{label(t.uid)}} · {{t.n}} 条</span><ExcerptView :parts="parts(t.uid)" compact/><span class="comment-body">{{t.preview||'手写照片'}}</span><small>{{t.has_photo?'含照片 · ':''}}{{stamp(t.latest)}}</small></button>
 </template>
 </div>
 </div>
 </template>
 <style scoped>
+.book-mark{position:absolute;pointer-events:none;background:#f6bb2445;border-bottom:1px solid #d6a133}
+.book-mark.active{background:#ffbd296e}
+.book-mark.picked{background:#559eff59;outline:1px solid var(--focus)}
+
 .reader{display:grid;grid-template-columns:clamp(290px,26%,390px) minmax(0,1fr);flex:1;min-height:0;position:relative}
 .contents,.leaf{display:flex;flex-direction:column;min-height:0;min-width:0}
 .contents{padding:20px;background:var(--ground);border-right:1px solid var(--edge)}
@@ -358,19 +446,18 @@ function toggleNotes(){
 </style>
 
 <style scoped>
+
 :global(.app .study .reader.panel){grid-template-columns:clamp(240px,21%,310px) minmax(0,1fr) clamp(280px,23%,380px)}
 .margin-notes{min-width:0;overflow:auto;background:var(--paper);padding:18px;border-left:1px solid var(--edge);font-size:14px}
 .margin-notes .line{margin-bottom:12px}.anchor-link{display:block;text-align:left;width:100%;padding:14px 0;border-bottom:1px solid var(--edge)}.anchor-link small{display:block;color:var(--muted);margin-top:6px}
 .annotate{display:flex;align-items:center;gap:4px}.annotate[aria-pressed=true]{color:var(--focus)}
-.reader :deep([data-comments]),.reader :deep(.annotated-now){background-color:color-mix(in srgb,#f7bd33 17%,transparent)!important;cursor:pointer;border-radius:5px}
 .reader :deep(.annotated-now){box-shadow:inset 3px 0 #d49b15}
-.reader :deep([data-comments]){position:relative}
-.reader :deep([data-comments]::after){content:attr(data-comments);position:absolute;right:0;top:0;color:var(--focus);background:var(--pale);border-radius:10px;font:600 11px/18px system-ui;text-align:center;min-width:18px;transform:translateY(-55%)}
 @media(max-width:1100px){:global(.app .study .reader.panel){grid-template-columns:minmax(0,1fr) 285px}.panel .contents:not(.shown){display:none}.panel .tocToggle{display:flex}.panel .contents.shown{position:absolute;inset:0;z-index:4}}
 @media(max-width:800px){:global(.app .study .reader.panel){grid-template-columns:minmax(0,1fr)}.margin-notes{position:absolute;inset:auto 0 0;max-height:46%;z-index:2;border-top:1px solid var(--edge);border-radius:18px 18px 0 0;box-shadow:0 -6px 24px #16233214}.annotate span{display:none}.bookbar .position{min-width:58px;font-size:11px}.bookbar :deep(.zoom-track){display:none}}
 </style>
 
 <style scoped>
+
 .pagesurface :deep(.political-flow){user-select:none;-webkit-user-select:none;cursor:text}
 .pagesurface.selecting :deep([data-anchor]){touch-action:none}
 .reader .pagesurface :deep([data-marks]){cursor:pointer}

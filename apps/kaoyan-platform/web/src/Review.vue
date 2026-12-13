@@ -111,9 +111,10 @@ onUnmounted(()=>{alive=false;clearInterval(ticker);document.removeEventListener(
 <div class="line"><a href="#wrong"><ArrowLeft/> 错题本</a><i/><span v-if="free">自由练习 · 不计入评分</span><span v-else>FSRS · 今日已复习 {{queue?.counts.done||0}} 次</span></div>
 <div v-if="error" role="alert">{{error}} <button @click="next()">重新读取</button></div>
 <template v-else-if="queue?.q">
-<div class="line"><h2>{{queue.year}} 年 · {{subjects[queue.subject]}}</h2><i/><span v-if="free">{{cursor+1}} / {{ids.length}}</span><span v-else>还剩 {{queue.counts.due}} 张</span></div>
+<div class="line"><h2>{{queue.year?queue.year+' 年 · '+subjects[queue.subject]:queue.subject==='math'?'高等数学复习笔记':'政治考点背诵笔记'}}</h2><i/><span v-if="free">{{cursor+1}} / {{ids.length}}</span><span v-else>还剩 {{queue.counts.due}} 张</span></div>
 <div class="line review-actions">
-<a :href="'#work/'+queue.subject+'/'+queue.year+'/all/'+(queue.excerpt?queue.excerpt.owner+'/'+queue.q.id:queue.q.id)">回到原卷</a>
+<a v-if="!queue.year" :href="'#book/'+queue.subject+'/'+(queue.n+1)+'/'+queue.q.id">回到原文</a>
+<a v-else :href="'#work/'+queue.subject+'/'+queue.year+'/all/'+(queue.excerpt?queue.excerpt.owner+'/'+queue.q.id:queue.q.id)">回到原卷</a>
 <button v-if="free" :disabled="cursor===0||busy" @click="step(-1)">上一张</button>
 <button v-if="free" :disabled="cursor===ids.length-1||busy" @click="step(1)">下一张</button>
 <Stopwatch label="本次复习" :seconds="seconds" :running="!paused&&!hidden" :readonly="back||busy" @toggle="pause"/>
@@ -121,7 +122,7 @@ onUnmounted(()=>{alive=false;clearInterval(ticker);document.removeEventListener(
 </div>
 <p class="schedule">计划 {{stamp(queue.due)}} · {{relative(queue.due,now)}}</p>
 <div v-if="queue.excerpt" class="box excerpt-card">
-<b>摘录卡片 · 第 {{queue.n+1}} 题</b>
+<b>摘录卡片 · 第 {{queue.n+1}} {{queue.year?"题":"页"}}</b>
 <h3 v-if="queue.excerpt.prompt">{{queue.excerpt.prompt}}</h3>
 <ExcerptView v-if="!queue.excerpt.on_back" :parts="queue.excerpt.parts"/>
 <textarea v-if="!back" aria-label="我的答案" placeholder="试着回忆答案，也可以直接翻面" maxlength="6000" v-model="value"/>

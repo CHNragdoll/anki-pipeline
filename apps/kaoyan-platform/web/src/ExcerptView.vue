@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed} from 'vue'
+import Excerpt from './Excerpt.vue'
 import MarkExcerpt from './MarkExcerpt.vue'
 import type {Part} from './paperSelection'
 type Asset={size:number[],lines?:number[][]}
@@ -17,7 +18,10 @@ function crop(p:Part){
 }
 </script>
 <template>
-<div v-if="region.width&&region.height" class="region" :style="{aspectRatio:region.width+'/'+region.height,maxWidth:region.width+'px'}">
+<div v-if="parts[0]&&!parts[0].anchor.startsWith('mark:')" :class="{compact,fragment:parts[0].mode==='rect'&&parts[0].anchor.split(':').length>3}" >
+<Excerpt v-for="part in parts" :key="part.anchor" :uid="part.anchor" :crop="part.box" :full="!compact"/>
+</div>
+<div v-else-if="region.width&&region.height" class="region" :style="{aspectRatio:region.width+'/'+region.height,maxWidth:region.width+'px'}">
 <span v-for="(p,i) in parts" :key="i" :style="crop(p).outer"><img :style="crop(p).inner" :src="'/api/item/'+p.anchor.split(':').slice(1,3).join('/')+'?v=9'" alt="框选摘录"/></span>
 </div>
 <div v-else class="clippings" :class="{compact}">
@@ -28,6 +32,7 @@ function crop(p:Part){
 </div>
 </template>
 <style scoped>
+.fragment{padding:8px;border-left:2px solid #ca9c41;background:#efbc3512;line-height:1.8}.fragment :deep(.excerpt-svg){display:inline;padding:0;margin:0;border:0;background:none}
 .region{position:relative;width:100%;background:white;overflow:hidden}
 .region span,.region img{position:absolute;overflow:hidden;max-width:none}
 .clippings{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}

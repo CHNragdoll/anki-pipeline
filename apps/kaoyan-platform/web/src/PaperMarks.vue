@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {ref,computed,onMounted,onUnmounted,watch,nextTick} from 'vue'
+import MarkCounts from './MarkCounts.vue'
 import Thread from './Thread.vue'
 import {stamp} from './timeline'
 import ExcerptView from './ExcerptView.vue'
@@ -59,6 +60,10 @@ function redraw(){
   bs.filter(b=>parts(m.uid).some(p=>same(p,b.part))).map(b=>({...b.box,uid:m.uid})):
   paint(areas,parts(m.uid),m.uid))
 }
+const pins=computed(()=>boxes.value.map(b=>{
+ const m=entries.value.get(b.uid)
+ return {uid:b.uid,top:b.top,left:b.left+b.width,n:m?.n||0,card:m?.on_back!=null}
+}))
 function schedule(){cancelAnimationFrame(frame);frame=requestAnimationFrame(redraw)}
 async function load(){
  try{marks.value=await api('paper-marks');error.value='';schedule()
@@ -142,7 +147,7 @@ function begin(e:PointerEvent){
  suppress=false
  if(e.button!==0||!e.isPrimary||e.pointerType==='touch'&&!touch.value&&mode.value!==1)return
  const target=e.target as Element
- if(target.closest('textarea,input,.qtop,.full-index,.journal,dialog,.study-watch'))return
+ if(target.closest('.mark-count,textarea,input,.qtop,.full-index,.journal,dialog,.study-watch'))return
  const el=mode.value===2?paper:(mode.value===1?target.closest<HTMLElement>('.choices button'):null)??target.closest<HTMLElement>(selector)
  if(!el||el.closest('dialog'))return
  const point={x:e.clientX,y:e.clientY}
@@ -237,7 +242,7 @@ function commit(selected:Part[]){
  show(uid)
 }
 function intercept(e:MouseEvent){
- if(e.detail===0)return
+ if(e.detail===0||(e.target as Element).closest('.mark-count'))return
  if(!suppress&&(!props.active||!(e.target as Element).closest('.choices button,.paperFigure,.plate')))return
  suppress=false;e.preventDefault();e.stopPropagation()
 }
@@ -270,6 +275,7 @@ const style=(v:Box)=>({left:v.left+'px',top:v.top+'px',width:v.width+'px',height
 <button v-for="(v,i) in boxes" :key="i" class="paper-mark" :class="{selected:current===v.uid}" :style="style(v)" aria-label="打开批注" :title="marks.find(m=>m.uid===v.uid)?.preview||'查看批注'" @click.stop="show(v.uid)"/>
 <div v-for="(v,i) in picked" :key="'pick'+i" class="paper-mark picked-block" :style="style(v)"/>
 <div v-for="(v,i) in draft" :key="'draft'+i" class="paper-mark draft" :style="style(v)"/>
+<MarkCounts :pins="pins" @open="show"/>
 <Teleport v-if="active" to="#mark-panel">
 <div class="mark-editor" ref="editor">
 <div class="line"><strong>行间批注 · {{list.length}}</strong><i/><button aria-label="关闭批注" @click="emit('done')"><X/></button></div>
@@ -278,7 +284,7 @@ const style=(v:Box)=>({left:v.left+'px',top:v.top+'px',width:v.width+'px',height
 <button v-if="error" @click="load">{{error}} · 重试</button>
 <template v-if="current">
 <button class="accent" @click="current=''">‹ 全卷批注</button>
-<button class="mark-location" @click="visit(current)">{{source(current)?.label}} · 定位原文</button>
+<button class="mark-location" @click="visit(current)">{{source(current)?.label}} · {{entries.get(current)?.n||0}} 条 · 定位原文</button>
 <div class="quoted-range"><ExcerptView :parts="parts(current)" :geometry="geometry"/></div>
 <div v-if="!editing" class="block-bar">
 <button class="soft" @click="edit">{{entries.get(current)?.on_back!=null?'编辑卡片':'制作卡片'}}</button>

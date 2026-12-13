@@ -491,6 +491,12 @@ def review_counts(db):
 def restore(row,now):
     return Card.from_dict(row['card']) if row['card'] else Card(card_id=int(hashlib.sha256(row['uid'].encode()).hexdigest()[:14],16),due=now)
 
+def review_source(owner):
+    if owner.startswith(('math:', 'politics:')):
+        volume,page,*_=owner.split(':')
+        return dict(subject=volume,year=0,title=f'第 {page} 页')
+    return questions[owner]
+
 @app.get('/api/review-library')
 def review_library():
     with psycopg.connect(row_factory=dict_row) as db:
@@ -507,7 +513,7 @@ def review_library():
         stats={z['uid']:z for z in db.execute('''SELECT uid,correct,r.edited,star,note FROM drill_results r
             FULL JOIN study_memos USING(uid) WHERE uid=ANY(%s)''',(members,))} if members else {}
         for r in rows:
-            q=questions[r['owner'] or r['uid']]
+            q=review_source(r['owner'] or r['uid'])
             r.update(subject=q['subject'],year=q['year'],title=q['title'])
             if r['owner']:
                 r['note']=r['prompt'] or '摘录卡片'
@@ -528,6 +534,8 @@ def review_queue(uid:str='',subject:str='',free:bool=False):
         counts=review_counts(db)
         if subject and subject not in papers:raise HTTPException(404)
         ids=[k for k,q in questions.items() if not subject or q['subject']==subject]
+        if not subject or subject in ('math','politics'):
+            ids.extend(x['uid'] for x in db.execute("SELECT uid FROM excerpt_cards WHERE split_part(owner,':',1) IN ('math','politics') AND (%s='' OR split_part(owner,':',1)=%s)",(subject,subject)))
         ids.extend(x['uid'] for x in db.execute('SELECT uid FROM excerpt_cards WHERE owner=ANY(%s)',(ids,)))
         if subject:
             counts.update(db.execute("""SELECT count(*) AS total,count(*) FILTER(WHERE due<=now()) AS due,
@@ -541,13 +549,13 @@ def review_queue(uid:str='',subject:str='',free:bool=False):
         if uid not in questions:
             excerpt=db.execute('SELECT x.*,p.parts FROM excerpt_cards x JOIN paper_ranges p USING(uid) WHERE uid=%s',(uid,)).fetchone()
             owner=excerpt['owner']
-            for part in excerpt['parts']:
+            for part in excerpt['parts'] if owner in questions else []:
                 _,asset,side,*_=part['anchor'].split(':')
                 if side=='p':part['geometry']=english['assets'][asset]
                 elif side!='f':
                     g=geometry(questions[asset])
                     if g['sizes'][side]:part['geometry']=dict(size=g['sizes'][side],lines=g['lines'][side])
-        q=questions[owner]
+        q=review_source(owner)
         now=datetime.now(timezone.utc)
         card=restore(row,now)
         intervals=[round((scheduler.review_card(card,r,review_datetime=now)[0].due-now).total_seconds()) for r in Rating]
@@ -567,7 +575,7 @@ def review_queue(uid:str='',subject:str='',free:bool=False):
         history.extend(e for e in attempts if e.pop('token') not in rated)
         history.sort(key=lambda e:e['reviewed'],reverse=True)
         return dict(due=row["due"],counts=counts,history=history,group=group,q=item,excerpt=excerpt,subject=q['subject'],year=q['year'],key='' if excerpt else q['key'],
-            n=papers[q['subject']][q['year']].index(owner),revision=row['revision'],intervals=intervals)
+            n=papers[q['subject']][q['year']].index(owner) if q['year'] else int(owner.split(':')[1])-1,revision=row['revision'],intervals=intervals)
 
 def validate_group(uid,answers):
     if not answers:return
@@ -626,7 +634,7 @@ def paper_marks():
             FROM journal WHERE uid LIKE 'mark:%' AND kind='笔记' GROUP BY uid)
             SELECT uid,parts,coalesce(n,0) AS n,coalesce(latest,x.created) AS latest,
                 coalesce(preview,x.prompt) AS preview,x.prompt,x.response,x.on_back
-            FROM notes FULL JOIN excerpt_cards x USING(uid) LEFT JOIN paper_ranges USING(uid) ORDER BY 4 DESC""").fetchall()
+            FROM notes FULL JOIN excerpt_cards x USING(uid) LEFT JOIN paper_ranges USING(uid) WHERE uid LIKE 'mark:%' ORDER BY 4 DESC""").fetchall()
 
 def target(uid):
     if re.fullmatch(r'mark:range:[a-f0-9]{32}',uid):return
@@ -638,6 +646,8 @@ def target(uid):
         if not known or max(x,y,r,b)>100000 or y>b:raise HTTPException(422)
         return
     if uid in questions:return
+    group=re.fullmatch(r'(math|politics):(\d{1,3}):group:[a-f0-9]{32}',uid)
+    if group and 1<=int(group[2])<=notes[group[1]]['total']:return
     m=re.fullmatch(r'(math|politics):(\d{1,3}):(\d{1,5})(?::(\d{1,5}):(\d{1,4}):(\d{1,5}):(\d{1,4}))?',uid)
     if not m or not 1<=int(m[2])<=notes[m[1]]['total']:raise HTTPException(404)
     if m[4]:
@@ -648,10 +658,14 @@ def target(uid):
 def thread_index(volume:str):
     if volume not in ('math','politics'):raise HTTPException(404)
     with psycopg.connect(row_factory=dict_row) as db:
-        return db.execute("""SELECT uid,count(*) AS n,max(created) AS latest,
+        return db.execute("""WITH notes AS (SELECT uid,count(*) AS n,max(created) AS latest,
             (array_agg(left(body,160) ORDER BY created DESC))[1] AS preview,
             bool_or(photo IS NOT NULL) AS has_photo
-            FROM journal WHERE uid LIKE %s GROUP BY uid ORDER BY latest DESC""",(volume+':%',)).fetchall()
+            FROM journal WHERE uid LIKE %s AND kind='笔记' GROUP BY uid)
+            SELECT uid,coalesce(n,0) AS n,coalesce(latest,x.created) AS latest,
+                coalesce(preview,x.prompt) AS preview,has_photo,parts,x.prompt,x.response,x.on_back
+            FROM notes FULL JOIN excerpt_cards x USING(uid) LEFT JOIN paper_ranges USING(uid)
+            WHERE uid LIKE %s ORDER BY 3 DESC""",(volume+':%',volume+':%')).fetchall()
 
 @app.get('/api/photos/{key}')
 def photo(key:int):
@@ -662,6 +676,15 @@ def photo(key:int):
 
 def validate_parts(uid,data):
     if data.parts:
+        if uid.startswith(('math:', 'politics:')):
+            page=':'.join(uid.split(':')[:2])
+            for part in data.parts:
+                if part.owner!=page or not part.anchor.startswith(page+':') or ':group:' in part.anchor:
+                    raise HTTPException(422)
+                target(part.anchor)
+                if part.box and not all(0<=x<=1 for x in part.box):raise HTTPException(422)
+            if ':group:' not in uid and (len(data.parts)!=1 or data.parts[0].anchor!=uid):raise HTTPException(422)
+            return
         if not uid.startswith('mark:'):raise HTTPException(422)
         first=questions.get(data.parts[0].owner)
         if not first:raise HTTPException(422)
@@ -710,7 +733,7 @@ def comment(uid:str,data:Entry,x_study:str=Header()):
         except ValueError:raise HTTPException(422)
         if not image.startswith(b'\xff\xd8\xff') or not image.endswith(b'\xff\xd9'):raise HTTPException(422)
     with psycopg.connect() as db:
-        if uid.startswith('mark:range:'):
+        if uid.startswith('mark:range:') or ':group:' in uid:
             if data.parts:
                 db.execute("INSERT INTO paper_ranges VALUES(%s,%s) ON CONFLICT DO NOTHING",
                     (uid,json.dumps([p.model_dump() for p in data.parts])))

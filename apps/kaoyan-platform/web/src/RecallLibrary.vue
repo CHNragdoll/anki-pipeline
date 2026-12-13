@@ -47,7 +47,7 @@ onUnmounted(()=>clearInterval(timer))
 </script>
 <template>
 <section class="recap">
-<div class="line"><h1>错题本</h1><i/><select v-model="subject" aria-label="筛选科目"><option value="">全部科目</option><option v-for="(name,id) in subjects" :value="id">{{name}}</option></select></div>
+<div class="line"><h1>错题本</h1><i/><select v-model="subject" aria-label="筛选科目"><option value="">全部科目</option><option value="math">高数笔记</option><option v-for="(name,id) in subjects" :value="id">{{name}}</option></select></div>
 <p v-if="loading">正在读取复习计划…</p>
 <p v-else-if="error">{{error}} <button @click="load">重试</button></p>
 <template v-else>
@@ -70,7 +70,7 @@ onUnmounted(()=>clearInterval(timer))
 <button class="soft" :disabled="!shown.length" @click="free(shown[0].uid)">自由练习 <ChevronRight/></button>
 </div>
 <template v-for="c in shown" :key="c.uid"><div class="card-entry">
-<div><b><Star v-if="c.star" :size="14" fill="currentColor"/> {{subjects[c.subject]}} · {{c.year}} 年 · {{c.members?c.title:c.title.split('·').at(-1)}}</b>
+<div><b><Star v-if="c.star" :size="14" fill="currentColor"/> {{c.year?subjects[c.subject]+" · "+c.year+" 年":c.subject==="math"?"高数笔记":"政治笔记"}} · {{c.members?c.title:c.title.split('·').at(-1)}}</b>
 <p v-if="c.wrong?.length">答错第 {{c.wrong.join('、')}} 题</p>
 <p>{{c.owner?'摘录卡片':c.correct===true?'已订正':'待订正'}}　{{c.times?'复习 '+c.times+' 次 · 上次'+['','重来','困难','良好','简单'][c.last_rating]:'尚未评分'}}</p>
 <p v-if="c.answered_at">最近核对　{{stamp(c.answered_at)}}</p>
@@ -79,7 +79,7 @@ onUnmounted(()=>clearInterval(timer))
 <small>计划　{{stamp(c.due)}}<br><strong :class="{late:Date.parse(c.due)<=now}">{{relative(c.due,now)}}</strong></small>
 <button @click="opened=opened===c.uid?'':c.uid">{{opened===c.uid?'收起记录':'笔记与记录'}}</button>
 <button class="soft" @click="free(c.uid)">查看卡片</button>
-<button v-if="c.members" @click="free(c.uid)">整组重做</button><a v-else-if="c.owner" :href="'#work/'+c.subject+'/'+c.year+'/all/'+c.owner+'/'+c.uid">定位原文</a><a v-else :href="'#work/'+c.subject+'/'+c.year+'/one/'+c.uid">重做</a>
+<button v-if="c.members" @click="free(c.uid)">整组重做</button><a v-else-if="!c.year" :href="'#book/'+c.owner?.replace(':','/')+'/'+c.uid">定位原文</a><a v-else-if="c.owner" :href="'#work/'+c.subject+'/'+c.year+'/all/'+c.owner+'/'+c.uid">定位原文</a><a v-else :href="'#work/'+c.subject+'/'+c.year+'/one/'+c.uid">重做</a>
 </div>
 <div v-if="opened===c.uid"><div v-for="(member,index) in c.members||[c.uid]" :key="member"><strong v-if="c.members">第 {{Number(c.title.match(/\d+/)?.[0])+index}} 题</strong><Thread :uid="member" @saved="load"/></div></div></template>
 <p v-if="!shown.length" class="nothing">{{group.length?'当前筛选下没有卡片':'练习后，错题和复习记录会出现在这里。'}}</p>

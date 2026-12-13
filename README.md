@@ -553,7 +553,7 @@ macOS「Star 记录」读取公开统计站、GitHub API、运行快照和本地
 
 「Star 记录」的搜索与下载面板读取 Search Console、GA4 和 GitHub 数据。公开下载页仅在访客同意后记录 GA4 下载按钮点击。Google 报表由桌面 App 通过只读 OAuth 获取。架构图以 `7a98437` 和本次研习室源码为基线。
 
-[研习室](apps/kaoyan-platform/) 的网站和各平台本地客户端即将发布。[观看 58 秒演示](apps/kaoyan-platform/demo/study.mp4) · [查看界面截图](apps/kaoyan-platform/demo/README.md)。本地版通过 Docker Compose 运行，Vue 前端连接 FastAPI，PostgreSQL 保存作答、批注与复习记录。
+[研习室](apps/kaoyan-platform/) 的网站和各平台本地客户端即将发布。[观看研习室宣传片](apps/kaoyan-platform/demo/study.mp4) · [查看界面截图](apps/kaoyan-platform/demo/README.md)。本地版通过 Docker Compose 运行，Vue 前端连接 FastAPI，PostgreSQL 保存作答、批注与复习记录。
 
 点击图片查看完整高清原图；也可打开 [SVG 矢量版](assets/architecture/anki-pipeline-full-20261024.svg) 放大查看；[可编辑 Mermaid 图源](assets/architecture/anki-pipeline-full-20261024.mmd)随项目更新同步维护。
 
