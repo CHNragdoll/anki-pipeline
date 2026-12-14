@@ -23,7 +23,7 @@ Anki Pipeline 整理考研数学历年真题、考研政治历年真题、考研
 
 https://github.com/user-attachments/assets/89a6e5b0-564e-4fd2-841c-3fcfb9b58458
 
-[下载原无损视频](https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/6e1b9c5620be226850ccfdae8296ca5f7c2b63e2/apps/kaoyan-platform/demo/study.mp4) · [前往讨论帖留言](https://github.com/CHNragdoll/anki-pipeline/discussions/115)
+[下载宣传片 MP4](https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/main/apps/kaoyan-platform/demo/study.mp4) · [前往讨论帖留言](https://github.com/CHNragdoll/anki-pipeline/discussions/115)
 
 你想要研习室加什么功能？有功能建议、使用场景或反馈，欢迎在这个帖子下面留言。
 
@@ -559,9 +559,9 @@ macOS「Star 记录」读取公开统计站、GitHub API、运行快照和本地
 
 私有真题库与 Anki Pipeline 是同一套交付系统，题库负责来源核验、离线阅读和成品生成，公开仓库负责分发与统计。下载栏目从历史附件计数生成跨版本累计和每日变化。GitHub Pages 与本地「Star 记录」使用同一份统计，发行页按维护中的标签查看。[统计口径](docs/PROJECT_METRICS.md)
 
-「Star 记录」的搜索与下载面板读取 Search Console、GA4 和 GitHub 数据。公开下载页仅在访客同意后记录 GA4 下载按钮点击。Google 报表由桌面 App 通过只读 OAuth 获取。架构图以 `7a98437` 和本次研习室源码为基线。
+「Star 记录」的搜索与下载面板读取 Search Console、GA4 和 GitHub 数据。公开下载页仅在访客同意后记录 GA4 下载按钮点击。Google 报表由桌面 App 通过只读 OAuth 获取。架构图以 `e45c01cb` 为基线，已标明研习室独立维护后的交付边界。
 
-[研习室](apps/kaoyan-platform/) 的网站和各平台本地客户端即将发布。[观看研习室宣传片](apps/kaoyan-platform/demo/study.mp4) · [查看界面截图](apps/kaoyan-platform/demo/README.md)。本地版通过 Docker Compose 运行，Vue 前端连接 FastAPI，PostgreSQL 保存作答、批注与复习记录。
+研习室的应用源码与部署工程在独立私有仓库维护。这里提供[产品介绍与截图](apps/kaoyan-platform/demo/README.md)、[研习室宣传片](apps/kaoyan-platform/demo/study.mp4)和[反馈入口](https://github.com/CHNragdoll/anki-pipeline/discussions/115)。
 
 点击图片查看完整高清原图；也可打开 [SVG 矢量版](assets/architecture/anki-pipeline-full-20261024.svg) 放大查看；[可编辑 Mermaid 图源](assets/architecture/anki-pipeline-full-20261024.mmd)随项目更新同步维护。
 

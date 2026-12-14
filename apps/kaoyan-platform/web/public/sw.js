@@ -1,1 +1,0 @@
-self.addEventListener('fetch', event => { if(event.request.mode==='navigate')event.respondWith(fetch(event.request).catch(()=>new Response('请先启动本地研习室服务，再刷新页面。',{headers:{'Content-Type':'text/plain;charset=utf-8'}}))) })

@@ -29,3 +29,13 @@ tmp/
 *.p12
 *.pfx
 *.key
+
+# Study Room is maintained separately. Keep only the public gallery.
+/kaoyan-platform/
+/apps/kaoyan-platform/*
+!/apps/kaoyan-platform/demo/
+/apps/kaoyan-platform/demo/*
+!/apps/kaoyan-platform/demo/README.md
+!/apps/kaoyan-platform/demo/*.png
+!/apps/kaoyan-platform/demo/study.mp4
+!/apps/kaoyan-platform/demo/study.srt
