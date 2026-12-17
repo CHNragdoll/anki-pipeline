@@ -23,13 +23,13 @@ Anki Pipeline 整理考研数学历年真题、考研政治历年真题、考研
 
 **[研习室独立仓库](https://github.com/CHNragdoll/yanxishi)** · [官网与新版产品短片](https://chnragdoll.github.io/yanxishi/#show) · [完整演示与使用指南](https://chnragdoll.github.io/yanxishi/guide.html#guide/start) · [Docker 部署说明](https://chnragdoll.github.io/yanxishi/#install)
 
-在英语真题里查词，从红宝书例句跳回原题，或把批注做成复习卡片。下面是研习室的预告短片。
+在英语真题里查词，从红宝书例句跳回原题，或把批注做成复习卡片。点击播放研习室产品短片（1 分 31 秒，有声）。
 
-https://github.com/user-attachments/assets/89a6e5b0-564e-4fd2-841c-3fcfb9b58458
+https://github.com/user-attachments/assets/0796e004-f462-4124-ae78-55fa0f0b5372
 
-[下载宣传片 MP4](https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/main/apps/kaoyan-platform/demo/study.mp4) · [前往讨论帖留言](https://github.com/CHNragdoll/anki-pipeline/discussions/115)
+[高清产品短片 MP4](https://chnragdoll.github.io/yanxishi/trailer.mp4?v=85f9edb3e73f) · [前往新帖留言](https://github.com/CHNragdoll/anki-pipeline/discussions/119)
 
-研习室的使用问题和功能建议请发到[研习室 Issues](https://github.com/CHNragdoll/yanxishi/issues/new/choose)。原讨论帖继续保留。
+研习室的使用问题和功能建议请发到[研习室 Issues](https://github.com/CHNragdoll/yanxishi/issues/new/choose)。[原预告帖与评论](https://github.com/CHNragdoll/anki-pipeline/discussions/115)继续保留。
 
 **做题本**覆盖数学一、二、三、政治、408、199 管综和 396 经综。想直接开始练习，可从[做题本专项下载](#workbook-downloads)选择 A4 动态留白版，也可按纸型和每页题数选择其他版式。
 
