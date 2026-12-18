@@ -21,7 +21,11 @@ Anki Pipeline 整理考研数学历年真题、考研政治历年真题、考研
 
 ### 研习室 · 真题练习与复习
 
-**[研习室独立仓库](https://github.com/CHNragdoll/yanxishi)** · [官网与新版产品短片](https://chnragdoll.github.io/yanxishi/#show) · [完整演示与使用指南](https://chnragdoll.github.io/yanxishi/guide.html#guide/start) · [免注册网页版](https://yanxishi-local.chnragdoll.workers.dev/yanxishi/app/)
+**[研习室独立仓库](https://github.com/CHNragdoll/yanxishi)** · [官网与新版产品短片](https://chnragdoll.github.io/yanxishi/#show) · [完整演示与使用指南](https://chnragdoll.github.io/yanxishi/guide.html#guide/start) · [免注册网页版](https://yanxishi-local.chnragdoll.workers.dev/yanxishi/app/) · [安装 PWA](https://chnragdoll.github.io/yanxishi/#pwa)
+
+**长期备考建议下载 [Windows 完整离线版](https://chnragdoll.github.io/yanxishi/#windows-offline) 或 [Mac 完整本地版](https://chnragdoll.github.io/yanxishi/#mac-offline)。** 书库、指南和视频都在本机。空间有限可选[轻量版](https://chnragdoll.github.io/yanxishi/#install)，按需下载资料。
+
+网页版打开即可做题，安装为 PWA 后可从主屏幕或桌面打开。两者都使用 Cloudflare 免费服务，首次打开和下载新资料时可能受网络或服务波动影响。安装 PWA 不会自动下载全部资料。断网前请在「下载」里保存试卷，换设备前请导出本机学习记录。
 
 在英语真题里查词，从红宝书例句跳回原题，或把批注做成复习卡片。点击播放研习室产品短片（1 分 31 秒，有声）。
 
