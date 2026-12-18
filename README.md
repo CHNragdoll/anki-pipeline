@@ -21,7 +21,7 @@ Anki Pipeline 整理考研数学历年真题、考研政治历年真题、考研
 
 ### 研习室 · 真题练习与复习
 
-**[研习室独立仓库](https://github.com/CHNragdoll/yanxishi)** · [官网与新版产品短片](https://chnragdoll.github.io/yanxishi/#show) · [完整演示与使用指南](https://chnragdoll.github.io/yanxishi/guide.html#guide/start) · [免注册网页版](https://yanxishi-local.chnragdoll.workers.dev/yanxishi/app/)
+**[研习室独立仓库](https://github.com/CHNragdoll/yanxishi)** · [官网与新版产品短片](https://chnragdoll.github.io/yanxishi/#show) · [完整演示与使用指南](https://chnragdoll.github.io/yanxishi/guide.html#guide/start) · [免注册网页版](https://yanxishi.dad.ac.cn/) · [安装 PWA](https://yanxishi.dad.ac.cn/yanxishi/app/)
 
 在英语真题里查词，从红宝书例句跳回原题，或把批注做成复习卡片。点击播放研习室产品短片（1 分 31 秒，有声）。
 
