@@ -15,6 +15,8 @@
 
 ## 项目概述
 
+**已更新 2027 年考研真题与详解**（考后回忆整理版）。[数政英与 199 两个单年 ZIP](#备考笔记) 共 28 份 PDF，每科含真题试卷、答案速查、答案详解、真题与详解。历年合订本、做题本和 Anki 卡包的收录年份不变。[发布公告](https://github.com/CHNragdoll/anki-pipeline/discussions/126) · [199 五题核对与 396、408 投稿](https://github.com/CHNragdoll/anki-pipeline/issues/125)
+
 Anki Pipeline 整理考研数学历年真题、考研政治历年真题、考研英语历年真题（带答题卡）、考研408历年真题、管理类综合能力（199）历年真题、经济类综合能力（396）历年真题，以及考研英语词汇。考研资料包括历年真题、答案与详解、考试大纲、做题本、答题卡、Anki 卡包和备考笔记，现已收录 <strong>《27考研政治背诵笔记》</strong> 和 **2000—2026 年考研英语手译本（英语一、英语二）**。真题资料支持整卷阅读、按年份和题型逐题练习、查看参考答案与解析。Anki 卡包采用 `.apkg` 格式，可导入 Anki、AnkiMobile 和 AnkiDroid。每年持续更新。
 
 [![2027 考研初试倒计时，北京时间 2026 年 12 月 19 日 08:30 开考](https://anki-exam-countdown.paint-blue.workers.dev/countdown.svg)](https://www.moe.gov.cn/srcsite/A15/moe_778/s3261/202609/t20260923_1451734.html)
@@ -35,13 +37,13 @@ https://github.com/user-attachments/assets/0796e004-f462-4124-ae78-55fa0f0b5372
 
 | 资料 | 覆盖范围与内容 | 下载入口 |
 | --- | --- | --- |
-| 考研数学历年真题（数学一 301、数学二 302、数学三 303） | **1987—2026 年**，含 2027 考研数学考试大纲。每科提供真题试卷、答案速查、答案详解、真题与详解四种 PDF，以及独立 Anki 完整包。 | [考研真题 PDF 与 Anki 下载表](#math-downloads) |
-| 考研政治历年真题（思想政治理论 101） | **2003—2026 年**。提供四种真题 PDF、独立的 2027 考研政治考试大纲 PDF 和 Anki 完整包，收录单选题、多选题、辨析题和材料分析题。 | [政治公开发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/politics-exams) |
+| 考研数学历年真题（数学一 301、数学二 302、数学三 303） | **1987—2027 年**，含 2027 考研数学考试大纲。每科提供真题试卷、答案速查、答案详解、真题与详解四种 PDF，以及独立 Anki 完整包。 | [2027 单年卷](#备考笔记) · [考研真题 PDF 与 Anki 下载表](#math-downloads) |
+| 考研政治历年真题（思想政治理论 101） | **2003—2027 年**。提供四种真题 PDF、独立的 2027 考研政治考试大纲 PDF 和 Anki 完整包，收录单选题、多选题、辨析题和材料分析题。 | [2027 单年卷](#备考笔记) · [政治公开发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/politics-exams) |
 | **《27考研政治背诵笔记》** | 715 页，按科目、章节和考点组织，附插图、总结汇总与考试大纲。 | [备考笔记下载](#备考笔记) |
-| 考研英语历年真题（带答题卡） | **2010—2026 年**，附 **2000—2009 年统考英语**。英语一（201）、英语二（204）均提供真题试卷、答案速查和独立的 2027 考试大纲 PDF。 | [英语固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/english-exams) |
+| 考研英语历年真题（带答题卡） | **2010—2027 年**，附 **2000—2009 年统考英语**。英语一（201）、英语二（204）均提供真题试卷、答案速查和独立的 2027 考试大纲 PDF。 | [2027 单年卷](#备考笔记) · [英语固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/english-exams) |
 | **考研英语手译本（英语一 201、英语二 204）** | **2000—2026 年**，两册 A4 打印版。包含逐句手译、阅读真题与答题复盘、年度阅读分析汇总表和英译汉专项。 | [英语手译本 PDF 下载](#english-workbook-downloads) |
 | 考研计算机 408 历年真题（计算机学科专业基础） | **2009—2026 年**，含 846 道题，提供四版 PDF、独立的 2027 考试大纲和 Anki 完整包。 | [408 公开发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/cs408-exams) |
-| 管理类综合能力（199）历年真题 | 收录 **2010—2026 年**历年真题，共 17 套，提供四版 PDF、独立 2027 考试大纲和 Anki 卡包。 | [管理类综合能力（199）固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/management199-exams) |
+| 管理类综合能力（199）历年真题 | 收录 **2010—2027 年**历年真题，共 18 套，提供四版 PDF、独立 2027 考试大纲和 Anki 卡包。 | [2027 单年卷](#备考笔记) · [管理类综合能力（199）固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/management199-exams) |
 | 经济类综合能力（396）历年真题 | 收录 **2011—2026 年**历年真题，共 16 套，提供四版 PDF、独立 2027 考试大纲和 Anki 卡包。 四版 PDF 和 Anki 卡包已补齐 2026 年卷第 42–44 题，详解版和卡包提供解题步骤。 [补题记录](https://github.com/CHNragdoll/anki-pipeline/issues/47) · [2024 年第 52 题勘误](https://github.com/CHNragdoll/anki-pipeline/issues/57) · [2025 年逻辑题 PDF 勘误](https://github.com/CHNragdoll/anki-pipeline/issues/59) | [经济类综合能力（396）固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/economics396-exams) |
 | 考研做题本 | 覆盖数学一、二、三，政治、408、199 管综和 396 经综，提供四种版式。 | [做题本专项下载](#workbook-downloads) |
 | 考研答题卡 | 提供公共课及部分专业课的旧版与新版矢量答题卡。 | [考研答题卡发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/answer-sheets) |
@@ -56,6 +58,8 @@ https://github.com/user-attachments/assets/0796e004-f462-4124-ae78-55fa0f0b5372
 
 | 科&#8288;目 | 资料 | 下载 | 缩略图 | 讨论 | 发行页 |
 | :---: | --- | --- | --- | --- | --- |
+| 数政英 | **2027 年真题与详解**<br/>数学一、二、三，政治，英语一、二 | [下载 ZIP · 24 份 PDF](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-math-politics-english.zip)<br/>[![Downloads](https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/2027-math-politics-english-downloads.svg)](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-math-politics-english.zip) | <a href="assets/exams-2027/math-politics-english.png"><img src="assets/exams-2027/math-politics-english.png" alt="数学一、二、三，政治，英语一、二试卷预览" width="264"></a> | [公告 #126](https://github.com/CHNragdoll/anki-pipeline/discussions/126) | [2027 真题](https://github.com/CHNragdoll/anki-pipeline/releases/tag/exams-2027) |
+| 管综 | **2027 年真题与详解**<br/>管理类综合能力（199） | [下载 ZIP · 4 份 PDF](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-199.zip)<br/>[![Downloads](https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/2027-199-downloads.svg)](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-199.zip) | <a href="assets/exams-2027/199.png"><img src="assets/exams-2027/199.png" alt="管理类综合能力（199）试卷预览" width="264"></a> | [公告 #126](https://github.com/CHNragdoll/anki-pipeline/discussions/126) | [2027 真题](https://github.com/CHNragdoll/anki-pipeline/releases/tag/exams-2027) |
 | 政&#8288;治 | **《27考研政治背诵笔记》** | [715 页](https://github.com/CHNragdoll/anki-pipeline/releases/download/politics-exams/2027-politics-study-notes.pdf)<br/>[![Downloads](https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/2027-politics-study-notes-downloads.svg)](https://github.com/CHNragdoll/anki-pipeline/releases/download/politics-exams/2027-politics-study-notes.pdf) | <table><tr><td><a href="assets/politics-pdf/politics-study-notes-2027-cover-toc.jpg"><img src="assets/politics-pdf/politics-study-notes-2027-cover-toc.jpg" alt="封面与目录第一页" width="116"></a></td><td><a href="assets/politics-pdf/politics-study-notes-2027-spread.jpg"><img src="assets/politics-pdf/politics-study-notes-2027-spread.jpg" alt="正文第 17–18 页双页" width="116"></a></td></tr></table> | [公告 #80](https://github.com/CHNragdoll/anki-pipeline/discussions/80) | [考研政治](https://github.com/CHNragdoll/anki-pipeline/releases/tag/politics-exams) |
 | 英&#8288;语 | **2027 考研英语红宝书** | [6,532 张](https://github.com/CHNragdoll/anki-pipeline/releases/download/redbook-2027.10.06/2027-RedBook-Full-Selection-20261212.apkg)<br/>[![2027 各版本累计下载](https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/redbook-2027.10.06-downloads.svg)](https://github.com/CHNragdoll/anki-pipeline/releases/tag/redbook-2027.10.06) | <table><tr><td><a href="assets/screenshots/redbook-2027-preview/object-frequency.png"><img src="assets/screenshots/redbook-2027-preview/object-frequency.png" alt="object：真题词频与年份筛选" width="116"></a></td><td><a href="assets/screenshots/redbook-2027-preview/agriculture-etymology.png"><img src="assets/screenshots/redbook-2027-preview/agriculture-etymology.png" alt="agriculture：词源树与派生词" width="116"></a></td></tr></table> | [公告 #84](https://github.com/CHNragdoll/anki-pipeline/discussions/84) | [2027 红宝书](https://github.com/CHNragdoll/anki-pipeline/releases/tag/redbook-2027.10.06) |
 | 英&#8288;语 | **2000—2026 考研英语手译本** | 英语一 [957 页](https://github.com/CHNragdoll/anki-pipeline/releases/download/english-exams/all-english1-hand-translation.pdf)<br/><a href="https://github.com/CHNragdoll/anki-pipeline/releases/download/english-exams/all-english1-hand-translation.pdf"><img src="https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/all-english1-hand-translation-downloads.svg" alt="Downloads" width="84" height="15"></a><br/>英语二 [900 页](https://github.com/CHNragdoll/anki-pipeline/releases/download/english-exams/all-english2-hand-translation.pdf)<br/><a href="https://github.com/CHNragdoll/anki-pipeline/releases/download/english-exams/all-english2-hand-translation.pdf"><img src="https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/all-english2-hand-translation-downloads.svg" alt="Downloads" width="84" height="15"></a> | <table><tr><td><a href="assets/english-pdf/english-hand-translation-cover-toc.jpg"><img src="assets/english-pdf/english-hand-translation-cover-toc.jpg" alt="封面与目录第一页" width="116"></a></td><td><a href="assets/english-pdf/english-hand-translation-spread.jpg"><img src="assets/english-pdf/english-hand-translation-spread.jpg" alt="正文双页实图" width="116"></a></td></tr></table> | [发布公告](https://github.com/CHNragdoll/anki-pipeline/discussions/95) | [考研英语](https://github.com/CHNragdoll/anki-pipeline/releases/tag/english-exams) |
@@ -262,7 +266,7 @@ README 图上直接标注数值；交互统计页支持悬停、点按固定、�
 
 ## 考研数学历年真题：PDF 与 Anki
 
-数学一、数学二、数学三，**1987—2026 历年真题**，附 **2027 考试大纲**。每科四版 PDF，另有独立 Anki 完整包。后续更新继续使用[数学固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/math-exams)。
+数学一、数学二、数学三，**1987—2027 历年真题**。[2027 单年卷](#备考笔记) 单独下载。1987—2026 年合订本附 **2027 考试大纲**。每科四版 PDF，另有独立 Anki 完整包。后续更新继续使用[数学固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/math-exams)。
 
 
 ### 12 款封面总览
@@ -301,6 +305,8 @@ PDF 可直接打开，附编辑权限设置、数字签名和隐形来源水印�
 
 ## 考研英语历年真题（带答题卡）：PDF
 
+英语一、二已更新至 2027 年。[2027 单年试卷与详解](#备考笔记) 收录在数政英包中。
+
 **2026-12-03 勘误更新** · 英语一、英语二带答题卡试卷已修复 5 套试卷中的 6 处跨页断句，包括 2011 年英语一 Text 3 的 Toyota Motor。 [更新公告](https://github.com/CHNragdoll/anki-pipeline/discussions/92)
 
 [英语固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/english-exams) · [英语下载专题](https://chnragdoll.github.io/anki-pipeline/english/)
@@ -321,7 +327,7 @@ PDF 可直接打开，附编辑权限设置、数字签名和隐形来源水印�
 
 ## 考研政治历年真题：PDF 与 Anki
 
-考研思想政治理论（101）整理至 **2003—2026 年**。合并版包括真题试卷、答案速查、答案详解、真题与详解，并收录 **2027 考试大纲**。下图为四版封面，PDF 与 Anki 下载见[政治固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/politics-exams)为准。
+考研思想政治理论（101）收录 **2003—2027 年**真题。[2027 单年卷](#备考笔记) 单独下载。2003—2026 年合并版包括真题试卷、答案速查、答案详解、真题与详解，并收录 **2027 考试大纲**。下图为四版封面，PDF 与 Anki 下载见[政治固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/politics-exams)为准。
 
 ### 4 款政治 PDF 封面总览
 
@@ -369,7 +375,7 @@ PDF 可直接打开，附编辑权限设置、数字签名和隐形来源水印�
 
 [管综固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/management199-exams) · [管综下载专题](https://chnragdoll.github.io/anki-pipeline/management199/)
 
-收录 **2010—2026 年**历年真题，共 17 套，提供四版 PDF、独立 2027 考试大纲和 Anki 卡包。
+收录 **2010—2027 年**历年真题，共 18 套。[2027 单年卷](#备考笔记) 的五处待核对题面见[公告 #126](https://github.com/CHNragdoll/anki-pipeline/discussions/126)。2010—2026 年提供四版 PDF、独立 2027 考试大纲和 Anki 卡包。
 
 [![管综四版 PDF 封面](assets/management199-pdf/covers.jpg)](assets/management199-pdf/covers.jpg)
 

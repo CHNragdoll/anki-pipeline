@@ -129,7 +129,7 @@ class ProjectMetricsTests(unittest.TestCase):
     def test_full_readme_mixed_downloads_and_missing_unpublished_attachments(self):
         readme = (metrics.ROOT / "README.md").read_text()
         declared = metrics.current_download_rows(readme)
-        self.assertEqual(len(declared), 115)  # 10 APKG, 104 PDF and one audited ZIP.
+        self.assertEqual(len(declared), 117)  # 10 APKG, 104 PDF and three ZIPs.
         self.assertEqual(sum(row["name"].endswith(".pdf") for row in declared), 104)
         workbooks = [row for row in declared if "-practice-workbook-" in row["name"]]
         self.assertEqual(len(workbooks), 28)
@@ -151,6 +151,11 @@ class ProjectMetricsTests(unittest.TestCase):
             self.assertEqual(metrics.asset_slot("english-exams", name), slot)
             self.assertEqual(metrics.asset_slot("english-exams", f"all-english{n}-answer-details.pdf"), slot)
         self.assertIn({"tag": metrics.AUDITED_RELEASE, "name": metrics.AUDITED_ZIP}, declared)
+        for name, slot in [("2027-math-politics-english.zip", "annual2027.core"),
+                           ("2027-199.zip", "annual2027.management199")]:
+            self.assertIn({"tag": "exams-2027", "name": name}, declared)
+            self.assertEqual(metrics.asset_slot("exams-2027", name), slot)
+            self.assertIsNone(metrics.asset_slot("math-exams", name))
         # One current PDF is absent before upload; it must receive zero, not a stale count.
         missing = next(row for row in math if row["name"].endswith(".pdf"))
         seed = json.loads((metrics.ROOT / "assets/project-metrics/download-seed.json").read_text())
@@ -158,6 +163,9 @@ class ProjectMetricsTests(unittest.TestCase):
         available = [dict(row, download_count=7 if row["name"].endswith(".pdf") else 5, size=100,
                           id=seeded_ids.get((row["tag"], row["name"]), index))
                      for index, row in enumerate(declared, 1) if row != missing]
+        for row in available:
+            if row["name"] == "2027-199.zip":
+                row["download_count"] = 13
         old = {"views": {"2026-10-30": {"count": 5, "uniques": 2}}}
         def fake_api(endpoint, **kwargs):
             if '/traffic/' in endpoint:
@@ -178,7 +186,7 @@ class ProjectMetricsTests(unittest.TestCase):
         with patch.object(metrics, 'api', side_effect=fake_api):
             data, history = metrics.collect(readme, old)
         self.assertEqual(data['apkg_downloads_all_releases'], 50)
-        self.assertEqual(data['downloads_all_releases'], 50 + 103 * 7 + 11 + 5)
+        self.assertEqual(data['downloads_all_releases'], 50 + 103 * 7 + 11 + 5 + 5 + 13)
         self.assertEqual(history['views'], old['views'])
         absent = next(row for row in data['current_assets'] if row['name'] == missing['name'])
         self.assertEqual(absent['downloads'], 0)
@@ -186,7 +194,7 @@ class ProjectMetricsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder)
             metrics.render(data, output)
-            self.assertIn('Downloads: 787', (output / 'downloads.svg').read_text())
+            self.assertIn('Downloads: 805', (output / 'downloads.svg').read_text())
             self.assertIn('APKG downloads: 50', (output / 'apkg-downloads.svg').read_text())
             self.assertIn('Anki: 15', (output / 'math-exams-apkg-downloads.svg').read_text())
             self.assertIn('PDF: 193', (output / 'math-exams-pdf-downloads.svg').read_text())
@@ -194,6 +202,8 @@ class ProjectMetricsTests(unittest.TestCase):
             self.assertIn('Anki: /', (output / 'english-exams-apkg-downloads.svg').read_text())
             self.assertIn('Downloads: 70', (output / 'english-exams-downloads.svg').read_text())
             self.assertIn('Downloads: 5', (output / 'audited-exam-pdfs-round1-downloads.svg').read_text())
+            for slug, count in [('2027-math-politics-english', 5), ('2027-199', 13)]:
+                self.assertIn(f'Downloads: {count}', (output / f'{slug}-downloads.svg').read_text())
             for n in (1, 2):
                 self.assertIn('Downloads: 7', (output / f'all-english{n}-answer-details-20261208-downloads.svg').read_text())
 
