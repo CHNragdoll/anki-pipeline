@@ -11,7 +11,13 @@ BEIJING = timezone(timedelta(hours=8))
 AUDITED_RELEASE = "audited-exam-pdfs-round1"
 AUDITED_ZIP = "audited-exam-pdfs-round1.zip"
 AUDITED_SLOT = "audited-exam-pdfs.round1"
+TRACKED_ZIPS = {
+    (AUDITED_RELEASE, AUDITED_ZIP): (AUDITED_SLOT, "首轮核查版 PDF · ZIP"),
+    ("exams-2027", "2027-math-politics-english.zip"): ("annual2027.core", "2027 数政英 · ZIP"),
+    ("exams-2027", "2027-199.zip"): ("annual2027.management199", "2027 管综 199 · ZIP"),
+}
 DOWNLOAD_RELEASES = {
+    "exams-2027": "2027 年考研真题与详解",
     AUDITED_RELEASE: "首轮核查版 PDF",
     "math-exams": "考研数学历年真题",
     "politics-exams": "考研政治历年真题",
@@ -116,8 +122,8 @@ def asset_slot(tag, name):
     # The first 2026 RedBook release used this literal filename (asset 614734248).
     if (tag, name) == ("redbook-2026.10.06", "2026.+.+.apkg"):
         return "redbook2026.anki"
-    if (tag, name) == (AUDITED_RELEASE, AUDITED_ZIP):
-        return AUDITED_SLOT
+    if (tag, name) in TRACKED_ZIPS:
+        return TRACKED_ZIPS[tag, name][0]
     for slot, (_, release, pattern) in BOOKS.items():
         if tag == release and re.fullmatch(pattern, name):
             return slot
@@ -238,8 +244,9 @@ def record_slot_assets(archive, readme, releases):
 
 
 def slot_details(slot):
-    if slot == AUDITED_SLOT:
-        return "首轮核查版 PDF · ZIP", AUDITED_RELEASE
+    for (tag, _), (key, label) in TRACKED_ZIPS.items():
+        if slot == key:
+            return label, tag
     if slot in BOOKS:
         label, release, _ = BOOKS[slot]
         return f"{label} · Anki 完整包", release

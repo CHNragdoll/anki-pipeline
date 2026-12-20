@@ -19,11 +19,11 @@ from urllib.request import urlopen
 
 if not __package__:
     from project_download_slots import (
-        AUDITED_RELEASE, AUDITED_ZIP, DOWNLOAD_RELEASES, asset_slot, build_download_slots, offline_slot_assets, readme_slots, record_slot_assets,
+        AUDITED_RELEASE, AUDITED_ZIP, TRACKED_ZIPS, DOWNLOAD_RELEASES, asset_slot, build_download_slots, offline_slot_assets, readme_slots, record_slot_assets,
     )
 else:
     from scripts.project_download_slots import (
-        AUDITED_RELEASE, AUDITED_ZIP, DOWNLOAD_RELEASES, asset_slot, build_download_slots, offline_slot_assets, readme_slots, record_slot_assets,
+        AUDITED_RELEASE, AUDITED_ZIP, TRACKED_ZIPS, DOWNLOAD_RELEASES, asset_slot, build_download_slots, offline_slot_assets, readme_slots, record_slot_assets,
     )
 
 BEIJING = timezone(timedelta(hours=8))
@@ -64,7 +64,7 @@ def download_assets(releases: list[dict]) -> list[dict]:
     return [dict(asset, tag=release["tag_name"]) for release in releases
             if not release.get("draft") for asset in release.get("assets", [])
             if asset["name"].lower().endswith((".apkg", ".pdf"))
-            or (release["tag_name"], asset["name"]) == (AUDITED_RELEASE, AUDITED_ZIP)]
+            or (release["tag_name"], asset["name"]) in TRACKED_ZIPS]
 
 
 def current_download_rows(readme: str) -> list[dict]:
@@ -74,7 +74,7 @@ def current_download_rows(readme: str) -> list[dict]:
     section = readme.split("## 项目概述", 1)[-1].split("<!-- pinned-entrypoints:end -->", 1)[0]
     for match in re.finditer(pattern, section, re.IGNORECASE):
         if match[1] == REPO and (not match[3].lower().endswith(".zip")
-                               or (match[2], match[3]) == (AUDITED_RELEASE, AUDITED_ZIP)):
+                               or (match[2], match[3]) in TRACKED_ZIPS):
             rows[(match[2], match[3])] = {"tag": match[2], "name": match[3]}
     return list(rows.values())
 
@@ -170,7 +170,7 @@ def cumulative_download_samples(archive):
     assets = {}
     for identity, (tag, name, *_) in archive.get("assets", {}).items():
         extension = Path(name).suffix.lower()[1:]
-        if extension in ("pdf", "apkg") or (tag, name) == (AUDITED_RELEASE, AUDITED_ZIP):
+        if extension in ("pdf", "apkg") or (tag, name) in TRACKED_ZIPS:
             assets[identity] = (tag, extension)
 
     latest = {}
