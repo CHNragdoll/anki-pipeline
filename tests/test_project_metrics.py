@@ -129,8 +129,8 @@ class ProjectMetricsTests(unittest.TestCase):
     def test_full_readme_mixed_downloads_and_missing_unpublished_attachments(self):
         readme = (metrics.ROOT / "README.md").read_text()
         declared = metrics.current_download_rows(readme)
-        self.assertEqual(len(declared), 117)  # 10 APKG, 104 PDF and three ZIPs.
-        self.assertEqual(sum(row["name"].endswith(".pdf") for row in declared), 104)
+        self.assertEqual(len(declared), 118)  # 10 APKG, 105 PDF and three ZIPs.
+        self.assertEqual(sum(row["name"].endswith(".pdf") for row in declared), 105)
         workbooks = [row for row in declared if "-practice-workbook-" in row["name"]]
         self.assertEqual(len(workbooks), 28)
         sheets = [row["name"] for row in declared if row["tag"] == "answer-sheets"]
@@ -152,7 +152,8 @@ class ProjectMetricsTests(unittest.TestCase):
             self.assertEqual(metrics.asset_slot("english-exams", f"all-english{n}-answer-details.pdf"), slot)
         self.assertIn({"tag": metrics.AUDITED_RELEASE, "name": metrics.AUDITED_ZIP}, declared)
         for name, slot in [("2027-math-politics-english.zip", "annual2027.core"),
-                           ("2027-199.zip", "annual2027.management199")]:
+                           ("2027-199.zip", "annual2027.management199"),
+                           ("2027-math-errata.pdf", "annual2027.mathErrata")]:
             self.assertIn({"tag": "exams-2027", "name": name}, declared)
             self.assertEqual(metrics.asset_slot("exams-2027", name), slot)
             self.assertIsNone(metrics.asset_slot("math-exams", name))
@@ -186,7 +187,7 @@ class ProjectMetricsTests(unittest.TestCase):
         with patch.object(metrics, 'api', side_effect=fake_api):
             data, history = metrics.collect(readme, old)
         self.assertEqual(data['apkg_downloads_all_releases'], 50)
-        self.assertEqual(data['downloads_all_releases'], 50 + 103 * 7 + 11 + 5 + 5 + 13)
+        self.assertEqual(data['downloads_all_releases'], 50 + 104 * 7 + 11 + 5 + 5 + 13)
         self.assertEqual(history['views'], old['views'])
         absent = next(row for row in data['current_assets'] if row['name'] == missing['name'])
         self.assertEqual(absent['downloads'], 0)
@@ -194,7 +195,7 @@ class ProjectMetricsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder)
             metrics.render(data, output)
-            self.assertIn('Downloads: 805', (output / 'downloads.svg').read_text())
+            self.assertIn('Downloads: 812', (output / 'downloads.svg').read_text())
             self.assertIn('APKG downloads: 50', (output / 'apkg-downloads.svg').read_text())
             self.assertIn('Anki: 15', (output / 'math-exams-apkg-downloads.svg').read_text())
             self.assertIn('PDF: 193', (output / 'math-exams-pdf-downloads.svg').read_text())
@@ -202,7 +203,7 @@ class ProjectMetricsTests(unittest.TestCase):
             self.assertIn('Anki: /', (output / 'english-exams-apkg-downloads.svg').read_text())
             self.assertIn('Downloads: 70', (output / 'english-exams-downloads.svg').read_text())
             self.assertIn('Downloads: 5', (output / 'audited-exam-pdfs-round1-downloads.svg').read_text())
-            for slug, count in [('2027-math-politics-english', 5), ('2027-199', 13)]:
+            for slug, count in [('2027-math-politics-english', 5), ('2027-199', 13), ('2027-math-errata', 7)]:
                 self.assertIn(f'Downloads: {count}', (output / f'{slug}-downloads.svg').read_text())
             for n in (1, 2):
                 self.assertIn('Downloads: 7', (output / f'all-english{n}-answer-details-20261208-downloads.svg').read_text())
