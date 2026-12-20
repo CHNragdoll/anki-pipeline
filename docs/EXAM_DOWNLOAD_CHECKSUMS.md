@@ -37,7 +37,7 @@
 | [school-specific-answer-sheet-2023.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/answer-sheets/school-specific-answer-sheet-2023.pdf) | 3130879 | `fc33b71aaf7b87c09ff0c4e5ec94011748d2e1500ee693e1a7c52d2555fdef97` |
 | [school-specific-b4-answer-sheet-collection.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/answer-sheets/school-specific-b4-answer-sheet-collection.pdf) | 461689 | `1c228489889bcbcaf3d383a531c92cbd006c17f9847169eddb40c1c7f9788745` |
 | [2027-math-politics-english.zip](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-math-politics-english.zip) | 9374150 | `fd58fb4c4e8a7ff7d30e386bdcff35adfbed0c3867e38c237365f559cf2971da` |
-| [2027-199.zip](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-199.zip) | 2264161 | `f1c3912a6408d9ffaa8dbd2e130a4b45374c367b447109f5938ebd5b039cefed` |
+| [2027-199.zip](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-199.zip) | 2268188 | `430e45361922c97575f212cfb5043194df48ee0912d436c043013dfe74a67a86` |
 | [audited-exam-pdfs-round1.zip](https://github.com/CHNragdoll/anki-pipeline/releases/download/audited-exam-pdfs-round1/audited-exam-pdfs-round1.zip) | 238600709 | `974358b0725d868432ccb5b53b5ec940255f4a4f141e23e940d011248f49c2e4` |
 | [2027-cs408-syllabus.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/cs408-exams/2027-cs408-syllabus.pdf) | 363897 | `fb547109c897ab06f6069a9b03e177491a9176fe204bcb8d140c66823c219603` |
 | [all-cs408-answer-details.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/cs408-exams/all-cs408-answer-details.pdf) | 24312171 | `acf2b556d7a252b79fdfb3f078eb83926f1abad9eed1fb2dc86a94f7d54510e1` |
