@@ -19,6 +19,7 @@ TRACKED_ZIPS = {
 TRACKED_FILES = {
     **TRACKED_ZIPS,
     ("exams-2027", "2027-math-errata.pdf"): ("annual2027.mathErrata", "2027 数学勘误 · PDF"),
+    ("exams-2027", "2027-199-errata.pdf"): ("annual2027.management199Errata", "2027 管综勘误 · PDF"),
 }
 DOWNLOAD_RELEASES = {
     "exams-2027": "2027 年考研真题与详解",
