@@ -1,25 +1,25 @@
 {
   "schema": "project-metrics.v1",
   "repository": "CHNragdoll/anki-pipeline",
-  "collected_at": "2026-12-21T09:00:44+00:00",
+  "collected_at": "2026-12-21T09:11:54+00:00",
   "stars": 234,
-  "forks": 13,
+  "forks": 14,
   "open_issues_and_prs": 4,
   "license": "MIT",
-  "apkg_downloads_all_releases": 5716,
-  "downloads_all_releases": 52949,
+  "apkg_downloads_all_releases": 5718,
+  "downloads_all_releases": 52980,
   "current_assets": [
     {
       "tag": "exams-2027",
       "name": "2027-math-politics-english.zip",
-      "downloads": 115,
+      "downloads": 117,
       "published": true,
       "asset_id": 911989209
     },
     {
       "tag": "exams-2027",
       "name": "2027-math-errata.pdf",
-      "downloads": 38,
+      "downloads": 39,
       "published": true,
       "asset_id": 911985245
     },
@@ -33,7 +33,7 @@
     {
       "tag": "exams-2027",
       "name": "2027-199-errata.pdf",
-      "downloads": 4,
+      "downloads": 6,
       "published": true,
       "asset_id": 914161824
     },
@@ -47,7 +47,7 @@
     {
       "tag": "redbook-2027.10.06",
       "name": "2027-RedBook-Full-Selection-20261212.apkg",
-      "downloads": 312,
+      "downloads": 314,
       "published": true,
       "asset_id": 868809234
     },
@@ -75,14 +75,14 @@
     {
       "tag": "math-exams",
       "name": "all-math1-questions-20261108.pdf",
-      "downloads": 3147,
+      "downloads": 3150,
       "published": true,
       "asset_id": 721292784
     },
     {
       "tag": "math-exams",
       "name": "all-math1-answers-20261108.pdf",
-      "downloads": 780,
+      "downloads": 781,
       "published": true,
       "asset_id": 721292778
     },
@@ -117,14 +117,14 @@
     {
       "tag": "math-exams",
       "name": "all-math2-questions-20261108.pdf",
-      "downloads": 2906,
+      "downloads": 2907,
       "published": true,
       "asset_id": 721293607
     },
     {
       "tag": "math-exams",
       "name": "all-math2-answers-20261108.pdf",
-      "downloads": 906,
+      "downloads": 907,
       "published": true,
       "asset_id": 721293491
     },
@@ -138,7 +138,7 @@
     {
       "tag": "math-exams",
       "name": "all-math2-solutions-20261108.pdf",
-      "downloads": 1144,
+      "downloads": 1145,
       "published": true,
       "asset_id": 721293721
     },
@@ -201,28 +201,28 @@
     {
       "tag": "politics-exams",
       "name": "all-politics-questions-20261203.pdf",
-      "downloads": 1527,
+      "downloads": 1528,
       "published": true,
       "asset_id": 827128694
     },
     {
       "tag": "politics-exams",
       "name": "all-politics-answers-20261203.pdf",
-      "downloads": 721,
+      "downloads": 722,
       "published": true,
       "asset_id": 827128692
     },
     {
       "tag": "politics-exams",
       "name": "all-politics-answer-details-20261203.pdf",
-      "downloads": 664,
+      "downloads": 665,
       "published": true,
       "asset_id": 827128661
     },
     {
       "tag": "politics-exams",
       "name": "all-politics-solutions-20261203.pdf",
-      "downloads": 570,
+      "downloads": 571,
       "published": true,
       "asset_id": 827128654
     },
@@ -243,14 +243,14 @@
     {
       "tag": "english-exams",
       "name": "all-english1-questions.pdf",
-      "downloads": 882,
+      "downloads": 883,
       "published": true,
       "asset_id": 823476826
     },
     {
       "tag": "english-exams",
       "name": "all-english1-answers.pdf",
-      "downloads": 983,
+      "downloads": 986,
       "published": true,
       "asset_id": 724556544
     },
@@ -271,7 +271,7 @@
     {
       "tag": "english-exams",
       "name": "all-english2-answers.pdf",
-      "downloads": 997,
+      "downloads": 998,
       "published": true,
       "asset_id": 724556543
     },
@@ -285,28 +285,28 @@
     {
       "tag": "cs408-exams",
       "name": "all-cs408-questions.pdf",
-      "downloads": 1497,
+      "downloads": 1499,
       "published": true,
       "asset_id": 725034367
     },
     {
       "tag": "cs408-exams",
       "name": "all-cs408-answers.pdf",
-      "downloads": 480,
+      "downloads": 481,
       "published": true,
       "asset_id": 725034376
     },
     {
       "tag": "cs408-exams",
       "name": "all-cs408-answer-details.pdf",
-      "downloads": 761,
+      "downloads": 762,
       "published": true,
       "asset_id": 725034369
     },
     {
       "tag": "cs408-exams",
       "name": "all-cs408-solutions.pdf",
-      "downloads": 680,
+      "downloads": 681,
       "published": true,
       "asset_id": 725034519
     },
@@ -810,7 +810,7 @@
     {
       "tag": "management199-exams",
       "name": "2027-management199-syllabus.pdf",
-      "downloads": 220,
+      "downloads": 222,
       "published": true,
       "asset_id": 740924123
     },
@@ -845,18 +845,18 @@
   ],
   "release_totals": {
     "exams-2027": {
-      "release_downloads": 263,
-      "release_pdf_downloads": 42,
-      "release_zip_downloads": 221
+      "release_downloads": 268,
+      "release_pdf_downloads": 45,
+      "release_zip_downloads": 223
     },
     "audited-exam-pdfs-round1": {
       "release_downloads": 240,
       "release_zip_downloads": 240
     },
     "management199-exams": {
-      "release_downloads": 3799,
+      "release_downloads": 3801,
       "release_apkg_downloads": 192,
-      "release_pdf_downloads": 3607
+      "release_pdf_downloads": 3609
     },
     "economics396-exams": {
       "release_downloads": 1923,
@@ -868,27 +868,27 @@
       "release_pdf_downloads": 3823
     },
     "english-exams": {
-      "release_downloads": 7217,
-      "release_pdf_downloads": 7217
+      "release_downloads": 7223,
+      "release_pdf_downloads": 7223
     },
     "math-exams": {
-      "release_downloads": 19224,
+      "release_downloads": 19231,
       "release_apkg_downloads": 1294,
-      "release_pdf_downloads": 17930
+      "release_pdf_downloads": 17937
     },
     "politics-exams": {
-      "release_downloads": 8671,
+      "release_downloads": 8675,
       "release_apkg_downloads": 838,
-      "release_pdf_downloads": 7833
+      "release_pdf_downloads": 7837
     },
     "cs408-exams": {
-      "release_downloads": 4927,
+      "release_downloads": 4932,
       "release_apkg_downloads": 395,
-      "release_pdf_downloads": 4532
+      "release_pdf_downloads": 4537
     },
     "redbook-2027.10.06": {
-      "release_downloads": 2043,
-      "release_apkg_downloads": 2043
+      "release_downloads": 2045,
+      "release_apkg_downloads": 2045
     },
     "redbook-2026.10.06": {
       "release_downloads": 416,
@@ -921,9 +921,9 @@
       "downloads": 558,
       "bytes": 63363227,
       "published": true,
-      "release_downloads": 19224,
+      "release_downloads": 19231,
       "release_apkg_downloads": 1294,
-      "release_pdf_downloads": 17930
+      "release_pdf_downloads": 17937
     },
     {
       "name": "考研数学二历年真题",
@@ -938,9 +938,9 @@
       "downloads": 428,
       "bytes": 52047917,
       "published": true,
-      "release_downloads": 19224,
+      "release_downloads": 19231,
       "release_apkg_downloads": 1294,
-      "release_pdf_downloads": 17930
+      "release_pdf_downloads": 17937
     },
     {
       "name": "考研数学三历年真题",
@@ -955,9 +955,9 @@
       "downloads": 212,
       "bytes": 61172910,
       "published": true,
-      "release_downloads": 19224,
+      "release_downloads": 19231,
       "release_apkg_downloads": 1294,
-      "release_pdf_downloads": 17930
+      "release_pdf_downloads": 17937
     },
     {
       "name": "考研408历年真题（2009—2026）",
@@ -972,9 +972,9 @@
       "downloads": 292,
       "bytes": 63387053,
       "published": true,
-      "release_downloads": 4927,
+      "release_downloads": 4932,
       "release_apkg_downloads": 395,
-      "release_pdf_downloads": 4532
+      "release_pdf_downloads": 4537
     },
     {
       "name": "考研政治历年真题（2003—2026）",
@@ -989,9 +989,9 @@
       "downloads": 377,
       "bytes": 4216757,
       "published": true,
-      "release_downloads": 8671,
+      "release_downloads": 8675,
       "release_apkg_downloads": 838,
-      "release_pdf_downloads": 7833
+      "release_pdf_downloads": 7837
     },
     {
       "name": "考研管综历年真题（2010—2026）",
@@ -1006,9 +1006,9 @@
       "downloads": 192,
       "bytes": 33154087,
       "published": true,
-      "release_downloads": 3799,
+      "release_downloads": 3801,
       "release_apkg_downloads": 192,
-      "release_pdf_downloads": 3607
+      "release_pdf_downloads": 3609
     },
     {
       "name": "考研经综历年真题（2011—2026）",
@@ -1037,11 +1037,11 @@
       "questions": 0,
       "size_label": "329.8 MB",
       "download_url": "https://github.com/CHNragdoll/anki-pipeline/releases/download/redbook-2027.10.06/2027-RedBook-Full-Selection-20261212.apkg",
-      "downloads": 312,
+      "downloads": 314,
       "bytes": 329777540,
       "published": true,
-      "release_downloads": 2043,
-      "release_apkg_downloads": 2043
+      "release_downloads": 2045,
+      "release_apkg_downloads": 2045
     },
     {
       "name": "2026考研英语红宝书（必考词+基础词+超纲词）真题例句版",
@@ -1381,10 +1381,10 @@
     "2026-12-20"
   ],
   "star_roster_comparison": {
-    "collected_at": "2026-12-21T09:00:47+00:00",
+    "collected_at": "2026-12-21T09:11:58+00:00",
     "status": "compared",
     "current_count": 234,
-    "previous_at": "2026-12-21T08:32:40+00:00",
+    "previous_at": "2026-12-21T09:00:47+00:00",
     "previous_count": 234,
     "added": 0,
     "removed": 0
@@ -1916,7 +1916,7 @@
     "views_window": {
       "count": 4417,
       "uniques": 1046,
-      "fetched_at": "2026-12-21T09:00:44+00:00",
+      "fetched_at": "2026-12-21T09:11:54+00:00",
       "start": "2026-12-06",
       "end": "2026-12-19"
     },
@@ -2177,7 +2177,7 @@
     "clones_window": {
       "count": 7822,
       "uniques": 1470,
-      "fetched_at": "2026-12-21T09:00:44+00:00",
+      "fetched_at": "2026-12-21T09:11:54+00:00",
       "start": "2026-12-06",
       "end": "2026-12-19"
     },
@@ -563808,6 +563808,544 @@
               }
             }
           }
+        },
+        "2026-12-21T09:11:54+00:00": {
+          "counts": {
+            "911036682": 14,
+            "911985245": 39,
+            "911989209": 117,
+            "914161823": 6,
+            "914161824": 6,
+            "835619000": 240,
+            "740923994": 192,
+            "740923997": 34,
+            "740924123": 222,
+            "740924229": 5,
+            "748496343": 542,
+            "748496346": 1376,
+            "748496350": 441,
+            "748496351": 551,
+            "748496353": 109,
+            "774482639": 6,
+            "774482641": 2,
+            "774482647": 7,
+            "774482650": 7,
+            "774482652": 8,
+            "774525454": 7,
+            "774525463": 8,
+            "774525464": 2,
+            "774525466": 9,
+            "774525468": 7,
+            "774594585": 2,
+            "774594586": 6,
+            "774594597": 6,
+            "774594603": 6,
+            "774594605": 8,
+            "774638042": 5,
+            "774638045": 6,
+            "774638050": 6,
+            "774638051": 2,
+            "774638057": 6,
+            "774742885": 210,
+            "774742893": 43,
+            "774742894": 46,
+            "774742906": 39,
+            "774742908": 6,
+            "740925328": 3,
+            "740925330": 118,
+            "740925713": 5,
+            "740925789": 3,
+            "748156805": 3,
+            "748157645": 3,
+            "748233988": 2,
+            "748234052": 6,
+            "750325109": 11,
+            "750325110": 622,
+            "750325115": 19,
+            "750325119": 17,
+            "754543964": 6,
+            "754543967": 268,
+            "754543971": 259,
+            "754543972": 258,
+            "754543975": 46,
+            "754798570": 8,
+            "754798679": 8,
+            "754799954": 118,
+            "774482620": 3,
+            "774482638": 1,
+            "774482644": 4,
+            "774482645": 3,
+            "774482646": 3,
+            "774525432": 4,
+            "774525443": 5,
+            "774525462": 4,
+            "774525465": 1,
+            "774525467": 4,
+            "774594584": 1,
+            "774594595": 4,
+            "774594600": 3,
+            "774594604": 3,
+            "774594606": 3,
+            "774638047": 4,
+            "774638048": 1,
+            "774638056": 3,
+            "774638058": 4,
+            "774638059": 3,
+            "774742878": 25,
+            "774742890": 57,
+            "774742909": 29,
+            "774742910": 6,
+            "774742912": 50,
+            "740976890": 41,
+            "740976990": 141,
+            "740976993": 311,
+            "740976996": 133,
+            "740977024": 306,
+            "740977029": 191,
+            "740977032": 31,
+            "740977042": 51,
+            "740977092": 33,
+            "740977099": 46,
+            "740977148": 32,
+            "740977166": 42,
+            "740977194": 32,
+            "740977222": 43,
+            "740977252": 78,
+            "740977265": 132,
+            "740977277": 165,
+            "740977307": 330,
+            "740977344": 280,
+            "740977353": 736,
+            "740977361": 33,
+            "740977381": 42,
+            "740977391": 129,
+            "740977394": 98,
+            "740977419": 86,
+            "741174463": 67,
+            "741174464": 52,
+            "741174465": 5,
+            "741174466": 64,
+            "741174467": 46,
+            "748234189": 41,
+            "748234431": 22,
+            "724556543": 998,
+            "724556544": 986,
+            "724565633": 672,
+            "724565634": 405,
+            "823476804": 932,
+            "823476826": 883,
+            "825449232": 223,
+            "825449233": 216,
+            "835622283": 112,
+            "835622286": 128,
+            "850244827": 285,
+            "850244834": 271,
+            "703305159": 43,
+            "703305161": 14,
+            "703305163": 5,
+            "703305165": 9,
+            "718223297": 39,
+            "718223299": 36,
+            "718223312": 38,
+            "718223313": 23,
+            "718223314": 26,
+            "718224142": 27,
+            "718224303": 37,
+            "718224429": 18,
+            "718224517": 17,
+            "718224807": 15,
+            "718224863": 25,
+            "718224865": 17,
+            "718225222": 28,
+            "718225249": 12,
+            "718225402": 13,
+            "718225446": 4,
+            "718225542": 75,
+            "721271069": 428,
+            "721271071": 558,
+            "721271072": 19,
+            "721271074": 212,
+            "721292777": 1102,
+            "721292778": 781,
+            "721292780": 847,
+            "721292784": 3150,
+            "721292785": 1248,
+            "721293491": 907,
+            "721293607": 2907,
+            "721293721": 1145,
+            "721293795": 391,
+            "721293830": 332,
+            "721293853": 1071,
+            "721293876": 365,
+            "721294344": 123,
+            "722205709": 339,
+            "722205710": 584,
+            "722205711": 1048,
+            "774483510": 2,
+            "774483511": 5,
+            "774483522": 5,
+            "774483523": 5,
+            "774483525": 5,
+            "774483674": 6,
+            "774484317": 5,
+            "774484381": 7,
+            "774484446": 5,
+            "774484451": 7,
+            "774484558": 7,
+            "774484703": 5,
+            "774485231": 6,
+            "774526110": 7,
+            "774526116": 6,
+            "774526117": 7,
+            "774526119": 6,
+            "774526123": 6,
+            "774527311": 8,
+            "774527605": 6,
+            "774527648": 6,
+            "774527701": 6,
+            "774527726": 2,
+            "774527928": 7,
+            "774528238": 6,
+            "774528385": 6,
+            "774595229": 5,
+            "774595233": 5,
+            "774595235": 5,
+            "774595245": 5,
+            "774595265": 6,
+            "774595498": 5,
+            "774595592": 5,
+            "774595658": 6,
+            "774595661": 5,
+            "774595681": 2,
+            "774595768": 5,
+            "774595849": 6,
+            "774595992": 5,
+            "774638769": 5,
+            "774638775": 5,
+            "774638776": 5,
+            "774638787": 5,
+            "774638790": 5,
+            "774640467": 5,
+            "774640649": 6,
+            "774640744": 7,
+            "774640774": 2,
+            "774640778": 5,
+            "774640903": 5,
+            "774641343": 6,
+            "774641495": 5,
+            "774743584": 45,
+            "774743585": 278,
+            "774743588": 46,
+            "774743597": 64,
+            "774743599": 61,
+            "774744125": 259,
+            "774744239": 58,
+            "774744289": 97,
+            "774744303": 17,
+            "774744359": 34,
+            "774744437": 82,
+            "774744485": 35,
+            "774744588": 71,
+            "698931835": 26,
+            "698931841": 9,
+            "698967891": 12,
+            "703309335": 104,
+            "703309337": 13,
+            "703309338": 8,
+            "703309339": 9,
+            "721664212": 78,
+            "721664213": 80,
+            "721664214": 67,
+            "721664215": 904,
+            "721664218": 154,
+            "721664441": 173,
+            "721664471": 20,
+            "748490663": 861,
+            "748490664": 391,
+            "748490665": 604,
+            "748490666": 447,
+            "748490670": 97,
+            "774483698": 6,
+            "774483703": 3,
+            "774483708": 6,
+            "774483710": 7,
+            "774483713": 6,
+            "774526383": 3,
+            "774526384": 6,
+            "774526386": 8,
+            "774526388": 10,
+            "774526400": 7,
+            "774596269": 6,
+            "774596276": 6,
+            "774596278": 6,
+            "774596286": 3,
+            "774596288": 7,
+            "774638806": 6,
+            "774638808": 6,
+            "774638817": 3,
+            "774638819": 5,
+            "774638820": 8,
+            "774743783": 71,
+            "774743787": 55,
+            "774743793": 59,
+            "774743795": 21,
+            "774743796": 184,
+            "787059525": 290,
+            "795891690": 114,
+            "795891692": 9,
+            "795891693": 13,
+            "827128654": 571,
+            "827128661": 665,
+            "827128668": 44,
+            "827128692": 722,
+            "827128694": 1528,
+            "827129002": 172,
+            "827129094": 9,
+            "827129195": 13,
+            "836486633": 23,
+            "836486634": 377,
+            "699588977": 19,
+            "699589035": 23,
+            "699614961": 4,
+            "699692890": 26,
+            "703309606": 12,
+            "703309609": 84,
+            "703309612": 8,
+            "703309614": 12,
+            "725034367": 1499,
+            "725034369": 762,
+            "725034373": 292,
+            "725034374": 484,
+            "725034376": 481,
+            "725034519": 681,
+            "774482625": 3,
+            "774482626": 6,
+            "774482630": 10,
+            "774482642": 8,
+            "774482856": 6,
+            "774525434": 11,
+            "774525436": 7,
+            "774525437": 7,
+            "774525444": 3,
+            "774525456": 8,
+            "774594587": 3,
+            "774594588": 9,
+            "774594596": 9,
+            "774594607": 9,
+            "774594614": 8,
+            "774638086": 8,
+            "774638087": 9,
+            "774638089": 3,
+            "774638093": 6,
+            "774638094": 9,
+            "774742895": 13,
+            "774742899": 104,
+            "774742903": 70,
+            "774742913": 261,
+            "774742914": 65,
+            "615713459": 35,
+            "615713460": 198,
+            "615713463": 16,
+            "615713464": 14,
+            "619268642": 111,
+            "619270201": 18,
+            "619270279": 6,
+            "619270351": 14,
+            "627825432": 9,
+            "627825433": 89,
+            "627825434": 20,
+            "627825435": 9,
+            "642115445": 268,
+            "642115451": 11,
+            "642115452": 22,
+            "672046405": 991,
+            "672046412": 35,
+            "672046413": 30,
+            "860989511": 74,
+            "868809234": 314,
+            "614734247": 2,
+            "614734248": 7,
+            "614734249": 3,
+            "614756325": 2,
+            "615019899": 132,
+            "615019905": 3,
+            "615019906": 8,
+            "615019907": 8,
+            "615273382": 2,
+            "615273383": 9,
+            "615273384": 4,
+            "615273387": 10,
+            "615484884": 4,
+            "615484885": 2,
+            "615484890": 18,
+            "615484891": 4,
+            "619257493": 3,
+            "619257495": 7,
+            "619257496": 3,
+            "619267214": 18,
+            "627815851": 48,
+            "627815853": 3,
+            "627815855": 2,
+            "627815857": 4,
+            "642115447": 37,
+            "642115450": 3,
+            "642115453": 5,
+            "672046407": 6,
+            "672046410": 101,
+            "672046411": 6,
+            "860989515": 12,
+            "868809232": 33,
+            "609458066": 389,
+            "603600511": 8,
+            "590583334": 2,
+            "590583335": 1,
+            "590583337": 2,
+            "590583338": 7,
+            "590583344": 6,
+            "590584396": 2,
+            "590584405": 2,
+            "590584449": 2,
+            "590584450": 2,
+            "590584452": 2,
+            "590442866": 3,
+            "590442867": 2,
+            "590442868": 6,
+            "590442869": 3
+          },
+          "total": 52980,
+          "apkg": 5718,
+          "releases": {
+            "exams-2027": {
+              "release_downloads": 268,
+              "release_pdf_downloads": 45,
+              "release_zip_downloads": 223
+            },
+            "audited-exam-pdfs-round1": {
+              "release_downloads": 240,
+              "release_zip_downloads": 240
+            },
+            "management199-exams": {
+              "release_downloads": 3801,
+              "release_apkg_downloads": 192,
+              "release_pdf_downloads": 3609
+            },
+            "economics396-exams": {
+              "release_downloads": 1923,
+              "release_pdf_downloads": 1788,
+              "release_apkg_downloads": 135
+            },
+            "answer-sheets": {
+              "release_downloads": 3823,
+              "release_pdf_downloads": 3823
+            },
+            "english-exams": {
+              "release_downloads": 7223,
+              "release_pdf_downloads": 7223
+            },
+            "math-exams": {
+              "release_downloads": 19231,
+              "release_apkg_downloads": 1294,
+              "release_pdf_downloads": 17937
+            },
+            "politics-exams": {
+              "release_downloads": 8675,
+              "release_apkg_downloads": 838,
+              "release_pdf_downloads": 7837
+            },
+            "cs408-exams": {
+              "release_downloads": 4932,
+              "release_apkg_downloads": 395,
+              "release_pdf_downloads": 4537
+            },
+            "redbook-2027.10.06": {
+              "release_downloads": 2045,
+              "release_apkg_downloads": 2045
+            },
+            "redbook-2026.10.06": {
+              "release_downloads": 416,
+              "release_apkg_downloads": 416
+            },
+            "v3.0.1": {
+              "release_downloads": 389,
+              "release_apkg_downloads": 389
+            },
+            "v3.0.0": {
+              "release_downloads": 8,
+              "release_apkg_downloads": 8
+            },
+            "v3.0.0-rc.2": {
+              "release_downloads": 6,
+              "release_apkg_downloads": 6
+            }
+          },
+          "reported": {
+            "total": 51680,
+            "apkg": 5717,
+            "releases": {
+              "exams-2027": {
+                "release_downloads": 168,
+                "release_pdf_downloads": 45,
+                "release_zip_downloads": 123
+              },
+              "audited-exam-pdfs-round1": {
+                "release_downloads": 240,
+                "release_zip_downloads": 240
+              },
+              "management199-exams": {
+                "release_downloads": 3770,
+                "release_apkg_downloads": 192,
+                "release_pdf_downloads": 3578
+              },
+              "economics396-exams": {
+                "release_downloads": 1877,
+                "release_pdf_downloads": 1743,
+                "release_apkg_downloads": 134
+              },
+              "answer-sheets": {
+                "release_downloads": 3812,
+                "release_pdf_downloads": 3812
+              },
+              "english-exams": {
+                "release_downloads": 6111,
+                "release_pdf_downloads": 6111
+              },
+              "math-exams": {
+                "release_downloads": 19231,
+                "release_apkg_downloads": 1294,
+                "release_pdf_downloads": 17937
+              },
+              "politics-exams": {
+                "release_downloads": 8675,
+                "release_apkg_downloads": 838,
+                "release_pdf_downloads": 7837
+              },
+              "cs408-exams": {
+                "release_downloads": 4932,
+                "release_apkg_downloads": 395,
+                "release_pdf_downloads": 4537
+              },
+              "redbook-2027.10.06": {
+                "release_downloads": 2045,
+                "release_apkg_downloads": 2045
+              },
+              "redbook-2026.10.06": {
+                "release_downloads": 416,
+                "release_apkg_downloads": 416
+              },
+              "v3.0.1": {
+                "release_downloads": 389,
+                "release_apkg_downloads": 389
+              },
+              "v3.0.0": {
+                "release_downloads": 8,
+                "release_apkg_downloads": 8
+              },
+              "v3.0.0-rc.2": {
+                "release_downloads": 6,
+                "release_apkg_downloads": 6
+              }
+            }
+          }
         }
       },
       "legacy": {
@@ -582017,7 +582555,7 @@
         "count": 229
       },
       "2026-12-21": {
-        "collected_at": "2026-12-21T09:00:44+00:00",
+        "collected_at": "2026-12-21T09:11:54+00:00",
         "count": 234
       }
     }
@@ -582042,9 +582580,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 204,
-          "change": 133,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 206,
+          "change": 135,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -582058,9 +582596,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 204,
-          "change": 104,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 206,
+          "change": 106,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -582086,7 +582624,7 @@
           "day": "2026-12-21",
           "total": 31,
           "change": 19,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -582102,7 +582640,7 @@
           "day": "2026-12-21",
           "total": 31,
           "change": 17,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -582117,18 +582655,18 @@
       "points": [
         {
           "day": "2026-12-21",
-          "total": 4,
-          "change": 4,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 6,
+          "change": 6,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
       "utc_points": [
         {
           "day": "2026-12-21",
-          "total": 4,
-          "change": 4,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 6,
+          "change": 6,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -582143,9 +582681,9 @@
       "points": [
         {
           "day": "2026-12-21",
-          "total": 38,
-          "change": 38,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 39,
+          "change": 39,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -582159,9 +582697,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 38,
-          "change": 31,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 39,
+          "change": 32,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -582290,7 +582828,7 @@
           "day": "2026-12-21",
           "total": 240,
           "change": 3,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -582411,7 +582949,7 @@
           "day": "2026-12-21",
           "total": 240,
           "change": 2,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -582735,9 +583273,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 3186,
-          "change": 53,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 3189,
+          "change": 56,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -583059,9 +583597,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 3186,
-          "change": 42,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 3189,
+          "change": 45,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -583385,9 +583923,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 806,
-          "change": 11,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 807,
+          "change": 12,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -583709,9 +584247,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 806,
-          "change": 9,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 807,
+          "change": 10,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -584037,7 +584575,7 @@
           "day": "2026-12-21",
           "total": 1138,
           "change": 26,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -584361,7 +584899,7 @@
           "day": "2026-12-21",
           "total": 1138,
           "change": 24,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -584687,7 +585225,7 @@
           "day": "2026-12-21",
           "total": 885,
           "change": 33,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -585011,7 +585549,7 @@
           "day": "2026-12-21",
           "total": 885,
           "change": 26,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -585242,7 +585780,7 @@
           "day": "2026-12-21",
           "total": 302,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -585461,7 +585999,7 @@
           "day": "2026-12-21",
           "total": 302,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -585692,7 +586230,7 @@
           "day": "2026-12-21",
           "total": 89,
           "change": 3,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -585911,7 +586449,7 @@
           "day": "2026-12-21",
           "total": 89,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -586142,7 +586680,7 @@
           "day": "2026-12-21",
           "total": 67,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -586361,7 +586899,7 @@
           "day": "2026-12-21",
           "total": 67,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -586592,7 +587130,7 @@
           "day": "2026-12-21",
           "total": 104,
           "change": 2,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -586811,7 +587349,7 @@
           "day": "2026-12-21",
           "total": 104,
           "change": 2,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -587137,7 +587675,7 @@
           "day": "2026-12-21",
           "total": 586,
           "change": 25,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -587461,7 +587999,7 @@
           "day": "2026-12-21",
           "total": 586,
           "change": 6,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -587779,7 +588317,7 @@
           "day": "2026-12-21",
           "total": 584,
           "change": 3,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -588096,7 +588634,7 @@
           "day": "2026-12-21",
           "total": 584,
           "change": 2,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -588420,9 +588958,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 2943,
-          "change": 30,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 2944,
+          "change": 31,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -588744,9 +589282,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 2943,
-          "change": 27,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 2944,
+          "change": 28,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -589070,9 +589608,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 933,
-          "change": 9,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 934,
+          "change": 10,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -589394,9 +589932,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 933,
-          "change": 9,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 934,
+          "change": 10,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -589722,7 +590260,7 @@
           "day": "2026-12-21",
           "total": 1271,
           "change": 15,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -590046,7 +590584,7 @@
           "day": "2026-12-21",
           "total": 1271,
           "change": 15,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -590370,9 +590908,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 1162,
-          "change": 21,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 1163,
+          "change": 22,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -590694,9 +591232,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 1162,
-          "change": 13,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 1163,
+          "change": 14,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -590927,7 +591465,7 @@
           "day": "2026-12-21",
           "total": 283,
           "change": 6,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -591146,7 +591684,7 @@
           "day": "2026-12-21",
           "total": 283,
           "change": 3,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -591377,7 +591915,7 @@
           "day": "2026-12-21",
           "total": 81,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -591596,7 +592134,7 @@
           "day": "2026-12-21",
           "total": 81,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -591827,7 +592365,7 @@
           "day": "2026-12-21",
           "total": 67,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -592046,7 +592584,7 @@
           "day": "2026-12-21",
           "total": 67,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -592277,7 +592815,7 @@
           "day": "2026-12-21",
           "total": 92,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -592496,7 +593034,7 @@
           "day": "2026-12-21",
           "total": 92,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -592822,7 +593360,7 @@
           "day": "2026-12-21",
           "total": 440,
           "change": 11,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -593146,7 +593684,7 @@
           "day": "2026-12-21",
           "total": 440,
           "change": 4,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -593464,7 +594002,7 @@
           "day": "2026-12-21",
           "total": 1048,
           "change": 5,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -593781,7 +594319,7 @@
           "day": "2026-12-21",
           "total": 1048,
           "change": 3,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -594107,7 +594645,7 @@
           "day": "2026-12-21",
           "total": 1096,
           "change": 13,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -594431,7 +594969,7 @@
           "day": "2026-12-21",
           "total": 1096,
           "change": 11,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -594757,7 +595295,7 @@
           "day": "2026-12-21",
           "total": 347,
           "change": 5,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -595081,7 +595619,7 @@
           "day": "2026-12-21",
           "total": 347,
           "change": 5,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -595407,7 +595945,7 @@
           "day": "2026-12-21",
           "total": 408,
           "change": 5,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -595731,7 +596269,7 @@
           "day": "2026-12-21",
           "total": 408,
           "change": 5,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -596057,7 +596595,7 @@
           "day": "2026-12-21",
           "total": 382,
           "change": 10,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -596381,7 +596919,7 @@
           "day": "2026-12-21",
           "total": 382,
           "change": 6,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -596612,7 +597150,7 @@
           "day": "2026-12-21",
           "total": 122,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -596831,7 +597369,7 @@
           "day": "2026-12-21",
           "total": 122,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -597062,7 +597600,7 @@
           "day": "2026-12-21",
           "total": 55,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -597281,7 +597819,7 @@
           "day": "2026-12-21",
           "total": 55,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -597512,7 +598050,7 @@
           "day": "2026-12-21",
           "total": 58,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -597731,7 +598269,7 @@
           "day": "2026-12-21",
           "total": 58,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -597962,7 +598500,7 @@
           "day": "2026-12-21",
           "total": 82,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -598181,7 +598719,7 @@
           "day": "2026-12-21",
           "total": 82,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -598536,7 +599074,7 @@
           "day": "2026-12-21",
           "total": 268,
           "change": 4,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -598888,7 +599426,7 @@
           "day": "2026-12-21",
           "total": 268,
           "change": 3,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -599206,7 +599744,7 @@
           "day": "2026-12-21",
           "total": 339,
           "change": 6,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -599523,7 +600061,7 @@
           "day": "2026-12-21",
           "total": 339,
           "change": 6,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -599841,9 +600379,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 2542,
-          "change": 22,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 2543,
+          "change": 23,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -600158,9 +600696,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 2542,
-          "change": 12,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 2543,
+          "change": 13,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -600478,9 +601016,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 1192,
-          "change": 5,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 1193,
+          "change": 6,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -600795,9 +601333,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 1192,
-          "change": 3,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 1193,
+          "change": 4,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -601115,9 +601653,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 1189,
-          "change": 11,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 1190,
+          "change": 12,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -601432,9 +601970,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 1189,
-          "change": 6,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 1190,
+          "change": 7,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -601752,9 +602290,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 1241,
-          "change": 5,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 1242,
+          "change": 6,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -602069,9 +602607,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 1241,
-          "change": 5,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 1242,
+          "change": 6,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -602302,7 +602840,7 @@
           "day": "2026-12-21",
           "total": 210,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -602521,7 +603059,7 @@
           "day": "2026-12-21",
           "total": 210,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -602752,7 +603290,7 @@
           "day": "2026-12-21",
           "total": 86,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -602971,7 +603509,7 @@
           "day": "2026-12-21",
           "total": 86,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -603202,7 +603740,7 @@
           "day": "2026-12-21",
           "total": 85,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -603421,7 +603959,7 @@
           "day": "2026-12-21",
           "total": 85,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -603652,7 +604190,7 @@
           "day": "2026-12-21",
           "total": 94,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -603871,7 +604409,7 @@
           "day": "2026-12-21",
           "total": 94,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -604236,7 +604774,7 @@
           "day": "2026-12-21",
           "total": 838,
           "change": 5,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -604595,7 +605133,7 @@
           "day": "2026-12-21",
           "total": 838,
           "change": 3,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -604913,7 +605451,7 @@
           "day": "2026-12-21",
           "total": 904,
           "change": 9,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -605230,7 +605768,7 @@
           "day": "2026-12-21",
           "total": 904,
           "change": 3,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -605436,7 +605974,7 @@
           "day": "2026-12-21",
           "total": 290,
           "change": 3,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -605634,7 +606172,7 @@
           "day": "2026-12-21",
           "total": 290,
           "change": 3,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -605944,9 +606482,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 1480,
-          "change": 41,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 1481,
+          "change": 42,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -606254,9 +606792,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 1480,
-          "change": 22,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 1481,
+          "change": 23,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -606565,9 +607103,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 983,
-          "change": 23,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 986,
+          "change": 26,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -606875,9 +607413,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 983,
-          "change": 19,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 986,
+          "change": 22,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -607005,9 +607543,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 396,
-          "change": 12,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 397,
+          "change": 13,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -607126,9 +607664,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 396,
-          "change": 9,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 397,
+          "change": 10,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -607439,7 +607977,7 @@
           "day": "2026-12-21",
           "total": 672,
           "change": 17,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -607749,7 +608287,7 @@
           "day": "2026-12-21",
           "total": 672,
           "change": 9,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -607892,7 +608430,7 @@
           "day": "2026-12-21",
           "total": 216,
           "change": 5,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -608027,7 +608565,7 @@
           "day": "2026-12-21",
           "total": 216,
           "change": 2,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -608339,7 +608877,7 @@
           "day": "2026-12-21",
           "total": 1446,
           "change": 28,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -608649,7 +609187,7 @@
           "day": "2026-12-21",
           "total": 1446,
           "change": 25,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -608958,9 +609496,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 997,
-          "change": 20,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 998,
+          "change": 21,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -609268,9 +609806,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 997,
-          "change": 18,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 998,
+          "change": 19,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -609400,7 +609938,7 @@
           "day": "2026-12-21",
           "total": 399,
           "change": 16,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -609521,7 +610059,7 @@
           "day": "2026-12-21",
           "total": 399,
           "change": 14,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -609832,7 +610370,7 @@
           "day": "2026-12-21",
           "total": 405,
           "change": 11,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -610142,7 +610680,7 @@
           "day": "2026-12-21",
           "total": 405,
           "change": 8,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -610285,7 +610823,7 @@
           "day": "2026-12-21",
           "total": 223,
           "change": 7,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -610420,7 +610958,7 @@
           "day": "2026-12-21",
           "total": 223,
           "change": 5,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -610729,9 +611267,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 1497,
-          "change": 49,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 1499,
+          "change": 51,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -611039,9 +611577,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 1497,
-          "change": 40,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 1499,
+          "change": 42,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -611350,9 +611888,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 480,
-          "change": 15,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 481,
+          "change": 16,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -611660,9 +612198,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 480,
-          "change": 14,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 481,
+          "change": 15,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -611971,9 +612509,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 761,
-          "change": 17,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 762,
+          "change": 18,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -612281,9 +612819,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 761,
-          "change": 10,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 762,
+          "change": 11,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -612592,9 +613130,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 680,
-          "change": 26,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 681,
+          "change": 27,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -612902,9 +613440,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 680,
-          "change": 20,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 681,
+          "change": 21,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -613135,7 +613673,7 @@
           "day": "2026-12-21",
           "total": 293,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -613354,7 +613892,7 @@
           "day": "2026-12-21",
           "total": 293,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -613585,7 +614123,7 @@
           "day": "2026-12-21",
           "total": 140,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -613804,7 +614342,7 @@
           "day": "2026-12-21",
           "total": 140,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -614035,7 +614573,7 @@
           "day": "2026-12-21",
           "total": 100,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -614254,7 +614792,7 @@
           "day": "2026-12-21",
           "total": 100,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -614485,7 +615023,7 @@
           "day": "2026-12-21",
           "total": 97,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -614704,7 +615242,7 @@
           "day": "2026-12-21",
           "total": 97,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -615066,7 +615604,7 @@
           "day": "2026-12-21",
           "total": 395,
           "change": 7,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -615425,7 +615963,7 @@
           "day": "2026-12-21",
           "total": 395,
           "change": 6,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -615736,7 +616274,7 @@
           "day": "2026-12-21",
           "total": 484,
           "change": 13,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -616046,7 +616584,7 @@
           "day": "2026-12-21",
           "total": 484,
           "change": 13,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -616330,7 +616868,7 @@
           "day": "2026-12-21",
           "total": 1389,
           "change": 19,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -616612,7 +617150,7 @@
           "day": "2026-12-21",
           "total": 1389,
           "change": 12,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -616896,7 +617434,7 @@
           "day": "2026-12-21",
           "total": 557,
           "change": 6,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -617178,7 +617716,7 @@
           "day": "2026-12-21",
           "total": 557,
           "change": 5,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -617462,7 +618000,7 @@
           "day": "2026-12-21",
           "total": 549,
           "change": 4,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -617744,7 +618282,7 @@
           "day": "2026-12-21",
           "total": 549,
           "change": 2,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -618028,7 +618566,7 @@
           "day": "2026-12-21",
           "total": 446,
           "change": 3,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -618310,7 +618848,7 @@
           "day": "2026-12-21",
           "total": 446,
           "change": 3,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -618541,7 +619079,7 @@
           "day": "2026-12-21",
           "total": 237,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -618760,7 +619298,7 @@
           "day": "2026-12-21",
           "total": 237,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -618991,7 +619529,7 @@
           "day": "2026-12-21",
           "total": 74,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -619210,7 +619748,7 @@
           "day": "2026-12-21",
           "total": 74,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -619441,7 +619979,7 @@
           "day": "2026-12-21",
           "total": 69,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -619660,7 +620198,7 @@
           "day": "2026-12-21",
           "total": 69,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -619891,7 +620429,7 @@
           "day": "2026-12-21",
           "total": 66,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -620110,7 +620648,7 @@
           "day": "2026-12-21",
           "total": 66,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -620393,7 +620931,7 @@
           "day": "2026-12-21",
           "total": 192,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -620675,7 +621213,7 @@
           "day": "2026-12-21",
           "total": 192,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -620956,9 +621494,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 220,
-          "change": 4,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 222,
+          "change": 6,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -621238,9 +621776,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 220,
-          "change": 3,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 222,
+          "change": 5,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -621526,7 +622064,7 @@
           "day": "2026-12-21",
           "total": 636,
           "change": 7,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -621808,7 +622346,7 @@
           "day": "2026-12-21",
           "total": 636,
           "change": 6,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -622094,7 +622632,7 @@
           "day": "2026-12-21",
           "total": 271,
           "change": 2,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -622376,7 +622914,7 @@
           "day": "2026-12-21",
           "total": 271,
           "change": 2,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -622662,7 +623200,7 @@
           "day": "2026-12-21",
           "total": 269,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -622944,7 +623482,7 @@
           "day": "2026-12-21",
           "total": 269,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -623231,7 +623769,7 @@
           "day": "2026-12-21",
           "total": 276,
           "change": 2,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -623513,7 +624051,7 @@
           "day": "2026-12-21",
           "total": 276,
           "change": 2,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -623744,7 +624282,7 @@
           "day": "2026-12-21",
           "total": 70,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -623963,7 +624501,7 @@
           "day": "2026-12-21",
           "total": 70,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -624194,7 +624732,7 @@
           "day": "2026-12-21",
           "total": 42,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -624413,7 +624951,7 @@
           "day": "2026-12-21",
           "total": 42,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -624644,7 +625182,7 @@
           "day": "2026-12-21",
           "total": 43,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -624863,7 +625401,7 @@
           "day": "2026-12-21",
           "total": 43,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -625094,7 +625632,7 @@
           "day": "2026-12-21",
           "total": 63,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -625313,7 +625851,7 @@
           "day": "2026-12-21",
           "total": 63,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -625599,7 +626137,7 @@
           "day": "2026-12-21",
           "total": 135,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -625881,7 +626419,7 @@
           "day": "2026-12-21",
           "total": 135,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -626164,7 +626702,7 @@
           "day": "2026-12-21",
           "total": 118,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -626446,7 +626984,7 @@
           "day": "2026-12-21",
           "total": 118,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -626730,7 +627268,7 @@
           "day": "2026-12-21",
           "total": 69,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -627005,7 +627543,7 @@
           "day": "2026-12-21",
           "total": 69,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -627289,7 +627827,7 @@
           "day": "2026-12-21",
           "total": 45,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -627571,7 +628109,7 @@
           "day": "2026-12-21",
           "total": 45,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -627855,7 +628393,7 @@
           "day": "2026-12-21",
           "total": 48,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -628130,7 +628668,7 @@
           "day": "2026-12-21",
           "total": 48,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -628413,7 +628951,7 @@
           "day": "2026-12-21",
           "total": 41,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -628695,7 +629233,7 @@
           "day": "2026-12-21",
           "total": 41,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -628979,7 +629517,7 @@
           "day": "2026-12-21",
           "total": 54,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -629254,7 +629792,7 @@
           "day": "2026-12-21",
           "total": 54,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -629537,7 +630075,7 @@
           "day": "2026-12-21",
           "total": 311,
           "change": 3,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -629819,7 +630357,7 @@
           "day": "2026-12-21",
           "total": 311,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -630102,7 +630640,7 @@
           "day": "2026-12-21",
           "total": 141,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -630384,7 +630922,7 @@
           "day": "2026-12-21",
           "total": 141,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -630667,7 +631205,7 @@
           "day": "2026-12-21",
           "total": 306,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -630949,7 +631487,7 @@
           "day": "2026-12-21",
           "total": 306,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -631232,7 +631770,7 @@
           "day": "2026-12-21",
           "total": 133,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -631514,7 +632052,7 @@
           "day": "2026-12-21",
           "total": 133,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -631797,7 +632335,7 @@
           "day": "2026-12-21",
           "total": 191,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -632079,7 +632617,7 @@
           "day": "2026-12-21",
           "total": 191,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -632362,7 +632900,7 @@
           "day": "2026-12-21",
           "total": 51,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -632644,7 +633182,7 @@
           "day": "2026-12-21",
           "total": 51,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -632927,7 +633465,7 @@
           "day": "2026-12-21",
           "total": 31,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -633209,7 +633747,7 @@
           "day": "2026-12-21",
           "total": 31,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -633492,7 +634030,7 @@
           "day": "2026-12-21",
           "total": 46,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -633774,7 +634312,7 @@
           "day": "2026-12-21",
           "total": 46,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -634057,7 +634595,7 @@
           "day": "2026-12-21",
           "total": 33,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -634339,7 +634877,7 @@
           "day": "2026-12-21",
           "total": 33,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -634622,7 +635160,7 @@
           "day": "2026-12-21",
           "total": 42,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -634904,7 +635442,7 @@
           "day": "2026-12-21",
           "total": 42,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -635187,7 +635725,7 @@
           "day": "2026-12-21",
           "total": 32,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -635469,7 +636007,7 @@
           "day": "2026-12-21",
           "total": 32,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -635752,7 +636290,7 @@
           "day": "2026-12-21",
           "total": 43,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -636034,7 +636572,7 @@
           "day": "2026-12-21",
           "total": 43,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -636317,7 +636855,7 @@
           "day": "2026-12-21",
           "total": 32,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -636599,7 +637137,7 @@
           "day": "2026-12-21",
           "total": 32,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -636882,7 +637420,7 @@
           "day": "2026-12-21",
           "total": 132,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -637164,7 +637702,7 @@
           "day": "2026-12-21",
           "total": 132,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -637447,7 +637985,7 @@
           "day": "2026-12-21",
           "total": 78,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -637729,7 +638267,7 @@
           "day": "2026-12-21",
           "total": 78,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -638012,7 +638550,7 @@
           "day": "2026-12-21",
           "total": 330,
           "change": 5,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -638294,7 +638832,7 @@
           "day": "2026-12-21",
           "total": 330,
           "change": 2,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -638577,7 +639115,7 @@
           "day": "2026-12-21",
           "total": 165,
           "change": 3,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -638859,7 +639397,7 @@
           "day": "2026-12-21",
           "total": 165,
           "change": 3,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -639143,7 +639681,7 @@
           "day": "2026-12-21",
           "total": 65,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -639418,7 +639956,7 @@
           "day": "2026-12-21",
           "total": 65,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -639701,7 +640239,7 @@
           "day": "2026-12-21",
           "total": 736,
           "change": 4,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -639983,7 +640521,7 @@
           "day": "2026-12-21",
           "total": 736,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -640266,7 +640804,7 @@
           "day": "2026-12-21",
           "total": 280,
           "change": 3,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -640548,7 +641086,7 @@
           "day": "2026-12-21",
           "total": 280,
           "change": 3,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -640831,7 +641369,7 @@
           "day": "2026-12-21",
           "total": 42,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -641113,7 +641651,7 @@
           "day": "2026-12-21",
           "total": 42,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -641396,7 +641934,7 @@
           "day": "2026-12-21",
           "total": 33,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -641678,7 +642216,7 @@
           "day": "2026-12-21",
           "total": 33,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -641961,7 +642499,7 @@
           "day": "2026-12-21",
           "total": 129,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -642243,7 +642781,7 @@
           "day": "2026-12-21",
           "total": 129,
           "change": 1,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -642526,7 +643064,7 @@
           "day": "2026-12-21",
           "total": 86,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -642808,7 +643346,7 @@
           "day": "2026-12-21",
           "total": 86,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -643091,7 +643629,7 @@
           "day": "2026-12-21",
           "total": 98,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -643373,7 +643911,7 @@
           "day": "2026-12-21",
           "total": 98,
           "change": 0,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -643737,9 +644275,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 2043,
-          "change": 27,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 2045,
+          "change": 29,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -644096,9 +644634,9 @@
         },
         {
           "day": "2026-12-21",
-          "total": 2043,
-          "change": 14,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "total": 2045,
+          "change": 16,
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -644467,7 +645005,7 @@
           "day": "2026-12-21",
           "total": 416,
           "change": 5,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -644826,7 +645364,7 @@
           "day": "2026-12-21",
           "total": 416,
           "change": 2,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
@@ -645186,7 +645724,7 @@
           "day": "2026-12-21",
           "total": 389,
           "change": 8,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ],
@@ -645545,7 +646083,7 @@
           "day": "2026-12-21",
           "total": 389,
           "change": 7,
-          "sampled_at": "2026-12-21T09:00:44+00:00",
+          "sampled_at": "2026-12-21T09:11:54+00:00",
           "partial": true
         }
       ]
