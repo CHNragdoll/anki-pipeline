@@ -38,7 +38,8 @@
 | [school-specific-b4-answer-sheet-collection.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/answer-sheets/school-specific-b4-answer-sheet-collection.pdf) | 461689 | `1c228489889bcbcaf3d383a531c92cbd006c17f9847169eddb40c1c7f9788745` |
 | [2027-math-politics-english.zip](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-math-politics-english.zip) | 9610050 | `da969ab09e6b2dfc15a27a3071f04a88e49d41199c5a2b2bdb5941fb8260495c` |
 | [2027-math-errata.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-math-errata.pdf) | 278363 | `550c9fd200539526561bb2c1fc7f6bbf391c5bceff12735a66278f684a358b9d` |
-| [2027-199.zip](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-199.zip) | 2268188 | `430e45361922c97575f212cfb5043194df48ee0912d436c043013dfe74a67a86` |
+| [2027-199.zip](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-199.zip) | 2328071 | `d03b30895045316a5d8531b58ec858be2405531ebd9f053a3ff79b2a5ec8fe88` |
+| [2027-199-errata.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-199-errata.pdf) | 75623 | `1961f5039d7c46a5310101934cead4354ca65a176c1591049410407302205116` |
 | [audited-exam-pdfs-round1.zip](https://github.com/CHNragdoll/anki-pipeline/releases/download/audited-exam-pdfs-round1/audited-exam-pdfs-round1.zip) | 238600709 | `974358b0725d868432ccb5b53b5ec940255f4a4f141e23e940d011248f49c2e4` |
 | [2027-cs408-syllabus.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/cs408-exams/2027-cs408-syllabus.pdf) | 363897 | `fb547109c897ab06f6069a9b03e177491a9176fe204bcb8d140c66823c219603` |
 | [all-cs408-answer-details.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/cs408-exams/all-cs408-answer-details.pdf) | 24312171 | `acf2b556d7a252b79fdfb3f078eb83926f1abad9eed1fb2dc86a94f7d54510e1` |
