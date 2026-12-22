@@ -15,7 +15,7 @@
   <a href="https://github.com/CHNragdoll/anki-pipeline/stargazers"><img src="https://img.shields.io/github/stars/CHNragdoll/anki-pipeline?style=flat&amp;label=Stars" alt="GitHub Stars"></a>
   <a href="https://github.com/CHNragdoll/anki-pipeline/forks"><img src="https://img.shields.io/github/forks/CHNragdoll/anki-pipeline?style=flat&amp;label=Forks" alt="GitHub Forks"></a>
   <a href="https://github.com/CHNragdoll/anki-pipeline/issues"><img src="https://img.shields.io/github/issues/CHNragdoll/anki-pipeline?style=flat&amp;label=Issues" alt="开放 Issues"></a>
-  <a href="https://chnragdoll.github.io/anki-pipeline/analystic/#download-history"><img src="https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/downloads.svg" alt="Downloads"></a>
+  <a href="#项目数据"><img src="https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/downloads.svg" alt="Downloads"></a>
 </p>
 
 <p align="center">
@@ -253,8 +253,6 @@ A4 打印版，含逐句手译、阅读真题与答题复盘、年度阅读分�
 
 ## 项目数据
 
-[下载量趋势、每日变化和附件版本历史](https://chnragdoll.github.io/anki-pipeline/analystic/#download-history)
-
 [Star 记录 macOS 源码与构建说明](apps/star-roster/README.md) · 在 Mac 上查看项目统计、Star／Fork 记录和本地 Git 历史。
 
 下图统计当前下载表中的正式卡包。卡数包含说明与查阅卡，跨书、跨年份可能重复；数学一、二、三分包统计；不将英语例句当作试题相加。
@@ -277,9 +275,7 @@ A4 打印版，含逐句手译、阅读真题与答题复盘、年度阅读分�
 
 ### 每日访客与克隆
 
-[打开完整交互统计页](https://chnragdoll.github.io/anki-pipeline/analystic/)
-
-README 图上直接标注数值；交互统计页支持悬停、点按固定、键盘查看、时间范围筛选和逐日数据表。GitHub README 以图片展示，无法直接运行交互脚本。
+下图展示每日访客与克隆数据。
 
 <picture>
   <source media="(max-width: 640px)" srcset="https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/traffic-mobile.svg">
@@ -300,7 +296,7 @@ README 图上直接标注数值；交互统计页支持悬停、点按固定、�
 
 ### 仓库维护热力图
 
-[![本仓库默认分支近一年的每日提交热力图](https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/maintenance.svg)](https://chnragdoll.github.io/anki-pipeline/analystic/#maintenance)
+![本仓库默认分支近一年的每日提交热力图](https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/maintenance.svg)
 
 按本仓库默认分支的提交者日期（UTC）统计，包含合并提交，不混入账号其他仓库的贡献。交互页可悬停、点按日期查看每日提交数，支持近一年／90天／30天切换。
 
