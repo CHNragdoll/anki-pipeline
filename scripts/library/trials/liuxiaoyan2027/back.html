@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><link href="_study_d25797c12f1f87a53bd7412822229ba9fb85f03790652cda989e41d85a5ce319.css" rel="stylesheet"/></head><body class="card"><main class="vocab-card vocab-front" lang="en">
+<div class="card-heading"><div class="card-meta">Unit 9 ➫ Lesson 34 ➫ 4<script>// 2027 admissions: first exam begins 2026-12-19 08:30 Beijing time.
+// This fixed helper can also travel in Meta when Anki retains an older model.
+(function () {
+  var target = Date.parse("2026-12-19T08:30:00+08:00");
+  var styleId = "anki-exam-countdown-layout-v2";
+  // Keep the upgrade self-contained in retained models. The countdown belongs
+  // to the card content, after its translated examples, rather than the window.
+  var layoutCss = [
+    // The client owns its reviewer shell and scrolling. In AnkiDroid #qa can
+    // be nested inside #content; a zero flex basis there collapses the card.
+    '.anki-countdown-content{box-sizing:border-box;display:block;flex:none;min-width:0;min-height:0;height:auto;width:100%;max-width:100%;overflow:visible}',
+    '.anki-countdown-content .exam-countdown{position:static!important;inset:auto!important;z-index:auto!important;transform:none!important;box-sizing:border-box;width:fit-content!important;max-width:100%!important;margin:.35rem 0 0 auto!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:var(--pink,#b51c83);font-size:.8rem;line-height:1.6;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;pointer-events:none}'
+  ].join('\n');
+  function stop() {
+    if (window.__ankiExamTimer) clearInterval(window.__ankiExamTimer);
+    window.__ankiExamTimer = null;
+  }
+  function ownsHost(state) {
+    return state && window.__ankiExamCountdownState === state
+      && document.documentElement.contains(state.host)
+      && state.content.parentElement === state.host && state.footer.parentElement === state.footerHost
+      && state.content.contains(state.footer);
+  }
+  function release(state) {
+    if (!state) return;
+    if (state.observer) state.observer.disconnect();
+    if (window.__ankiExamCountdownState !== state) return;
+    clearInterval(state.timer);
+    var activeFooter = document.querySelector('.exam-countdown');
+    // A retained model may have replaced our interval. Clear that old timer
+    // when no other note owns a footer, while leaving a foreign timer alone.
+    if (window.__ankiExamTimer === state.timer || !activeFooter || activeFooter === state.footer) stop();
+    // Remove our countdown before unwrapping, including a plain-card fallback
+    // whose footerHost is the content wrapper itself.
+    if (state.footer.parentElement === state.footerHost) state.footer.remove();
+    if (state.content.parentElement === state.host) {
+      while (state.content.firstChild) state.host.insertBefore(state.content.firstChild, state.content);
+      state.content.remove();
+    }
+    // Older helpers may have taken over the document layout. Release only
+    // the classes they owned when upgrading a still-mounted card.
+    (state.classes || []).forEach(function (item) {
+      if (!item.present) item.node.classList.remove(item.name);
+    });
+    if (document.getElementById(styleId) === state.style) {
+      if (state.styleText === null) state.style.remove();
+      else state.style.textContent = state.styleText;
+    }
+    window.__ankiExamCountdownState = null;
+  }
+  function mount() {
+    var previous = window.__ankiExamCountdownState;
+    if (previous && (!ownsHost(previous) || previous.layoutVersion !== 3)) release(previous);
+    stop();
+    var state = window.__ankiExamCountdownState;
+    var host = document.getElementById('qa') || document.getElementById('content') || document.body;
+    if (!host) return;
+    var style = document.getElementById(styleId);
+    var styleText = style ? style.textContent : null;
+    if (!style) {
+      style = document.createElement('style');
+      style.id = styleId;
+      (document.head || document.body).appendChild(style);
+    }
+    style.textContent = layoutCss;
+    var content = null;
+    Array.from(host.children).some(function (node) {
+      if (node.classList.contains('anki-countdown-content')) { content = node; return true; }
+      return false;
+    });
+    if (!content) {
+      content = document.createElement('div');
+      content.className = 'anki-countdown-content';
+      // Anki iterates a live script collection. Keep the field helper before
+      // the trailing card initializer when its containing card is wrapped.
+      host.insertBefore(content, host.firstChild);
+    }
+    var footer = host.querySelector('.exam-countdown') || document.querySelector('.exam-countdown');
+    if (!footer) {
+      footer = document.createElement('div');
+      footer.className = 'exam-countdown';
+    }
+    footer.setAttribute('role', 'timer');
+    footer.setAttribute('aria-live', 'off');
+    footer.title = '2027 考研初试：2026年12月19日 08:30（北京时间）';
+    document.querySelectorAll('.exam-countdown').forEach(function (node) {
+      if (node !== footer) node.remove();
+    });
+    Array.from(host.childNodes).forEach(function (node) {
+      if (node === content || node === footer || /^(SCRIPT|STYLE|LINK)$/.test(node.nodeName)) return;
+      content.appendChild(node);
+    });
+    var footerHost = content.querySelector('.examples-section') || content.querySelector('.vocab-back')
+      || content.querySelector('.vocab-front') || content;
+    footerHost.appendChild(footer);
+    if (!state) {
+      state = { host: host, content: content, footer: footer, footerHost: footerHost, style: style,
+                styleText: styleText, layoutVersion: 3, timer: null, observer: null, observing: false };
+      window.__ankiExamCountdownState = state;
+      // This lifecycle is independent of either timer: it still runs when the
+      // retained model replaced our interval or the target has already passed.
+      state.observer = new MutationObserver(function () {
+        if (window.__ankiExamCountdownState !== state) { state.observer.disconnect(); return; }
+        if (!ownsHost(state)) { release(state); return; }
+      });
+    }
+    if (!state.observing) {
+      state.observer.observe(document.body, { childList: true, subtree: true });
+      state.observing = true;
+    }
+    function render() {
+      var seconds = Math.max(0, Math.ceil((target - Date.now()) / 1000));
+      if (!seconds) { footer.textContent = '2027 考研初试已开始'; return false; }
+      footer.textContent = '2027 考研倒计时：' + Math.floor(seconds / 86400) + '天 '
+        + String(Math.floor(seconds % 86400 / 3600)).padStart(2, '0') + '时 '
+        + String(Math.floor(seconds % 3600 / 60)).padStart(2, '0') + '分 '
+        + String(seconds % 60).padStart(2, '0') + '秒';
+      return true;
+    }
+    if (render()) {
+      var timer = setInterval(function () {
+        if (!ownsHost(state)) { release(state); return; }
+        if (document.querySelector('.exam-countdown') !== footer || !render()) {
+          clearInterval(timer);
+          if (window.__ankiExamTimer === timer) window.__ankiExamTimer = null;
+        }
+      }, 1000);
+      state.timer = timer;
+      window.__ankiExamTimer = timer;
+    }
+  }
+  window.__ankiExamCountdownMount = mount;
+  window.__ankiExamCountdownCleanup = function () {
+    var state = window.__ankiExamCountdownState;
+    if (ownsHost(state)) {
+      stop();
+      state.observer.disconnect();
+      state.observing = false;
+    }
+    else release(state);
+  };
+  window.__ankiExamCountdownResume = function () {
+    var state = window.__ankiExamCountdownState;
+    if (ownsHost(state)) mount();
+    else release(state);
+  };
+  if (!window.__ankiExamCountdownLifecycleBound) {
+    window.__ankiExamCountdownLifecycleBound = true;
+    window.addEventListener('pagehide', function () { window.__ankiExamCountdownCleanup(); });
+    window.addEventListener('pageshow', function () { window.__ankiExamCountdownResume(); });
+  }
+  if (document.readyState === 'loading') {
+    var pendingHost = document.getElementById('qa') || document.getElementById('content') || document.body;
+    window.__ankiExamCountdownPending = {
+      host: pendingHost, anchor: pendingHost && (pendingHost.querySelector('.vocab-card') || pendingHost.firstElementChild)
+    };
+    if (!window.__ankiExamCountdownReadyBound) {
+      window.__ankiExamCountdownReadyBound = true;
+      document.addEventListener('DOMContentLoaded', function () {
+        window.__ankiExamCountdownReadyBound = false;
+        var pending = window.__ankiExamCountdownPending;
+        window.__ankiExamCountdownPending = null;
+        if (!pending || !pending.host || !document.documentElement.contains(pending.host)
+            || pending.anchor && !pending.host.contains(pending.anchor)) return;
+        window.__ankiExamCountdownMount();
+      }, { once: true });
+    }
+  } else mount();
+})();
+</script></div></div>
+<div class="front-box">
+<div class="center-container">
+<div class="word-wrapper">
+<h1 class="word">object</h1>
+<a aria-label="在欧路词典查找单词" class="dictionary-link" href="#" title="在欧路词典查找单词"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7" viewbox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m15.5 15.5 5 5"></path></svg></a>
+</div>
+<div class="phonetic-line">/ˈɑːbdʒɪkt/</div>
+<div aria-label="录音发音" class="audio-line recorded-audio"><div class="dictionary-word-audio" data-default-source="oxford"><label class="dictionary-audio-setting">发音 <select aria-label="选择全局发音来源" class="dictionary-audio-source"><option value="oxford">牛津</option><option value="webster">韦氏</option></select></label><button aria-label="播放单词发音" class="preview-word-play replay-button" title="播放单词发音" type="button"><svg aria-hidden="true" viewbox="0 0 64 64"><circle cx="32" cy="32" fill="none" r="29" stroke="currentColor" stroke-width="1"></circle><path d="M20 13L56 32L20 51Z" fill="currentColor"></path></svg></button><audio data-dictionary-source="oxford" hidden="" preload="none" src="dict_oxford_abf562a8754903c25f1c9951b63d022bfd60263536781b66dfe2e69732fe33b6.mp3"></audio><audio data-dictionary-source="oxford" hidden="" preload="none" src="dict_oxford_9130fca3d0e564968f744fc48b4cfd2ebb8ed399b3b8388699f2d9d75feed58a.mp3"></audio><audio data-dictionary-source="oxford" hidden="" preload="none" src="dict_oxford_c8e72aa8eb826a3acd2d669fe13f8d3d1487ac21b948315db17e13dab592fc5b.mp3"></audio><audio data-dictionary-source="oxford" hidden="" preload="none" src="dict_oxford_a45ddd376f90d69cbb4c9b6e0701005e123f4b3ef6ea959b65aa1d2bab2f692f.mp3"></audio><audio data-dictionary-source="oxford" hidden="" preload="none" src="dict_oxford_a672d20d0529b8c0d64186d730291e8540c0690a2dbc83d353e50ad6214ccd07.mp3"></audio><audio data-dictionary-source="oxford" hidden="" preload="none" src="dict_oxford_e40fbda7b39867b66a6a54155be9d2cb9931015b824b5f280b8aebc4986e3f27.mp3"></audio><audio data-dictionary-source="webster" hidden="" preload="none" src="dict_webster_2580452a60dff741103c097c401597cbf6c3107defae8a89269dac1261bde180.mp3"></audio><audio data-dictionary-source="webster" hidden="" preload="none" src="dict_webster_a59fd3d60bd3e4ed01c20bffac8d0ba7e4c65f2b43db29cd93a2f70b60b57509.mp3"></audio><audio data-dictionary-source="webster" hidden="" preload="none" src="dict_webster_a872d4d95b2fc9363998ef70fa111823b76ade8f43720d9950e0c5d87e3c6330.mp3"></audio><span class="word-audio-status" role="status"></span></div></div>
+</div>
+</div>
+</main>
+<script src="_study_deb2a18520702454420553b7ef1b8a4d8f0ebaa6aeb4094857211b4143abe065.js"></script>
+<hr id="answer"/>
+<div class="vocab-card vocab-back">
+<div class="meaning-section">
+<section class="field-callout primary-definition"><h2 class="field-title">核心释义</h2><div class="field-content"><style>.primary-definition>.field-title{display:none}.meaning-section>.field-callout{padding:.55rem 0}.meaning-section>.primary-definition{padding-bottom:.25rem}.meaning-section>.level-section{padding:.5rem 0}.primary-definition .sense-row{grid-template-columns:max-content minmax(0,1fr);column-gap:.5rem}</style><section aria-label="考研真题词频" class="exam-frequency" data-corpus-papers="44" data-matched-sentences="28" data-occurrences="28" data-paper-count="11" data-rule="occurrence-bands.v1" data-schema="kaoyan-frequency.v1" data-stars="3.5" style="margin:0 0 .55rem;padding:0 0 .55rem;border-bottom:1px solid var(--line,#dce4ef);font-size:.9rem;font-weight:400;line-height:1.6"><h3 class="field-title" style="color:var(--secondary,#47566c)">真题词频</h3><div class="frequency-summary" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.55rem 1rem"><span class="frequency-count" style="display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:.3rem .65rem;min-width:0"><strong style="color:var(--ink,#202b3c);font-size:1rem;font-weight:600;font-variant-numeric:tabular-nums">28 次</strong><span class="frequency-coverage" style="color:var(--muted,#63718a);font-size:.8rem">覆盖 11 / 44 套</span></span><span aria-label="3.5 / 5 星" class="frequency-rating" role="img" style="display:inline-flex;align-items:center;gap:.15rem;max-width:100%" title="按本库真题原文的出现次数分档；含原词和词典明确列出的词形，不含派生词。"><svg aria-hidden="true" class="frequency-star" style="display:block;flex:none;width:1.1rem;height:1.1rem" viewbox="0 0 24 24"><path class="frequency-star-track" d="M12 2l3.09 6.26L22 9.54l-5 4.87 1.18 6.88L12 18.04l-6.18 3.25L7 14.41 2 9.54l6.91-1.01z" style="fill:var(--line,#dce4ef)"></path><svg class="frequency-star-fill" height="100%" preserveaspectratio="xMinYMid meet" style="overflow:hidden" viewbox="0 0 24 24" width="100%"><path d="M12 2l3.09 6.26L22 9.54l-5 4.87 1.18 6.88L12 18.04l-6.18 3.25L7 14.41 2 9.54l6.91-1.01z" style="fill:#ad7918"></path></svg></svg><svg aria-hidden="true" class="frequency-star" style="display:block;flex:none;width:1.1rem;height:1.1rem" viewbox="0 0 24 24"><path class="frequency-star-track" d="M12 2l3.09 6.26L22 9.54l-5 4.87 1.18 6.88L12 18.04l-6.18 3.25L7 14.41 2 9.54l6.91-1.01z" style="fill:var(--line,#dce4ef)"></path><svg class="frequency-star-fill" height="100%" preserveaspectratio="xMinYMid meet" style="overflow:hidden" viewbox="0 0 24 24" width="100%"><path d="M12 2l3.09 6.26L22 9.54l-5 4.87 1.18 6.88L12 18.04l-6.18 3.25L7 14.41 2 9.54l6.91-1.01z" style="fill:#ad7918"></path></svg></svg><svg aria-hidden="true" class="frequency-star" style="display:block;flex:none;width:1.1rem;height:1.1rem" viewbox="0 0 24 24"><path class="frequency-star-track" d="M12 2l3.09 6.26L22 9.54l-5 4.87 1.18 6.88L12 18.04l-6.18 3.25L7 14.41 2 9.54l6.91-1.01z" style="fill:var(--line,#dce4ef)"></path><svg class="frequency-star-fill" height="100%" preserveaspectratio="xMinYMid meet" style="overflow:hidden" viewbox="0 0 24 24" width="100%"><path d="M12 2l3.09 6.26L22 9.54l-5 4.87 1.18 6.88L12 18.04l-6.18 3.25L7 14.41 2 9.54l6.91-1.01z" style="fill:#ad7918"></path></svg></svg><svg aria-hidden="true" class="frequency-star" style="display:block;flex:none;width:1.1rem;height:1.1rem" viewbox="0 0 24 24"><path class="frequency-star-track" d="M12 2l3.09 6.26L22 9.54l-5 4.87 1.18 6.88L12 18.04l-6.18 3.25L7 14.41 2 9.54l6.91-1.01z" style="fill:var(--line,#dce4ef)"></path><svg class="frequency-star-fill" height="100%" preserveaspectratio="xMinYMid meet" style="overflow:hidden" viewbox="0 0 12 24" width="50%"><path d="M12 2l3.09 6.26L22 9.54l-5 4.87 1.18 6.88L12 18.04l-6.18 3.25L7 14.41 2 9.54l6.91-1.01z" style="fill:#ad7918"></path></svg></svg><svg aria-hidden="true" class="frequency-star" style="display:block;flex:none;width:1.1rem;height:1.1rem" viewbox="0 0 24 24"><path class="frequency-star-track" d="M12 2l3.09 6.26L22 9.54l-5 4.87 1.18 6.88L12 18.04l-6.18 3.25L7 14.41 2 9.54l6.91-1.01z" style="fill:var(--line,#dce4ef)"></path></svg><span class="frequency-score" style="margin-left:.4rem;color:var(--muted,#63718a);font-size:.8rem;font-variant-numeric:tabular-nums;white-space:nowrap">3.5 / 5</span></span></div></section><h3 class="field-title frequency-definition-title" style="color:var(--blue,#215fbb)">牛津释义</h3><div class="dictionary-definition" data-dictionary="oxford"><div class="sense-row"><span class="sense-pos">n.</span><span class="sense-text">物体；物品；东西</span></div><div class="sense-row"><span class="sense-pos">n.</span><span class="sense-text">（极欲得到、研究、注意等的）对象</span></div><div class="sense-row"><span class="sense-pos">n.</span><span class="sense-text">宗旨；目的；目标</span></div><div class="sense-row"><span class="sense-pos">n.</span><span class="sense-text">宾语（包括直接宾语、间接宾语）</span></div><div class="sense-row"><span class="sense-pos">v.</span><span class="sense-text">不同意；不赞成；反对</span></div><div class="sense-row"><span class="sense-pos">v.</span><span class="sense-text">提出…作为反对的理由；抗辩说</span></div></div><section aria-label="词根词缀与词源" class="etymology-section" data-renderer="cigen-original-viewer.v1" data-schema="cigen-etymology.v1" data-source="cigen" style="margin:.55rem 0 0;min-width:0"><div class="etymology-entry" data-entry-id="53596" data-headword="object" data-html-sha256="69070ccddfd5b136f01980fe8413a27e7f15f24f5a42a658197e3fdc5fc78b81"><iframe class="etymology-source-frame" sandbox="allow-scripts allow-top-navigation-by-user-activation allow-top-navigation-to-custom-protocols" scrolling="no" srcdoc="&lt;!doctype html&gt;&lt;html lang=&quot;zh-CN&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;&gt;&lt;title&gt;object&lt;/title&gt;&lt;style&gt;html,body{height:auto!important;min-height:0!important}body{display:flow-root;margin:0;padding:20px 30px 24px;background:white;color:#202b39;font:16px/1.6 -apple-system,BlinkMacSystemFont,sans-serif;overflow-wrap:anywhere}.etymology{line-height:1.6!important}img{max-width:100%}a{color:#2863a7}.nameBox,.treePartCon{cursor:pointer}@media(max-width:600px){body{padding:18px}}&lt;/style&gt;&lt;style&gt;
+.etymology{
+    line-height: 1;
+    padding-bottom: 1.5em;
+}
+.etymology img {
+    vertical-align: middle;
+}
+
+.etymology ul,
+.etymology li {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.etymology i {
+    font-style: normal;
+}
+.treePart .line,
+.sentenceInfo .sentence .exp,
+.sameRoot .nameBox .name,
+.sentenceInfo .sentence .line {
+    margin: 0;
+    padding: 0;
+}
+.wordDetail {
+    padding: 6px 20px 16px 20px;
+}
+
+.ulDetail {
+    display: flex;
+}
+
+.cutUpLine {
+    width: 100%;
+    height: 8px;
+    background: #F8F8F8;
+}
+.wordSection {
+    margin-top: 1.5em;
+}
+.wordDetail .wordParam {
+    color: #696969;
+    margin-bottom: 1em;
+}
+
+.wordDetail .wordParam li {
+    margin-right: 20px;
+    display: flex;
+    align-items: center;
+}
+
+.wordDetail .wordParam .arrow {
+    border-top: 1px solid #696969;
+    border-right: 1px solid #696969;
+    transform: rotate(45deg);
+    width: 5px;
+    height: 5px;
+    display: block;
+    margin-left: 4px;
+}
+
+.wordDetail .wordTag {
+    font-size: 13px;
+    color: #8F8F8F;
+
+}
+.wordDetail .wordTag li {
+    margin-right:5px;
+}
+.wordDetail .wordTag li i {
+    margin: 0 3px;
+}
+
+.wordDetail .wordTag li:last-child i {
+    display: none;
+}
+.sectionHead {
+    display: flex;
+    align-items: center;
+    margin-bottom: 1em;
+}
+.sectionHeadDict{
+    display: flex;
+    align-items: center;
+}
+.sectionCont.sectionContDict{
+    margin-top:20px;
+}
+.sectionHeadDict .title,
+.sectionHead .title {
+    color: #333333;
+    flex: 1;
+    font-weight: bold;
+}
+.sectionHeadDict .togArrow,
+.sectionHead .togArrow {
+    border-bottom: 1px solid #979797;
+    border-right: 1px solid #979797;
+    transform: rotate(226deg);
+    width: 6px;
+    height: 6px;
+    display: block;
+
+}
+.activeArrow{
+    transform: rotate(45deg) !important;
+}
+.sectionCont .minCont {
+    margin-bottom: 10px;
+}
+
+.sectionCont .minCont .light {
+    color: #A0A4B1;
+    margin-right:10px;
+}
+
+.sectionCont .minCont .weight {
+    color: #302A3D;
+}
+.treePart {
+    position: relative;
+    width: fit-content;
+    display: flex;
+    flex-direction: column;
+}
+.treePart:first-child .smLine{
+    display: none;
+}
+.treePart:last-child .smLine img{
+    display: none;
+}
+.treePart:last-child .smLine{
+    height: 32px;
+    margin: -6px 12px -14px 6px;
+}
+.treePartCon{
+    display: flex;
+    align-items: center;
+}
+.treePart .smLine {
+    width: 1px;
+    height: 25px;
+    border-left: 1px dashed#E6E6E6;
+    box-sizing: border-box;
+    margin: -6px 12px -6px 6px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+}
+.treePart .smLine .smLineIcon{
+    width:9px;
+    height:9px;
+    margin-bottom: 0;
+    position: relative;
+    left:-0.5px;
+    max-width: fit-content;
+    max-width: -webkit-fit-content;
+}
+
+.treePart .part {
+    color: #333333;
+    width:fit-content;
+    margin:0 auto;
+}
+.treePartCon img,
+.treePart .part .rootWord,
+.treePart .part .affixWord{
+    margin-top: 5px;
+    margin-bottom: 5px;
+}
+
+.treePart .part .rootWord {
+    padding: 6px 10px;
+    background: #EFF3F9;
+    border-radius: 5px;
+    display: inline-block;
+}
+
+.treePart .part .affixWord {
+    padding: 6px 10px;
+    background: #F8F8F8;
+    border-radius: 5px;
+    display: inline-block;
+}
+
+.part .add {
+    margin: 0 3px;
+}
+
+.treePart .line {
+    position: relative;
+    margin: 8px 0 16px 0;
+    display: grid;
+}
+
+.rootAffixLi span,
+.line span {
+    display: inline-block;
+}
+.cutUpDashed {
+    border: 1px dashed#E6E6E6;
+    margin: 0.8em 0;
+}
+.etymasDom .rootAffixUl {
+    padding-bottom: 5px;
+}
+.rootAffixUl .rootAffixLi {
+    margin-bottom: 0.7em;
+    display: flex;
+    position: relative;
+}
+.rootAffixUl .rootAffixLi:last-child{
+    margin-bottom: 0;
+}
+
+.rootAffixLi .prefix {
+    color: #8F8F8F;
+    background: #EEEEEE;
+    border-radius: 3px;
+    padding: 2px 4px;
+    margin-right: 8px;
+    place-self: flex-start;
+    font-size:0.7em;
+    position: relative;
+    top: 2px;
+
+}
+
+.rootAffixLi .preCont {
+    color: #333333;
+    line-height: 1.2;
+    flex: 1;
+}
+
+.expandIcon {
+    width: 1em;
+    height: 1em;
+}
+
+.sameRoot .nameBox {
+    display: flex;
+    align-items: center;
+}
+
+.sameRoot .nameBox .name {
+    margin-left:12px;
+    color: #333333;
+}
+.name a{
+    color:inherit;
+    text-decoration: none;
+}
+
+.sentenceInfo .trans {
+    color: #333333;
+    margin: 0.5em 0;
+    line-height: 1.2;
+}
+
+.sentenceInfo .trans span {
+    margin-right: 5px;
+    color: #8F8F8F;
+    font-size: 0.8em;
+}
+
+.sentenceInfo .sentence {
+    color: #8F8F8F;
+    background: #F8F8F8;
+    border-radius: 10px;
+    padding: 0.8em;
+}
+
+.sentenceInfo .sentence .line {
+    line-height: 1.2;
+    margin-bottom: 6px;
+
+}
+.derivativeSent,
+.sameRootSent{
+    display: none;
+}
+.sameRootInfo {
+    display: flex;
+}
+
+.sentenceInfo {
+    padding-bottom: 1.2em;
+    margin-left: 0.43em;
+}
+
+.sameRootInfo .smLine {
+    width: 1px;
+    height: auto;
+    border-left: 1px dashed#E6E6E6;
+    margin: 5px 12px 5px 6px;
+
+}
+.activeDeriv,
+.activeSameWord{
+    display: block;
+}
+.activeSameRoot,
+.activeDerivative{
+    display: flex;
+}
+.line .key,
+.name .key{
+    color:#51abff;
+}
+.wordcls{
+    color: #333333;
+    border-radius: 5px;
+    display: inline-block;
+    padding: 6px 10px;
+    margin-bottom: 15px;
+}
+.rootWord{
+
+    background: #EFF3F9;
+
+}
+.affixWord{
+    background: #F8F8F8;
+}
+#menuTree ul{
+    display: flex;
+}
+.hideAdd{
+    display:none;
+}
+.part{
+    width: auto;
+    height: fit-content;
+    position: relative;
+}
+.part ul{
+/* position: absolute; */
+}
+.etymologyTree ul{
+    width:fit-content;
+}
+.hideAdd {
+    display: none;
+}
+.treeIconDefault,
+.treeIcon {
+    width: 13px;
+    height: 13px;
+    margin-right: 14px;
+}
+
+&lt;/style&gt;&lt;style&gt;html,body{box-sizing:border-box;width:100%;max-width:100%;min-width:0;height:auto!important;min-height:0!important;overflow:hidden!important;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html{font:inherit}body{display:flow-root;margin:0;padding:0;background:transparent;font:inherit;color:inherit;overflow-wrap:anywhere}
+.etymology{box-sizing:border-box;width:100%;max-width:100%;min-width:0;line-height:inherit!important}
+.etymology *{box-sizing:border-box;min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.wordSection{margin:0 0 1em}.wordSection:last-child{margin-bottom:0}.sectionHead{margin-bottom:.45em}
+.treePart,.treePartCon,.treePart .part,.etymologyTree ul{max-width:100%;min-width:0}
+.treePart .part{flex:1}.treePart .part .rootWord,.treePart .part .affixWord{padding:.25em .5em}
+.treeIcon,.treeIconDefault,.expandIcon,.sameRootInfo&gt;.smLine,.rootAffixLi&gt;.prefix{flex-shrink:0}
+.sameRootInfo,.nameBox,.rootAffixLi{min-width:0;max-width:100%}.sentenceInfo,.preCont,.name{flex:1;min-width:0}
+.sentenceInfo{padding-bottom:.8em}.sentenceInfo .trans{margin:.35em 0}
+.line,.exp,.trans,.name,.preCont,.part,.sectionHead{font-size:1em;line-height:inherit!important}
+.line span{display:inline}.sentenceInfo .sentence{padding:.65em}
+
+/* Compact offline card viewer: original content and controls, card-native presentation. */
+:root {
+  --ety-blue: #215fbb;
+  --ety-ink: #202b3c;
+  --ety-secondary: #47566c;
+  --ety-muted: #63718a;
+  --ety-line: #dce4ef;
+  --ety-soft: #edf3fb;
+  --ety-purple: #6634a3;
+  --ety-text-size: 15.68px;
+  --ety-text-line: 25.872px;
+  --ety-title-size: 13.6px;
+  --ety-title-line: 20.4px;
+  --ety-title-gap: 6.4px;
+  --ety-section-space: 13.6px;
+  --ety-tag-size: 13.44px;
+  --ety-tag-line: 21.504px;
+  --ety-tag-padding: 2.4px 8.8px;
+  --ety-tag-gap: 6.4px 8px;
+}
+html, body { width: 100%; max-width: 100%; overflow: hidden !important; }
+body { color: var(--ety-ink); background: transparent; }
+body ::selection { background: #dce9fc; color: #173f7c; }
+.etymology { width: 100%; padding: 0; font-size: var(--ety-text-size); line-height: var(--ety-text-line) !important; }
+.etymology p { overflow-wrap: anywhere; }
+.cigen-card-ety-header {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: .75em; padding: 8px 0 6px; border-top: 1px solid var(--ety-line);
+}
+.cigen-card-ety-header h3 {
+  margin: 0; font-size: var(--ety-title-size); line-height: var(--ety-title-line); font-weight: 600; color: var(--ety-blue);
+}
+.cigen-card-ety-actions { display: flex; flex-wrap: wrap; gap: .35em; }
+.cigen-card-ety-actions button {
+  appearance: none; font: inherit; font-size: .75em; line-height: 1.4;
+  color: var(--ety-secondary); background: transparent; border: 1px solid var(--ety-line);
+  border-radius: 5px; padding: .45em .65em; min-height: 32px; cursor: pointer;
+}
+.cigen-card-ety-actions button:hover { color: var(--ety-blue); background: var(--ety-soft); }
+.etymology :is(button, [role=&quot;button&quot;], a):focus-visible {
+  outline: 2px solid var(--ety-blue); outline-offset: 3px; border-radius: 5px;
+}
+.etymology .wordSection { margin: 0 0 8px; }
+.etymology .wordSection:last-child { margin-bottom: 0; }
+.etymology .sectionHead { margin: 0 0 4px; min-height: 0; line-height: var(--ety-title-line) !important; }
+.etymology .sectionHead .title { color: var(--ety-secondary); font-size: var(--ety-title-size); font-weight: 600; }
+.etymology .cigen-card-count { margin-left: .6em; color: var(--ety-muted); font-size: .8em; font-variant-numeric: tabular-nums; }
+.etymology .etymologyTree .sectionCont { padding: 0; }
+.etymology .treePart { margin: 0; padding: 2px 0; max-width: 100%; width: 100%; }
+.etymology .treePartCon { gap: 0; margin: 0; min-width: 0; width: 100%; }
+.etymology .treePartCon .part {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .3em;
+  margin: 0; padding: 0; font-size: 1em; color: var(--ety-ink);
+}
+.etymology .treePart .part :is(.rootWord,.affixWord) {
+  display: inline-block; margin: 0; padding: .12em .5em; font-weight: 500;
+  color: var(--ety-blue); background: var(--ety-soft); border-radius: 5px;
+}
+.etymology .treePart .part .rootWord { color: var(--ety-ink); font-weight: 650; }
+.etymology .treePart .part .add { margin: 0 .15em; color: var(--ety-muted); }
+.etymology .rootAffixUl { padding: 0; }
+.etymology .rootAffixLi {
+  display: grid; grid-template-columns: 2.7em minmax(0,1fr);
+  align-items: start; gap: .55em; margin: 4px 0; padding: 0;
+}
+.etymology .rootAffixLi .prefix {
+  position: static; margin: .13em 0 0; padding: .2em .45em; border-radius: 4px;
+  font-size: .78em; line-height: 1.5; text-align: center;
+  background: var(--ety-soft); color: var(--ety-secondary);
+}
+.etymology .rootAffixLi .preCont { color: var(--ety-secondary); line-height: var(--ety-text-line) !important; font-size: 1em; }
+.etymology .sameRootWord &gt; .sectionCont,
+.etymology .derivativeSec &gt; .sectionCont {
+  margin: 0; padding: 6px 0; border-top: 1px solid var(--ety-line);
+}
+.etymology .nameBox { gap: .5em; min-height: 32px; padding: 0; }
+.etymology .nameBox .name { margin: 0; font-size: 1em; font-weight: 600; flex: 1; color: var(--ety-ink); }
+.etymology .name a { color: inherit; text-decoration: none; text-underline-offset: .2em; }
+.etymology .name a:hover { color: var(--ety-blue); text-decoration: underline; }
+.etymology .name .key { color: var(--ety-blue); }
+.etymology .sameRoot { margin: 0; }
+.etymology .sameRootInfo { display: flex; margin: 0; padding: 0; }
+.etymology .sentenceInfo { margin: 0 0 0 .43em; padding: 0; }
+.etymology .sentenceInfo .trans {
+  margin: 3px 0; font-size: 1em; line-height: var(--ety-text-line) !important; color: var(--ety-secondary);
+}
+.etymology .cigen-card-tags { display: flex; flex-wrap: wrap; gap: var(--ety-tag-gap); padding: 0; margin: 4px 0 2px; }
+.etymology .cigen-card-tags span {
+  margin: 0; padding: var(--ety-tag-padding); border-radius: 5px; font-size: var(--ety-tag-size);
+  color: var(--ety-secondary); background: var(--ety-soft); line-height: var(--ety-tag-line);
+}
+.etymology .sentenceInfo .sentence {
+  margin-top: 6px; padding: 6px 8px; background: #f6f8fc; border-radius: 6px;
+  color: var(--ety-ink); font-size: 1em;
+}
+.etymology .sentenceInfo .sentence .line { margin: 0 0 3px; font-size: 1em; line-height: var(--ety-text-line) !important; }
+.etymology .sentenceInfo .sentence .exp { color: var(--ety-secondary); font-size: 1em; line-height: var(--ety-text-line) !important; }
+
+.etymology .sentenceInfo .sentence .line .key { color: var(--ety-blue); font-weight: 550; }
+.etymology .dictSection { padding: .4em 0; }
+.etymology .sectionHeadDict .title { color: var(--ety-secondary); font-size: var(--ety-title-size); }
+.etymology .minCont { color: var(--ety-secondary); line-height: 1.75; }
+@media (max-width: 420px) {
+  .cigen-card-ety-header { gap: .4em; }
+  .cigen-card-ety-actions { gap: .2em; }
+  .cigen-card-ety-actions button { font-size: .72em; padding: .45em .5em; }
+  .etymology .rootAffixLi { grid-template-columns: 2.7em minmax(0,1fr); gap: .55em; }
+}
+@media (prefers-color-scheme: dark) {
+  :root { --ety-ink: #e9edf5; --ety-secondary: #b9c5d7; --ety-muted: #a5b3c8; --ety-blue: #8dbaff; --ety-line: #354459; --ety-soft: #27394f; --ety-purple: #d2a7ef; }
+  .etymology .sentenceInfo .sentence { background: #202d40; }
+}
+&lt;/style&gt;&lt;/head&gt;&lt;body&gt;  &lt;div class=&quot;etymology&quot;&gt; &lt;div id=&quot;etyma&quot; data-src=&quot;cigen-asset:&quot;&gt;&lt;/div&gt; &lt;!-- 词源树 --&gt; &lt;div class=&quot;wordSection etymologyTree&quot;&gt; &lt;div class=&quot;sectionHead&quot;&gt; &lt;span class=&quot;title&quot;&gt;词源树&lt;/span&gt; &lt;/div&gt; &lt;div class=&quot;sectionCont&quot;&gt; &lt;div class=&quot;treePart etymology_0&quot;&gt; &lt;div&gt; &lt;div class=&quot;smLine&quot;&gt; &lt;img class=&quot;smLineIcon&quot; src=&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAbCAYAAACN1PRVAAAAAXNSR0IArs4c6QAAAcJJREFUSA3tVD1Lw1AUbSRIQiu0aYt0d6pQ6FJ/hYt/QXBycOnuL+jkIGj/Qv0JjoIgBZEuumodAu3QkiKB9Bzofbw0HyY0Yx+E+969556Te99NSqX9KqADhs7hum4P5zs83SAITD2WZ28Yxh/wb3huGo3Gq+QqscVicbxarT4hciTBXS1E5+A7bTabP+Q6EEIIXRQpRF7wVWHORUOJiaNoi+oOhVOJWZb1BKcngYIs+UbCpcQqlcov3uJWAkVY8mFAvoVLDQgd6LGJieT0dAWwgx1DqAdBXzhUZXQwYJrmpQ4QYB6bxBMSI2GtVhvDDPKQx2AHG55QKNRGiaCdNtr5jvOJ+HLYL7Svg+oiwxapjKQb4BVskEOEecQzLyJEnlgxBvDVP6PCIfdZF/HMS8LHtlHAs9ms6vv+BOeW+FLsFMPVxl3NkzCJlTGBiWjJdVKy7icuTYjYVDECcNkjEKm/AH3bi3Hitv3b59Q2Cni5XLY8z5vgTvhjDS0IzW3bbpfL5WkoEHP4tzLmkAik/Zh8TmA/ixBzM4kR6DjOEMT33GvroV6vP2rn1G2mNuoM+NjPINqB7wNCL3psv993YKcOrAH0bHeDozMXJwAAAABJRU5ErkJggg==#line-arrow.png&quot;&gt;&lt;/div&gt; &lt;/div&gt; &lt;div class=&quot;treePartCon&quot;&gt; &lt;img class=&quot;treeIcon&quot; src=&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAbCAYAAACN1PRVAAAAAXNSR0IArs4c6QAAAG5JREFUSA3tlEEKACAIBDP6rC/yuQWdtsNCUQiJnUykzdlMzKwXp1WddKaMq1jDzlRVcP8iRptcO0uxF/aVxPgfxmWo8fo4jJjfidnnEPeBUIwMxQ5GVhMXY3bGPD/KJ8YjXKxYbv5AdijLx/VsAHryDv90+/wiAAAAAElFTkSuQmCC#tree-close.png&quot;&gt; &lt;p class=&quot;part&quot;&gt; &lt;span class=&quot;rootWord&quot;&gt;object&lt;/span&gt; &lt;/p&gt; &lt;/div&gt; &lt;/div&gt; &lt;div class=&quot;treePart etymology_1&quot;&gt; &lt;div&gt; &lt;div class=&quot;smLine&quot;&gt; &lt;img class=&quot;smLineIcon&quot; src=&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAbCAYAAACN1PRVAAAAAXNSR0IArs4c6QAAAcJJREFUSA3tVD1Lw1AUbSRIQiu0aYt0d6pQ6FJ/hYt/QXBycOnuL+jkIGj/Qv0JjoIgBZEuumodAu3QkiKB9Bzofbw0HyY0Yx+E+969556Te99NSqX9KqADhs7hum4P5zs83SAITD2WZ28Yxh/wb3huGo3Gq+QqscVicbxarT4hciTBXS1E5+A7bTabP+Q6EEIIXRQpRF7wVWHORUOJiaNoi+oOhVOJWZb1BKcngYIs+UbCpcQqlcov3uJWAkVY8mFAvoVLDQgd6LGJieT0dAWwgx1DqAdBXzhUZXQwYJrmpQ4QYB6bxBMSI2GtVhvDDPKQx2AHG55QKNRGiaCdNtr5jvOJ+HLYL7Svg+oiwxapjKQb4BVskEOEecQzLyJEnlgxBvDVP6PCIfdZF/HMS8LHtlHAs9ms6vv+BOeW+FLsFMPVxl3NkzCJlTGBiWjJdVKy7icuTYjYVDECcNkjEKm/AH3bi3Hitv3b59Q2Cni5XLY8z5vgTvhjDS0IzW3bbpfL5WkoEHP4tzLmkAik/Zh8TmA/ixBzM4kR6DjOEMT33GvroV6vP2rn1G2mNuoM+NjPINqB7wNCL3psv993YKcOrAH0bHeDozMXJwAAAABJRU5ErkJggg==#line-arrow.png&quot;&gt;&lt;/div&gt; &lt;/div&gt; &lt;div class=&quot;treePartCon&quot;&gt; &lt;img class=&quot;treeIcon&quot; src=&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAbCAYAAACN1PRVAAAAAXNSR0IArs4c6QAAAG5JREFUSA3tlEEKACAIBDP6rC/yuQWdtsNCUQiJnUykzdlMzKwXp1WddKaMq1jDzlRVcP8iRptcO0uxF/aVxPgfxmWo8fo4jJjfidnnEPeBUIwMxQ5GVhMXY3bGPD/KJ8YjXKxYbv5AdijLx/VsAHryDv90+/wiAAAAAElFTkSuQmCC#tree-close.png&quot;&gt; &lt;p class=&quot;part&quot;&gt; &lt;span class=&quot;affixWord&quot;&gt;ob-&lt;/span&gt; &lt;i class=&quot;add&quot;&gt;+&lt;/i&gt; &lt;span class=&quot;affixWord&quot;&gt;ject-&lt;/span&gt; &lt;/p&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;!-- 词根词缀 --&gt; &lt;div class=&quot;wordSection etymasDom&quot;&gt; &lt;div class=&quot;sectionHead&quot;&gt; &lt;span class=&quot;title&quot;&gt;词根词缀&lt;/span&gt; &lt;/div&gt; &lt;div class=&quot;sectionCont&quot;&gt; &lt;ul class=&quot;rootAffixUl&quot;&gt; &lt;li class=&quot;rootAffixLi&quot;&gt; &lt;span class=&quot;prefix&quot;&gt;前缀&lt;/span&gt; &lt;span class=&quot;preCont&quot;&gt;ob-,oc-,of-,op- = to；against 朝，向；反对&lt;/span&gt; &lt;/li&gt; &lt;li class=&quot;rootAffixLi&quot;&gt; &lt;span class=&quot;prefix&quot;&gt;词根&lt;/span&gt; &lt;span class=&quot;preCont&quot;&gt;ject-,jac- = throw, cast, 表示“投掷，扔”，来自拉丁语。&lt;/span&gt; &lt;/li&gt; &lt;/ul&gt; &lt;/div&gt; &lt;/div&gt; &lt;!-- 词根记忆 --&gt; &lt;!-- 派生词 --&gt; &lt;div class=&quot;wordSection derivativeSec&quot;&gt; &lt;div class=&quot;sectionHead&quot;&gt; &lt;span class=&quot;title&quot;&gt;派生词&lt;/span&gt; &lt;/div&gt; &lt;div class=&quot;sectionCont&quot;&gt; &lt;div class=&quot;sameRoot&quot;&gt; &lt;div class=&quot;nameBox&quot;&gt; &lt;img class=&quot;expandIcon&quot; src=&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACcAAAAnCAYAAACMo1E1AAAAAXNSR0IArs4c6QAAA8RJREFUWAnNmD1MFEEUx9/bW+4OWMBASJQYTTAaEaON0UYBo40frYXGBGOjJnaYKB0dWlBJIpYWamFlgljKh43GRhOCUaFBiNFAAnd8HXc7vjcwl9293b29r4VJLrMz8z5+mZ2bmf0jFFHEl+dVK8npLoGZKwKwVYBoQYAWAGwCEAsCYB4B6QfTKLSRWuPQKJ66s1loKvIPXhJjPR2mgLsEcZkgGoJ74hLZj2gIQ3WdA+NB/QLBJT4+bBfp9GOakatBA3vZUcJh1PVHdWefTHrZqH5fOCH69OR4coCg7gshNOVUao2IJoJ4anTUPUDsS3vF84Rb/tTbBOupN0LAeS/nUvsR4QPEo9fqz/QvuMVyhVue6D0izNR7ENDq5lTWPoQZ1KKX6s/1/3DGzYHjGRPrqc+hgCkaBoxHTztn0LaOeI3xqwwVjAH5DcklRPktxQYnF38F15glb84jr23Obx3Ivla5XWQy38r5r7QmCvIs/8WRyAm1zWRnTu5jZdwugsA4bXhimEP1y5nb3vnHVOdO13SSdPJJImdu60gqEQl10Iz9AJF4iYEAFA/yIb6c/PmvsLPSnl+r3Qs1x2+DFm8EkV6DtamXkF78bjcqqIVL9cbhZo1vFyWDnbwnwTg/6tVQ3X4L9Ma2gnDsxqKBuTS+9tgHgrfkjDFYVa3NCTWdALtLAmQuje9jtsgBG15gyr1UQOYiOEGXxMJKPjAVrRRA5qJ/Ld9ggxcvMGGmYf3XWzA3V2zBigVkLtpK+GodrPiBrU2+gNTcBKx+fVYmQGwiOOF6l3Li5gNLL05JF3PlT5kAxQKtOZh3gjjbQcGUX37Ao8rUs2YuWnOYBw6h+lh3znbBa4xfpZoxZxZfwLabgFWG08XWZi6CEzO2XkcDowZEapptvfnAlLEnoB6no26fMnOt6Q8xraGIvHMd3e4UqQRkVv9mTYKCKQc3QD7izMScMnGt+Xs30NmKsT0QO3gRMBKDjd/jFHjWNaBfJ9K5GztwgWJEYWN2FMykH9zW2UqzB7A02vOKqut+wUMee93QNXBDXplo4Q2FnNw3neKRcHyxoykc9vUIaZA5lGQh4TgvSwR8hw+JwTWN/IYgDjWYheOPCqIeVAM7UbNEoT5uOH8WjhtGh9EjJQJuhFw4L2sn1rQ2OCmqkHYB9AVuNar4M+ejvE5RxwbHECwJsHYRGiBLEayVuIg5OXASkEQV1i4q/Yo5vtRIXEQc5pCbMD+4lcrqczC4tcaL0OessLtS2bQC8vOu1ISdkMHVdDHDt55i1fT/ng2+/xr127wAAAAASUVORK5CYII=#yellow-open.png&quot;&gt; &lt;p class=&quot;name&quot;&gt;objective&lt;/p&gt; &lt;/div&gt; &lt;div class=&quot;sameRootInfo activeDerivative&quot;&gt; &lt;div class=&quot;smLine&quot;&gt;&lt;/div&gt; &lt;div class=&quot;sentenceInfo&quot;&gt; &lt;p class=&quot;trans&quot;&gt;n. 目标; 目的 adj. 客观的; 不带偏见的&lt;/p&gt; &lt;p class=&quot;trans&quot;&gt;&lt;span&gt;#四级&lt;/span&gt; &lt;span&gt;#六级&lt;/span&gt; &lt;span&gt;#考研&lt;/span&gt; &lt;span&gt;#GMAT&lt;/span&gt; &lt;span&gt;#GRE&lt;/span&gt;&lt;/p&gt; &lt;div class=&quot;sentence activeDeriv sentence derivativeSent&quot;&gt; &lt;p class=&quot;line&quot;&gt;A scientist must be &lt;span class=&quot;key&quot;&gt;objective&lt;/span&gt;.&lt;/p&gt; &lt;p class=&quot;exp&quot;&gt;科学家必须客观。&lt;/p&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;div class=&quot;sectionCont&quot;&gt; &lt;div class=&quot;sameRoot&quot;&gt; &lt;div class=&quot;nameBox&quot;&gt; &lt;img class=&quot;expandIcon&quot; src=&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACcAAAAnCAYAAACMo1E1AAAAAXNSR0IArs4c6QAAA6BJREFUWAnNmLtOG0EUhmfXu6YAKRLGjQUNFqaIlEdIQhGkkKTMO6RIlxQ8QppUUPAOKUMcKQ0kjxApBba8jcFNhC0kxMU38v/LzmR3vZdZG4xHWs3szJlzvj1ndm6GGCPd3NzY9Xr9+XA4fIXuq3hK3lNAfoqnxcc0zQby6tra2qFhGD2UMyUji3StVnsKsHfos4X8kW5fgJ1Btop8r1Kp/NLupyMILz2Glz4B6LWOfJIMAPfh0W1480+SHNsSPQcY6+jo6DMUvkfZTFOm2w59Q+jbWV9f/4hyP65fLNzx8XHh/Pz8CzpuxHW+g/qDhYWFt8vLyxynIykSrtFoVPr9/nd8HQf7vSZ4zrEs62W5XK6FDY2Eih6bFhhh6ADao91EOAhaDOU0POYHoT3PruWvD3iOgx+N9znG/LbD5Q3PvqpXY86bLn7jKwLASnIKBf7FmGaeyGlGgXjzmHqfAsuICTqGHLLB9RxnflT+lJUPncN7z7iSuJ4CMZekmUmSx0TBBtXWzJDdgnDttg2E9AVC+mPG4ARCu2kBjNuexGTbtigUCuwgOp2OuLy8TJSPaqSOpaUlgT9StNttcXV1FSWm6sjFSW9V1cQUsPaJfD7vtmItFK1WS2DSjJEerZ6bmxMrKysil8u5jfPz88JxHDEYDEaF/9es8ofgRjE2UaEEoxC/vFQqCULqpDAY+zACrE9JpVQ4ft319XVAjy5gFBgVRekMGLh9ceFGFtywIMOIxTlQnQYYB4ax5A6LlJDSVoGei9xL+Um63a5oNpvagElgJycn4uLiwq8+rnxKOB5GUpMu4B2BkaelDUfpNMDFxcXAX8k+TAxlBo/ddvLgHPmmkycBFotFNV1IXWOC8Y9u4DG/SUW6eRxguP+4YJ6eqsE1DEvYX+Ta51AJwfmPkyvOALJK5ZOAYSY4w66kaKLAk3hVac1QiPPgJGCeeR7Ae/whOOvvZWAKiEpA5kycv8YY/AGdkkdt07F//4rQTnSiZ5h7vR5PVAFjWV4Ato/D9hv2cT3nFnBFgIZhFkVhWXpvQjCeIbalXgXHQwUU78qGh8hhf0cebmhfhZUvaOTdCDeeG3yfcjpAODcRPbWIK88RhA28u0CeaWKe9CNoz7OrwKgzAMcKXqrw7mJagLRDe1GXOYGwEk6mmb1lkoDeGLyv+7ldjLEP8FwglNI281jP+YVm8mbTD8jyTN4JhyERbq3bdPRzuOvB3HWI8GW+Tf8HZFT+Q3toYsAAAAAASUVORK5CYII=#grey-close.png&quot;&gt; &lt;p class=&quot;name&quot;&gt;objection&lt;/p&gt; &lt;/div&gt; &lt;div class=&quot;sameRootInfo activeDerivative&quot;&gt; &lt;div class=&quot;smLine&quot;&gt;&lt;/div&gt; &lt;div class=&quot;sentenceInfo&quot;&gt; &lt;p class=&quot;trans&quot;&gt;n. 反对, 异议; 厌恶 反对的理由&lt;/p&gt; &lt;p class=&quot;trans&quot;&gt;&lt;span&gt;#考研&lt;/span&gt; &lt;span&gt;#GRE&lt;/span&gt; &lt;span&gt;#四级&lt;/span&gt; &lt;span&gt;#六级&lt;/span&gt;&lt;/p&gt; &lt;div class=&quot;sentence sentence derivativeSent&quot;&gt; &lt;p class=&quot;line&quot;&gt;I wish to register an &lt;span class=&quot;key&quot;&gt;objection&lt;/span&gt;.&lt;/p&gt; &lt;p class=&quot;exp&quot;&gt;我想要表示异议。&lt;/p&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;div class=&quot;sectionCont&quot;&gt; &lt;div class=&quot;sameRoot&quot;&gt; &lt;div class=&quot;nameBox&quot;&gt; &lt;img class=&quot;expandIcon&quot; src=&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACcAAAAnCAYAAACMo1E1AAAAAXNSR0IArs4c6QAAA6BJREFUWAnNmLtOG0EUhmfXu6YAKRLGjQUNFqaIlEdIQhGkkKTMO6RIlxQ8QppUUPAOKUMcKQ0kjxApBba8jcFNhC0kxMU38v/LzmR3vZdZG4xHWs3szJlzvj1ndm6GGCPd3NzY9Xr9+XA4fIXuq3hK3lNAfoqnxcc0zQby6tra2qFhGD2UMyUji3StVnsKsHfos4X8kW5fgJ1Btop8r1Kp/NLupyMILz2Glz4B6LWOfJIMAPfh0W1480+SHNsSPQcY6+jo6DMUvkfZTFOm2w59Q+jbWV9f/4hyP65fLNzx8XHh/Pz8CzpuxHW+g/qDhYWFt8vLyxynIykSrtFoVPr9/nd8HQf7vSZ4zrEs62W5XK6FDY2Eih6bFhhh6ADao91EOAhaDOU0POYHoT3PruWvD3iOgx+N9znG/LbD5Q3PvqpXY86bLn7jKwLASnIKBf7FmGaeyGlGgXjzmHqfAsuICTqGHLLB9RxnflT+lJUPncN7z7iSuJ4CMZekmUmSx0TBBtXWzJDdgnDttg2E9AVC+mPG4ARCu2kBjNuexGTbtigUCuwgOp2OuLy8TJSPaqSOpaUlgT9StNttcXV1FSWm6sjFSW9V1cQUsPaJfD7vtmItFK1WS2DSjJEerZ6bmxMrKysil8u5jfPz88JxHDEYDEaF/9es8ofgRjE2UaEEoxC/vFQqCULqpDAY+zACrE9JpVQ4ft319XVAjy5gFBgVRekMGLh9ceFGFtywIMOIxTlQnQYYB4ax5A6LlJDSVoGei9xL+Um63a5oNpvagElgJycn4uLiwq8+rnxKOB5GUpMu4B2BkaelDUfpNMDFxcXAX8k+TAxlBo/ddvLgHPmmkycBFotFNV1IXWOC8Y9u4DG/SUW6eRxguP+4YJ6eqsE1DEvYX+Ta51AJwfmPkyvOALJK5ZOAYSY4w66kaKLAk3hVac1QiPPgJGCeeR7Ae/whOOvvZWAKiEpA5kycv8YY/AGdkkdt07F//4rQTnSiZ5h7vR5PVAFjWV4Ato/D9hv2cT3nFnBFgIZhFkVhWXpvQjCeIbalXgXHQwUU78qGh8hhf0cebmhfhZUvaOTdCDeeG3yfcjpAODcRPbWIK88RhA28u0CeaWKe9CNoz7OrwKgzAMcKXqrw7mJagLRDe1GXOYGwEk6mmb1lkoDeGLyv+7ldjLEP8FwglNI281jP+YVm8mbTD8jyTN4JhyERbq3bdPRzuOvB3HWI8GW+Tf8HZFT+Q3toYsAAAAAASUVORK5CYII=#grey-close.png&quot;&gt; &lt;p class=&quot;name&quot;&gt;objectify&lt;/p&gt; &lt;/div&gt; &lt;div class=&quot;sameRootInfo activeDerivative&quot;&gt; &lt;div class=&quot;smLine&quot;&gt;&lt;/div&gt; &lt;div class=&quot;sentenceInfo&quot;&gt; &lt;p class=&quot;trans&quot;&gt;vt. 使客体化, 使客观化, 使具体化&lt;/p&gt;  &lt;div class=&quot;sentence sentence derivativeSent&quot;&gt; &lt;p class=&quot;line&quot;&gt;&quot;Put differently , language is pliantly expansive so as to allow me to &lt;span class=&quot;key&quot;&gt;objectify&lt;/span&gt; a great variety of experiences coming my way in the course of my life.&quot;&lt;/p&gt; &lt;p class=&quot;exp&quot;&gt;换句话说，语言具灵活的扩展性，而使我可以客体化各式各样不同的，在我生命中出现的经验。&lt;/p&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;div class=&quot;sectionCont&quot;&gt; &lt;div class=&quot;sameRoot&quot;&gt; &lt;div class=&quot;nameBox&quot;&gt; &lt;img class=&quot;expandIcon&quot; src=&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACcAAAAnCAYAAACMo1E1AAAAAXNSR0IArs4c6QAAA6BJREFUWAnNmLtOG0EUhmfXu6YAKRLGjQUNFqaIlEdIQhGkkKTMO6RIlxQ8QppUUPAOKUMcKQ0kjxApBba8jcFNhC0kxMU38v/LzmR3vZdZG4xHWs3szJlzvj1ndm6GGCPd3NzY9Xr9+XA4fIXuq3hK3lNAfoqnxcc0zQby6tra2qFhGD2UMyUji3StVnsKsHfos4X8kW5fgJ1Btop8r1Kp/NLupyMILz2Glz4B6LWOfJIMAPfh0W1480+SHNsSPQcY6+jo6DMUvkfZTFOm2w59Q+jbWV9f/4hyP65fLNzx8XHh/Pz8CzpuxHW+g/qDhYWFt8vLyxynIykSrtFoVPr9/nd8HQf7vSZ4zrEs62W5XK6FDY2Eih6bFhhh6ADao91EOAhaDOU0POYHoT3PruWvD3iOgx+N9znG/LbD5Q3PvqpXY86bLn7jKwLASnIKBf7FmGaeyGlGgXjzmHqfAsuICTqGHLLB9RxnflT+lJUPncN7z7iSuJ4CMZekmUmSx0TBBtXWzJDdgnDttg2E9AVC+mPG4ARCu2kBjNuexGTbtigUCuwgOp2OuLy8TJSPaqSOpaUlgT9StNttcXV1FSWm6sjFSW9V1cQUsPaJfD7vtmItFK1WS2DSjJEerZ6bmxMrKysil8u5jfPz88JxHDEYDEaF/9es8ofgRjE2UaEEoxC/vFQqCULqpDAY+zACrE9JpVQ4ft319XVAjy5gFBgVRekMGLh9ceFGFtywIMOIxTlQnQYYB4ax5A6LlJDSVoGei9xL+Um63a5oNpvagElgJycn4uLiwq8+rnxKOB5GUpMu4B2BkaelDUfpNMDFxcXAX8k+TAxlBo/ddvLgHPmmkycBFotFNV1IXWOC8Y9u4DG/SUW6eRxguP+4YJ6eqsE1DEvYX+Ta51AJwfmPkyvOALJK5ZOAYSY4w66kaKLAk3hVac1QiPPgJGCeeR7Ae/whOOvvZWAKiEpA5kycv8YY/AGdkkdt07F//4rQTnSiZ5h7vR5PVAFjWV4Ato/D9hv2cT3nFnBFgIZhFkVhWXpvQjCeIbalXgXHQwUU78qGh8hhf0cebmhfhZUvaOTdCDeeG3yfcjpAODcRPbWIK88RhA28u0CeaWKe9CNoz7OrwKgzAMcKXqrw7mJagLRDe1GXOYGwEk6mmb1lkoDeGLyv+7ldjLEP8FwglNI281jP+YVm8mbTD8jyTN4JhyERbq3bdPRzuOvB3HWI8GW+Tf8HZFT+Q3toYsAAAAAASUVORK5CYII=#grey-close.png&quot;&gt; &lt;p class=&quot;name&quot;&gt;objector&lt;/p&gt; &lt;/div&gt; &lt;div class=&quot;sameRootInfo activeDerivative&quot;&gt; &lt;div class=&quot;smLine&quot;&gt;&lt;/div&gt; &lt;div class=&quot;sentenceInfo&quot;&gt; &lt;p class=&quot;trans&quot;&gt;n. 反对者；提出异议的人&lt;/p&gt;  &lt;div class=&quot;sentence sentence derivativeSent&quot;&gt; &lt;p class=&quot;line&quot;&gt;I should like to own myself a conscientious &lt;span class=&quot;key&quot;&gt;objector&lt;/span&gt;.&lt;/p&gt; &lt;p class=&quot;exp&quot;&gt; 我愿意坦承自己是良心上的拒服兵役者。&lt;/p&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;div class=&quot;sectionCont&quot;&gt; &lt;div class=&quot;sameRoot&quot;&gt; &lt;div class=&quot;nameBox&quot;&gt; &lt;img class=&quot;expandIcon&quot; src=&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACcAAAAnCAYAAACMo1E1AAAAAXNSR0IArs4c6QAAA6BJREFUWAnNmLtOG0EUhmfXu6YAKRLGjQUNFqaIlEdIQhGkkKTMO6RIlxQ8QppUUPAOKUMcKQ0kjxApBba8jcFNhC0kxMU38v/LzmR3vZdZG4xHWs3szJlzvj1ndm6GGCPd3NzY9Xr9+XA4fIXuq3hK3lNAfoqnxcc0zQby6tra2qFhGD2UMyUji3StVnsKsHfos4X8kW5fgJ1Btop8r1Kp/NLupyMILz2Glz4B6LWOfJIMAPfh0W1480+SHNsSPQcY6+jo6DMUvkfZTFOm2w59Q+jbWV9f/4hyP65fLNzx8XHh/Pz8CzpuxHW+g/qDhYWFt8vLyxynIykSrtFoVPr9/nd8HQf7vSZ4zrEs62W5XK6FDY2Eih6bFhhh6ADao91EOAhaDOU0POYHoT3PruWvD3iOgx+N9znG/LbD5Q3PvqpXY86bLn7jKwLASnIKBf7FmGaeyGlGgXjzmHqfAsuICTqGHLLB9RxnflT+lJUPncN7z7iSuJ4CMZekmUmSx0TBBtXWzJDdgnDttg2E9AVC+mPG4ARCu2kBjNuexGTbtigUCuwgOp2OuLy8TJSPaqSOpaUlgT9StNttcXV1FSWm6sjFSW9V1cQUsPaJfD7vtmItFK1WS2DSjJEerZ6bmxMrKysil8u5jfPz88JxHDEYDEaF/9es8ofgRjE2UaEEoxC/vFQqCULqpDAY+zACrE9JpVQ4ft319XVAjy5gFBgVRekMGLh9ceFGFtywIMOIxTlQnQYYB4ax5A6LlJDSVoGei9xL+Um63a5oNpvagElgJycn4uLiwq8+rnxKOB5GUpMu4B2BkaelDUfpNMDFxcXAX8k+TAxlBo/ddvLgHPmmkycBFotFNV1IXWOC8Y9u4DG/SUW6eRxguP+4YJ6eqsE1DEvYX+Ta51AJwfmPkyvOALJK5ZOAYSY4w66kaKLAk3hVac1QiPPgJGCeeR7Ae/whOOvvZWAKiEpA5kycv8YY/AGdkkdt07F//4rQTnSiZ5h7vR5PVAFjWV4Ato/D9hv2cT3nFnBFgIZhFkVhWXpvQjCeIbalXgXHQwUU78qGh8hhf0cebmhfhZUvaOTdCDeeG3yfcjpAODcRPbWIK88RhA28u0CeaWKe9CNoz7OrwKgzAMcKXqrw7mJagLRDe1GXOYGwEk6mmb1lkoDeGLyv+7ldjLEP8FwglNI281jP+YVm8mbTD8jyTN4JhyERbq3bdPRzuOvB3HWI8GW+Tf8HZFT+Q3toYsAAAAAASUVORK5CYII=#grey-close.png&quot;&gt; &lt;p class=&quot;name&quot;&gt;subobject&lt;/p&gt; &lt;/div&gt; &lt;div class=&quot;sameRootInfo activeDerivative&quot;&gt; &lt;div class=&quot;smLine&quot;&gt;&lt;/div&gt; &lt;div class=&quot;sentenceInfo&quot;&gt; &lt;p class=&quot;trans&quot;&gt;子对象&lt;/p&gt;  &lt;div class=&quot;sentence sentence derivativeSent&quot;&gt; &lt;p class=&quot;line&quot;&gt;The shared base-class &lt;span class=&quot;key&quot;&gt;subobject&lt;/span&gt; is called a virtual base class .&lt;/p&gt; &lt;p class=&quot;exp&quot;&gt;共享的基类子对象称为虚基类。&lt;/p&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;!-- 同根词 --&gt; &lt;div class=&quot;wordSection sameRootWord&quot;&gt; &lt;div class=&quot;sectionHead&quot;&gt; &lt;span class=&quot;title&quot;&gt;同根词&lt;/span&gt; &lt;/div&gt; &lt;div class=&quot;sectionCont&quot;&gt; &lt;div class=&quot;sameRoot&quot;&gt; &lt;div class=&quot;nameBox&quot;&gt; &lt;img class=&quot;expandIcon&quot; src=&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACcAAAAnCAYAAACMo1E1AAAAAXNSR0IArs4c6QAAA8RJREFUWAnNmD1MFEEUx9/bW+4OWMBASJQYTTAaEaON0UYBo40frYXGBGOjJnaYKB0dWlBJIpYWamFlgljKh43GRhOCUaFBiNFAAnd8HXc7vjcwl9293b29r4VJLrMz8z5+mZ2bmf0jFFHEl+dVK8npLoGZKwKwVYBoQYAWAGwCEAsCYB4B6QfTKLSRWuPQKJ66s1loKvIPXhJjPR2mgLsEcZkgGoJ74hLZj2gIQ3WdA+NB/QLBJT4+bBfp9GOakatBA3vZUcJh1PVHdWefTHrZqH5fOCH69OR4coCg7gshNOVUao2IJoJ4anTUPUDsS3vF84Rb/tTbBOupN0LAeS/nUvsR4QPEo9fqz/QvuMVyhVue6D0izNR7ENDq5lTWPoQZ1KKX6s/1/3DGzYHjGRPrqc+hgCkaBoxHTztn0LaOeI3xqwwVjAH5DcklRPktxQYnF38F15glb84jr23Obx3Ivla5XWQy38r5r7QmCvIs/8WRyAm1zWRnTu5jZdwugsA4bXhimEP1y5nb3vnHVOdO13SSdPJJImdu60gqEQl10Iz9AJF4iYEAFA/yIb6c/PmvsLPSnl+r3Qs1x2+DFm8EkV6DtamXkF78bjcqqIVL9cbhZo1vFyWDnbwnwTg/6tVQ3X4L9Ma2gnDsxqKBuTS+9tgHgrfkjDFYVa3NCTWdALtLAmQuje9jtsgBG15gyr1UQOYiOEGXxMJKPjAVrRRA5qJ/Ld9ggxcvMGGmYf3XWzA3V2zBigVkLtpK+GodrPiBrU2+gNTcBKx+fVYmQGwiOOF6l3Li5gNLL05JF3PlT5kAxQKtOZh3gjjbQcGUX37Ao8rUs2YuWnOYBw6h+lh3znbBa4xfpZoxZxZfwLabgFWG08XWZi6CEzO2XkcDowZEapptvfnAlLEnoB6no26fMnOt6Q8xraGIvHMd3e4UqQRkVv9mTYKCKQc3QD7izMScMnGt+Xs30NmKsT0QO3gRMBKDjd/jFHjWNaBfJ9K5GztwgWJEYWN2FMykH9zW2UqzB7A02vOKqut+wUMee93QNXBDXplo4Q2FnNw3neKRcHyxoykc9vUIaZA5lGQh4TgvSwR8hw+JwTWN/IYgDjWYheOPCqIeVAM7UbNEoT5uOH8WjhtGh9EjJQJuhFw4L2sn1rQ2OCmqkHYB9AVuNar4M+ejvE5RxwbHECwJsHYRGiBLEayVuIg5OXASkEQV1i4q/Yo5vtRIXEQc5pCbMD+4lcrqczC4tcaL0OessLtS2bQC8vOu1ISdkMHVdDHDt55i1fT/ng2+/xr127wAAAAASUVORK5CYII=#yellow-open.png&quot;&gt; &lt;p class=&quot;name&quot;&gt;&lt;a href=&quot;eudic://x-callback-url/searchword?word=subject&quot; target=&quot;_top&quot;&gt;sub&lt;span class=&quot;key&quot;&gt;ject&lt;/span&gt;&lt;/a&gt;&lt;/p&gt; &lt;/div&gt; &lt;div class=&quot;sameRootInfo&quot;&gt; &lt;div class=&quot;smLine&quot;&gt;&lt;/div&gt; &lt;div class=&quot;sentenceInfo&quot;&gt; &lt;p class=&quot;trans&quot;&gt;1. n. 主题；科目；国民；主语 2. adj. 服从的；易患…的；受制于…的&lt;/p&gt; &lt;p class=&quot;trans&quot;&gt;&lt;span&gt;#高考&lt;/span&gt; &lt;span&gt;#四级&lt;/span&gt; &lt;span&gt;#六级&lt;/span&gt;&lt;/p&gt; &lt;div class=&quot;activeSameWord sentence sameRootSent&quot;&gt; &lt;p class=&quot;line&quot;&gt;He is &lt;span class=&quot;key&quot;&gt;subject&lt;/span&gt; to fever.&lt;/p&gt; &lt;p class=&quot;exp&quot;&gt;他易发烧。&lt;/p&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;div class=&quot;sectionCont&quot;&gt; &lt;div class=&quot;sameRoot&quot;&gt; &lt;div class=&quot;nameBox&quot;&gt; &lt;img class=&quot;expandIcon&quot; src=&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACcAAAAnCAYAAACMo1E1AAAAAXNSR0IArs4c6QAAA6BJREFUWAnNmLtOG0EUhmfXu6YAKRLGjQUNFqaIlEdIQhGkkKTMO6RIlxQ8QppUUPAOKUMcKQ0kjxApBba8jcFNhC0kxMU38v/LzmR3vZdZG4xHWs3szJlzvj1ndm6GGCPd3NzY9Xr9+XA4fIXuq3hK3lNAfoqnxcc0zQby6tra2qFhGD2UMyUji3StVnsKsHfos4X8kW5fgJ1Btop8r1Kp/NLupyMILz2Glz4B6LWOfJIMAPfh0W1480+SHNsSPQcY6+jo6DMUvkfZTFOm2w59Q+jbWV9f/4hyP65fLNzx8XHh/Pz8CzpuxHW+g/qDhYWFt8vLyxynIykSrtFoVPr9/nd8HQf7vSZ4zrEs62W5XK6FDY2Eih6bFhhh6ADao91EOAhaDOU0POYHoT3PruWvD3iOgx+N9znG/LbD5Q3PvqpXY86bLn7jKwLASnIKBf7FmGaeyGlGgXjzmHqfAsuICTqGHLLB9RxnflT+lJUPncN7z7iSuJ4CMZekmUmSx0TBBtXWzJDdgnDttg2E9AVC+mPG4ARCu2kBjNuexGTbtigUCuwgOp2OuLy8TJSPaqSOpaUlgT9StNttcXV1FSWm6sjFSW9V1cQUsPaJfD7vtmItFK1WS2DSjJEerZ6bmxMrKysil8u5jfPz88JxHDEYDEaF/9es8ofgRjE2UaEEoxC/vFQqCULqpDAY+zACrE9JpVQ4ft319XVAjy5gFBgVRekMGLh9ceFGFtywIMOIxTlQnQYYB4ax5A6LlJDSVoGei9xL+Um63a5oNpvagElgJycn4uLiwq8+rnxKOB5GUpMu4B2BkaelDUfpNMDFxcXAX8k+TAxlBo/ddvLgHPmmkycBFotFNV1IXWOC8Y9u4DG/SUW6eRxguP+4YJ6eqsE1DEvYX+Ta51AJwfmPkyvOALJK5ZOAYSY4w66kaKLAk3hVac1QiPPgJGCeeR7Ae/whOOvvZWAKiEpA5kycv8YY/AGdkkdt07F//4rQTnSiZ5h7vR5PVAFjWV4Ato/D9hv2cT3nFnBFgIZhFkVhWXpvQjCeIbalXgXHQwUU78qGh8hhf0cebmhfhZUvaOTdCDeeG3yfcjpAODcRPbWIK88RhA28u0CeaWKe9CNoz7OrwKgzAMcKXqrw7mJagLRDe1GXOYGwEk6mmb1lkoDeGLyv+7ldjLEP8FwglNI281jP+YVm8mbTD8jyTN4JhyERbq3bdPRzuOvB3HWI8GW+Tf8HZFT+Q3toYsAAAAAASUVORK5CYII=#grey-close.png&quot;&gt; &lt;p class=&quot;name&quot;&gt;&lt;a href=&quot;eudic://x-callback-url/searchword?word=project&quot; target=&quot;_top&quot;&gt;pro&lt;span class=&quot;key&quot;&gt;ject&lt;/span&gt;&lt;/a&gt;&lt;/p&gt; &lt;/div&gt; &lt;div class=&quot;sameRootInfo&quot;&gt; &lt;div class=&quot;smLine&quot;&gt;&lt;/div&gt; &lt;div class=&quot;sentenceInfo&quot;&gt; &lt;p class=&quot;trans&quot;&gt;1. vi. 设计；表达；计划；投射 2. vt. 设计；放映；计划；发射&lt;/p&gt; &lt;p class=&quot;trans&quot;&gt;&lt;span&gt;#高考&lt;/span&gt; &lt;span&gt;#四级&lt;/span&gt; &lt;span&gt;#六级&lt;/span&gt;&lt;/p&gt; &lt;div class=&quot; sentence sameRootSent&quot;&gt; &lt;p class=&quot;line&quot;&gt;The &lt;span class=&quot;key&quot;&gt;project&lt;/span&gt; is well in hand.&lt;/p&gt; &lt;p class=&quot;exp&quot;&gt;这项计划控制得很好&lt;/p&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;div class=&quot;sectionCont&quot;&gt; &lt;div class=&quot;sameRoot&quot;&gt; &lt;div class=&quot;nameBox&quot;&gt; &lt;img class=&quot;expandIcon&quot; src=&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACcAAAAnCAYAAACMo1E1AAAAAXNSR0IArs4c6QAAA6BJREFUWAnNmLtOG0EUhmfXu6YAKRLGjQUNFqaIlEdIQhGkkKTMO6RIlxQ8QppUUPAOKUMcKQ0kjxApBba8jcFNhC0kxMU38v/LzmR3vZdZG4xHWs3szJlzvj1ndm6GGCPd3NzY9Xr9+XA4fIXuq3hK3lNAfoqnxcc0zQby6tra2qFhGD2UMyUji3StVnsKsHfos4X8kW5fgJ1Btop8r1Kp/NLupyMILz2Glz4B6LWOfJIMAPfh0W1480+SHNsSPQcY6+jo6DMUvkfZTFOm2w59Q+jbWV9f/4hyP65fLNzx8XHh/Pz8CzpuxHW+g/qDhYWFt8vLyxynIykSrtFoVPr9/nd8HQf7vSZ4zrEs62W5XK6FDY2Eih6bFhhh6ADao91EOAhaDOU0POYHoT3PruWvD3iOgx+N9znG/LbD5Q3PvqpXY86bLn7jKwLASnIKBf7FmGaeyGlGgXjzmHqfAsuICTqGHLLB9RxnflT+lJUPncN7z7iSuJ4CMZekmUmSx0TBBtXWzJDdgnDttg2E9AVC+mPG4ARCu2kBjNuexGTbtigUCuwgOp2OuLy8TJSPaqSOpaUlgT9StNttcXV1FSWm6sjFSW9V1cQUsPaJfD7vtmItFK1WS2DSjJEerZ6bmxMrKysil8u5jfPz88JxHDEYDEaF/9es8ofgRjE2UaEEoxC/vFQqCULqpDAY+zACrE9JpVQ4ft319XVAjy5gFBgVRekMGLh9ceFGFtywIMOIxTlQnQYYB4ax5A6LlJDSVoGei9xL+Um63a5oNpvagElgJycn4uLiwq8+rnxKOB5GUpMu4B2BkaelDUfpNMDFxcXAX8k+TAxlBo/ddvLgHPmmkycBFotFNV1IXWOC8Y9u4DG/SUW6eRxguP+4YJ6eqsE1DEvYX+Ta51AJwfmPkyvOALJK5ZOAYSY4w66kaKLAk3hVac1QiPPgJGCeeR7Ae/whOOvvZWAKiEpA5kycv8YY/AGdkkdt07F//4rQTnSiZ5h7vR5PVAFjWV4Ato/D9hv2cT3nFnBFgIZhFkVhWXpvQjCeIbalXgXHQwUU78qGh8hhf0cebmhfhZUvaOTdCDeeG3yfcjpAODcRPbWIK88RhA28u0CeaWKe9CNoz7OrwKgzAMcKXqrw7mJagLRDe1GXOYGwEk6mmb1lkoDeGLyv+7ldjLEP8FwglNI281jP+YVm8mbTD8jyTN4JhyERbq3bdPRzuOvB3HWI8GW+Tf8HZFT+Q3toYsAAAAAASUVORK5CYII=#grey-close.png&quot;&gt; &lt;p class=&quot;name&quot;&gt;&lt;a href=&quot;eudic://x-callback-url/searchword?word=reject&quot; target=&quot;_top&quot;&gt;re&lt;span class=&quot;key&quot;&gt;ject&lt;/span&gt;&lt;/a&gt;&lt;/p&gt; &lt;/div&gt; &lt;div class=&quot;sameRootInfo&quot;&gt; &lt;div class=&quot;smLine&quot;&gt;&lt;/div&gt; &lt;div class=&quot;sentenceInfo&quot;&gt; &lt;p class=&quot;trans&quot;&gt;1. vt. 拒绝；抵制；丢弃；排斥 2. n. 被弃之物或人；次品&lt;/p&gt; &lt;p class=&quot;trans&quot;&gt;&lt;span&gt;#高考&lt;/span&gt; &lt;span&gt;#四级&lt;/span&gt; &lt;span&gt;#六级&lt;/span&gt; &lt;span&gt;#考研&lt;/span&gt;&lt;/p&gt; &lt;div class=&quot; sentence sameRootSent&quot;&gt; &lt;p class=&quot;line&quot;&gt;It is hard for me to &lt;span class=&quot;key&quot;&gt;reject&lt;/span&gt; religious beliefs.&lt;/p&gt; &lt;p class=&quot;exp&quot;&gt;要我抛弃自己的宗教信仰是困难的。&lt;/p&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;div class=&quot;sectionCont&quot;&gt; &lt;div class=&quot;sameRoot&quot;&gt; &lt;div class=&quot;nameBox&quot;&gt; &lt;img class=&quot;expandIcon&quot; src=&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACcAAAAnCAYAAACMo1E1AAAAAXNSR0IArs4c6QAAA6BJREFUWAnNmLtOG0EUhmfXu6YAKRLGjQUNFqaIlEdIQhGkkKTMO6RIlxQ8QppUUPAOKUMcKQ0kjxApBba8jcFNhC0kxMU38v/LzmR3vZdZG4xHWs3szJlzvj1ndm6GGCPd3NzY9Xr9+XA4fIXuq3hK3lNAfoqnxcc0zQby6tra2qFhGD2UMyUji3StVnsKsHfos4X8kW5fgJ1Btop8r1Kp/NLupyMILz2Glz4B6LWOfJIMAPfh0W1480+SHNsSPQcY6+jo6DMUvkfZTFOm2w59Q+jbWV9f/4hyP65fLNzx8XHh/Pz8CzpuxHW+g/qDhYWFt8vLyxynIykSrtFoVPr9/nd8HQf7vSZ4zrEs62W5XK6FDY2Eih6bFhhh6ADao91EOAhaDOU0POYHoT3PruWvD3iOgx+N9znG/LbD5Q3PvqpXY86bLn7jKwLASnIKBf7FmGaeyGlGgXjzmHqfAsuICTqGHLLB9RxnflT+lJUPncN7z7iSuJ4CMZekmUmSx0TBBtXWzJDdgnDttg2E9AVC+mPG4ARCu2kBjNuexGTbtigUCuwgOp2OuLy8TJSPaqSOpaUlgT9StNttcXV1FSWm6sjFSW9V1cQUsPaJfD7vtmItFK1WS2DSjJEerZ6bmxMrKysil8u5jfPz88JxHDEYDEaF/9es8ofgRjE2UaEEoxC/vFQqCULqpDAY+zACrE9JpVQ4ft319XVAjy5gFBgVRekMGLh9ceFGFtywIMOIxTlQnQYYB4ax5A6LlJDSVoGei9xL+Um63a5oNpvagElgJycn4uLiwq8+rnxKOB5GUpMu4B2BkaelDUfpNMDFxcXAX8k+TAxlBo/ddvLgHPmmkycBFotFNV1IXWOC8Y9u4DG/SUW6eRxguP+4YJ6eqsE1DEvYX+Ta51AJwfmPkyvOALJK5ZOAYSY4w66kaKLAk3hVac1QiPPgJGCeeR7Ae/whOOvvZWAKiEpA5kycv8YY/AGdkkdt07F//4rQTnSiZ5h7vR5PVAFjWV4Ato/D9hv2cT3nFnBFgIZhFkVhWXpvQjCeIbalXgXHQwUU78qGh8hhf0cebmhfhZUvaOTdCDeeG3yfcjpAODcRPbWIK88RhA28u0CeaWKe9CNoz7OrwKgzAMcKXqrw7mJagLRDe1GXOYGwEk6mmb1lkoDeGLyv+7ldjLEP8FwglNI281jP+YVm8mbTD8jyTN4JhyERbq3bdPRzuOvB3HWI8GW+Tf8HZFT+Q3toYsAAAAAASUVORK5CYII=#grey-close.png&quot;&gt; &lt;p class=&quot;name&quot;&gt;&lt;a href=&quot;eudic://x-callback-url/searchword?word=adjective&quot; target=&quot;_top&quot;&gt;ad&lt;span class=&quot;key&quot;&gt;ject&lt;/span&gt;ive&lt;/a&gt;&lt;/p&gt; &lt;/div&gt; &lt;div class=&quot;sameRootInfo&quot;&gt; &lt;div class=&quot;smLine&quot;&gt;&lt;/div&gt; &lt;div class=&quot;sentenceInfo&quot;&gt; &lt;p class=&quot;trans&quot;&gt;形容词&lt;/p&gt; &lt;p class=&quot;trans&quot;&gt;&lt;span&gt;#四级&lt;/span&gt; &lt;span&gt;#六级&lt;/span&gt; &lt;span&gt;#考研&lt;/span&gt;&lt;/p&gt; &lt;div class=&quot; sentence sameRootSent&quot;&gt; &lt;p class=&quot;line&quot;&gt;An attributive noun functions as an &lt;span class=&quot;key&quot;&gt;adjective&lt;/span&gt;.&lt;/p&gt; &lt;p class=&quot;exp&quot;&gt;定语性名词起形容词作用。&lt;/p&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;div class=&quot;sectionCont&quot;&gt; &lt;div class=&quot;sameRoot&quot;&gt; &lt;div class=&quot;nameBox&quot;&gt; &lt;img class=&quot;expandIcon&quot; src=&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACcAAAAnCAYAAACMo1E1AAAAAXNSR0IArs4c6QAAA6BJREFUWAnNmLtOG0EUhmfXu6YAKRLGjQUNFqaIlEdIQhGkkKTMO6RIlxQ8QppUUPAOKUMcKQ0kjxApBba8jcFNhC0kxMU38v/LzmR3vZdZG4xHWs3szJlzvj1ndm6GGCPd3NzY9Xr9+XA4fIXuq3hK3lNAfoqnxcc0zQby6tra2qFhGD2UMyUji3StVnsKsHfos4X8kW5fgJ1Btop8r1Kp/NLupyMILz2Glz4B6LWOfJIMAPfh0W1480+SHNsSPQcY6+jo6DMUvkfZTFOm2w59Q+jbWV9f/4hyP65fLNzx8XHh/Pz8CzpuxHW+g/qDhYWFt8vLyxynIykSrtFoVPr9/nd8HQf7vSZ4zrEs62W5XK6FDY2Eih6bFhhh6ADao91EOAhaDOU0POYHoT3PruWvD3iOgx+N9znG/LbD5Q3PvqpXY86bLn7jKwLASnIKBf7FmGaeyGlGgXjzmHqfAsuICTqGHLLB9RxnflT+lJUPncN7z7iSuJ4CMZekmUmSx0TBBtXWzJDdgnDttg2E9AVC+mPG4ARCu2kBjNuexGTbtigUCuwgOp2OuLy8TJSPaqSOpaUlgT9StNttcXV1FSWm6sjFSW9V1cQUsPaJfD7vtmItFK1WS2DSjJEerZ6bmxMrKysil8u5jfPz88JxHDEYDEaF/9es8ofgRjE2UaEEoxC/vFQqCULqpDAY+zACrE9JpVQ4ft319XVAjy5gFBgVRekMGLh9ceFGFtywIMOIxTlQnQYYB4ax5A6LlJDSVoGei9xL+Um63a5oNpvagElgJycn4uLiwq8+rnxKOB5GUpMu4B2BkaelDUfpNMDFxcXAX8k+TAxlBo/ddvLgHPmmkycBFotFNV1IXWOC8Y9u4DG/SUW6eRxguP+4YJ6eqsE1DEvYX+Ta51AJwfmPkyvOALJK5ZOAYSY4w66kaKLAk3hVac1QiPPgJGCeeR7Ae/whOOvvZWAKiEpA5kycv8YY/AGdkkdt07F//4rQTnSiZ5h7vR5PVAFjWV4Ato/D9hv2cT3nFnBFgIZhFkVhWXpvQjCeIbalXgXHQwUU78qGh8hhf0cebmhfhZUvaOTdCDeeG3yfcjpAODcRPbWIK88RhA28u0CeaWKe9CNoz7OrwKgzAMcKXqrw7mJagLRDe1GXOYGwEk6mmb1lkoDeGLyv+7ldjLEP8FwglNI281jP+YVm8mbTD8jyTN4JhyERbq3bdPRzuOvB3HWI8GW+Tf8HZFT+Q3toYsAAAAAASUVORK5CYII=#grey-close.png&quot;&gt; &lt;p class=&quot;name&quot;&gt;&lt;a href=&quot;eudic://x-callback-url/searchword?word=inject&quot; target=&quot;_top&quot;&gt;in&lt;span class=&quot;key&quot;&gt;ject&lt;/span&gt;&lt;/a&gt;&lt;/p&gt; &lt;/div&gt; &lt;div class=&quot;sameRootInfo&quot;&gt; &lt;div class=&quot;smLine&quot;&gt;&lt;/div&gt; &lt;div class=&quot;sentenceInfo&quot;&gt; &lt;p class=&quot;trans&quot;&gt;vt. 注射；注入&lt;/p&gt; &lt;p class=&quot;trans&quot;&gt;&lt;span&gt;#六级&lt;/span&gt; &lt;span&gt;#考研&lt;/span&gt; &lt;span&gt;#雅思&lt;/span&gt;&lt;/p&gt; &lt;div class=&quot; sentence sameRootSent&quot;&gt; &lt;p class=&quot;line&quot;&gt;We hope to &lt;span class=&quot;key&quot;&gt;inject&lt;/span&gt; new life into our work.&lt;/p&gt; &lt;p class=&quot;exp&quot;&gt;我们希望给我们的工作注入新的活力。&lt;/p&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;/div&gt; &lt;!-- 词根词缀 --&gt; &lt;/div&gt;  &lt;script&gt;(function(){const assets={&quot;default-circle.png&quot;:&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACcAAAAnCAYAAACMo1E1AAAAAXNSR0IArs4c6QAAApJJREFUWAnNmD1PwkAYx2lTNhIH4kKYIJTBxI+gMkgiuvodHNx04CO4OMHAd3BFTFxQP4KJA5AyERbDQMIGKf7/0Lu0vHk1ttwlzV3vnueeX5+73stjJP6Q5vN5stfrnbmuewn1HJ6M96SRj/AM+Zim6SBvFQqFN8MwpiiHSkYY6W63ewKwG+hUkB+o6gJsDNkW8oZt2x/KeiqC8NIRvPQAoCsV+V0yAGzCo1V482uXHNt2eg4wVqfTeUSHtyibv3Wm2o7+XPRXKxaL9yjPtulthRsMBunJZPIExdI25X+ob6dSqetsNst5upY2wjmOY89msxd8HSd7pAme61uWdZHP57urhtaGih6LC4wwdADt0e5OOAhaHMo4POYHoT3PruWvD3iOkx+NUc4xv+3VcsmzL+vlnPOWi098RQBYSsZQ4F+MZeZYLDMSxFvH5HsMLGsm6BhyiIaF57jyo/JdVO47h/dOuZMsPAVibknaJMFjopAEVUUbsiUI9+6kgSE9x5C+agaXwNCWOQF57NEukYtzLqcd2RIoRzgeFHVMGe3h1jZcTdyYpuc2nqU0ABwRjpcRHdNQe7i+jm7DIuzgMZ91hANTy+Aehi3sG7nyPTTqj8G5boxTyaGJAm/iragNhuyfF/Apf4gECo2QypGKC54FHA92qGhGalGxc3KIkMUCjnr4MapocBX7iESM9skhOpdwvFTgp6iLhn3ksF8Tlxval7cvvqCRsREePEt8jzm1ETspw3sydiI9RxA2MHaBPNaFmfY8uxKMPAE4VjCowthFXIC0Q3ubgjmBYSWcSNpGmQSgNwejis/VMcfu4LnAUArbzLd6zi+kZWTTD8iyljHhVUgMt1I0HXp9nnqwdv0pmv4D8P41VMISkMoAAAAASUVORK5CYII=#default-circle.png&quot;,&quot;grey-close.png&quot;:&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACcAAAAnCAYAAACMo1E1AAAAAXNSR0IArs4c6QAAA6BJREFUWAnNmLtOG0EUhmfXu6YAKRLGjQUNFqaIlEdIQhGkkKTMO6RIlxQ8QppUUPAOKUMcKQ0kjxApBba8jcFNhC0kxMU38v/LzmR3vZdZG4xHWs3szJlzvj1ndm6GGCPd3NzY9Xr9+XA4fIXuq3hK3lNAfoqnxcc0zQby6tra2qFhGD2UMyUji3StVnsKsHfos4X8kW5fgJ1Btop8r1Kp/NLupyMILz2Glz4B6LWOfJIMAPfh0W1480+SHNsSPQcY6+jo6DMUvkfZTFOm2w59Q+jbWV9f/4hyP65fLNzx8XHh/Pz8CzpuxHW+g/qDhYWFt8vLyxynIykSrtFoVPr9/nd8HQf7vSZ4zrEs62W5XK6FDY2Eih6bFhhh6ADao91EOAhaDOU0POYHoT3PruWvD3iOgx+N9znG/LbD5Q3PvqpXY86bLn7jKwLASnIKBf7FmGaeyGlGgXjzmHqfAsuICTqGHLLB9RxnflT+lJUPncN7z7iSuJ4CMZekmUmSx0TBBtXWzJDdgnDttg2E9AVC+mPG4ARCu2kBjNuexGTbtigUCuwgOp2OuLy8TJSPaqSOpaUlgT9StNttcXV1FSWm6sjFSW9V1cQUsPaJfD7vtmItFK1WS2DSjJEerZ6bmxMrKysil8u5jfPz88JxHDEYDEaF/9es8ofgRjE2UaEEoxC/vFQqCULqpDAY+zACrE9JpVQ4ft319XVAjy5gFBgVRekMGLh9ceFGFtywIMOIxTlQnQYYB4ax5A6LlJDSVoGei9xL+Um63a5oNpvagElgJycn4uLiwq8+rnxKOB5GUpMu4B2BkaelDUfpNMDFxcXAX8k+TAxlBo/ddvLgHPmmkycBFotFNV1IXWOC8Y9u4DG/SUW6eRxguP+4YJ6eqsE1DEvYX+Ta51AJwfmPkyvOALJK5ZOAYSY4w66kaKLAk3hVac1QiPPgJGCeeR7Ae/whOOvvZWAKiEpA5kycv8YY/AGdkkdt07F//4rQTnSiZ5h7vR5PVAFjWV4Ato/D9hv2cT3nFnBFgIZhFkVhWXpvQjCeIbalXgXHQwUU78qGh8hhf0cebmhfhZUvaOTdCDeeG3yfcjpAODcRPbWIK88RhA28u0CeaWKe9CNoz7OrwKgzAMcKXqrw7mJagLRDe1GXOYGwEk6mmb1lkoDeGLyv+7ldjLEP8FwglNI281jP+YVm8mbTD8jyTN4JhyERbq3bdPRzuOvB3HWI8GW+Tf8HZFT+Q3toYsAAAAAASUVORK5CYII=#grey-close.png&quot;,&quot;grey-open.png&quot;:&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACcAAAAnCAYAAACMo1E1AAAAAXNSR0IArs4c6QAAA4NJREFUWAnNmLtOG0EUhmcXLxS2FIlVGhskvBamiJRHSEIRpJC0eYcU6ZKCR0iTCgreIS1xpDQkeYRIKTCyG3MRRICQbAmwMfn/zc5odu292GvWjLSa25lzvj1zH0OMEe7u7qz9/f0X/X7/NZo7+IreZyM+w3fEzzTNBuLa8vLyD8MwukiPFIxRpOv1+jOAvUObdcSPkrYF2CVka4i3q9Xqr8TtkgjCS0/gpU8AepNEPkoGgDvw6Aa8+SdKjnWRngNMbm9v7zMUvkfajFOWtB76+tC3ubKy8hHpXli7ULiDgwO73W5/QcPVsMYTKN8tFApvFxYWOE4HwlC4RqNR7fV63/B3HOz3GuC5Zi6Xe1WpVOpBQwNdRY9lBUYYOoD2aDcSDoI5dmUWHtNBaM+zm9PLfZ7j4EflfY4x3XYwverZV+VqzHnLxW/8hQ9YSWaQ4CzGMvNULjMKxFvHVD4DlgETdAw5ZIXrOa78KPwpC6cdw3vPuZO4ngIxt6RUAV0i5ubmBBSn0sPGksdEwkJ+PY3G2dlZUS6XxdLSknAcR+Tz+TTq2JZ7t2WgS1+iS7+Pq41gi4uLAgupUgHF4vDwUHQ6HVU2agI9sMYByGPPWGEYGBWxi0ulUioPkosDxBmHLAxM6poAoEM4HhRHCnFgUllKwOLIcGFgHGenp6cC+6Rkc+MUgC7cwIbr065losA4AS4uLkSr1ZoUoE3PDT1LaUxuMg5Mzsybm5tJAZ4RjpeRyJAUTCqZEOBRIjguC/o6Roi4tSwKsFgsipmZGfkvYbEL1wyrZTmV0HN6iAOTsmGA3OK41UUFyDTwmV+jhG5vb8X19bUSSQomGwwDDOqUsoG4ZsCYhS3sL+LQeyi71LZtd1PnjLy6ugroic9aliXm5+ddHefn574fDrbG8nOJU8ljEwnexGtBAT3Ptevk5EQcHx+PBUZd3W5X6dB7QrejpXkB73JCcC/c1iqmnpQ8LhwPdijYmTrVf0ftyCcLF45QmBgbAOxPE5D2ySEZFBwvFZgUW7JiGjHsb8rLDe2r2xczqOTbCA+eq8xnHHbxdrIG76mTg/IcQVjBtwvEkQvzpKFpz7OrwGjDB8cCPqrw7SIrQNqhvWGPOb5uJZwMD/aVSQJ6Y/C+3ue2MMY+wHO+rpS2GYd6Thd6kC+bOiDTD/JNOAiJ7k70mo52TZ56sHaN9Zr+D01W4bBn4X/hAAAAAElFTkSuQmCC#grey-open.png&quot;,&quot;last-oval.png&quot;:&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAbCAYAAACN1PRVAAAAAXNSR0IArs4c6QAAAYNJREFUSA3tVj1Sg0AUzgK9QPo0HkBnPEMKC5tMGi/iIbyIjZPGwiJncEYPYJM+QHoW/L4Rnby3bELYlNkisI/vZ99j2ZfJ5DLOUAEzRKMsyxtr7RLYedu2M2PMFNctrhvE1nEcv2ZZ9nVM66BZVVXXdV0/Q3hxVMiYVZIkT2mafvuwXrOiKO6bpnmB0ZWPrOPIdBdF0WOe5+/6Gee9Zp3RG4ziPtKhGAwtDB/6DB2zrnQfp2SkzZkhSnqnSxppYPeOBpdO8znnQqmjn4nMuOsA+tSgsXNkd7u/S0Vm3fYeq+3wtJ4wA3ruMMICQk+YodazMG3J1nrCDLtoKuFhM60nzLCSbZi8ZGs9YYaVbCQ8bKb1hBmk12HyDlvoCTOe3g48IKD1hBk/QKS+CtD/p1Jn/4PmA2HGANsEgDvejx3kU0fzHTMenmwTIFgNHjInj3x9CJPrmDHI9sA2cWqGxPvai9fsz5BtAgKD3iFxxPf1MepxiFP/N+T+nus/iKt8iYyowA+KIZSIPt/8pAAAAABJRU5ErkJggg==#last-oval.png&quot;,&quot;line-arrow.png&quot;:&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAbCAYAAACN1PRVAAAAAXNSR0IArs4c6QAAAcJJREFUSA3tVD1Lw1AUbSRIQiu0aYt0d6pQ6FJ/hYt/QXBycOnuL+jkIGj/Qv0JjoIgBZEuumodAu3QkiKB9Bzofbw0HyY0Yx+E+969556Te99NSqX9KqADhs7hum4P5zs83SAITD2WZ28Yxh/wb3huGo3Gq+QqscVicbxarT4hciTBXS1E5+A7bTabP+Q6EEIIXRQpRF7wVWHORUOJiaNoi+oOhVOJWZb1BKcngYIs+UbCpcQqlcov3uJWAkVY8mFAvoVLDQgd6LGJieT0dAWwgx1DqAdBXzhUZXQwYJrmpQ4QYB6bxBMSI2GtVhvDDPKQx2AHG55QKNRGiaCdNtr5jvOJ+HLYL7Svg+oiwxapjKQb4BVskEOEecQzLyJEnlgxBvDVP6PCIfdZF/HMS8LHtlHAs9ms6vv+BOeW+FLsFMPVxl3NkzCJlTGBiWjJdVKy7icuTYjYVDECcNkjEKm/AH3bi3Hitv3b59Q2Cni5XLY8z5vgTvhjDS0IzW3bbpfL5WkoEHP4tzLmkAik/Zh8TmA/ixBzM4kR6DjOEMT33GvroV6vP2rn1G2mNuoM+NjPINqB7wNCL3psv993YKcOrAH0bHeDozMXJwAAAABJRU5ErkJggg==#line-arrow.png&quot;,&quot;min-oval.png&quot;:&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAbCAYAAACN1PRVAAAAAXNSR0IArs4c6QAAAYNJREFUSA3tVj1Sg0AUzgK9QPo0HkBnPEMKC5tMGi/iIbyIjZPGwiJncEYPYJM+QHoW/L4Rnby3bELYlNkisI/vZ99j2ZfJ5DLOUAEzRKMsyxtr7RLYedu2M2PMFNctrhvE1nEcv2ZZ9nVM66BZVVXXdV0/Q3hxVMiYVZIkT2mafvuwXrOiKO6bpnmB0ZWPrOPIdBdF0WOe5+/6Gee9Zp3RG4ziPtKhGAwtDB/6DB2zrnQfp2SkzZkhSnqnSxppYPeOBpdO8znnQqmjn4nMuOsA+tSgsXNkd7u/S0Vm3fYeq+3wtJ4wA3ruMMICQk+YodazMG3J1nrCDLtoKuFhM60nzLCSbZi8ZGs9YYaVbCQ8bKb1hBmk12HyDlvoCTOe3g48IKD1hBk/QKS+CtD/p1Jn/4PmA2HGANsEgDvejx3kU0fzHTMenmwTIFgNHjInj3x9CJPrmDHI9sA2cWqGxPvai9fsz5BtAgKD3iFxxPf1MepxiFP/N+T+nus/iKt8iYyowA+KIZSIPt/8pAAAAABJRU5ErkJggg==#min-oval.png&quot;,&quot;tree-close.png&quot;:&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAbCAYAAACN1PRVAAAAAXNSR0IArs4c6QAAAG5JREFUSA3tlEEKACAIBDP6rC/yuQWdtsNCUQiJnUykzdlMzKwXp1WddKaMq1jDzlRVcP8iRptcO0uxF/aVxPgfxmWo8fo4jJjfidnnEPeBUIwMxQ5GVhMXY3bGPD/KJ8YjXKxYbv5AdijLx/VsAHryDv90+/wiAAAAAElFTkSuQmCC#tree-close.png&quot;,&quot;tree-open.png&quot;:&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAbCAYAAACN1PRVAAAAAXNSR0IArs4c6QAAAIJJREFUSA3tkzEOwCAMA5uqn82L8txW6mQGq0QqN8EEKMLxxURV3Qe0TkjnlUHFLnWWmaHnP/Y6JtQZKjZgnMGmWLrYUWdbbGacnzUoRptGTZ1r2dW4lKLOUDGL0aFQdK7GYUedbTE3htY9itGm0bXcTaC+gzpDxUI/qVpesUedoWIP/oobA6beKIEAAAAASUVORK5CYII=#tree-open.png&quot;,&quot;yellow-close.png&quot;:&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACcAAAAnCAYAAACMo1E1AAAAAXNSR0IArs4c6QAAA/ZJREFUWAnNmE1ME0EUgN/bLqVAgcjPQYzRYDQhKiejF+XnQqLo0aNHgwdvmCg3buCBkyTqRRM9ehTrUUAvEi8qaiKBGI0kCoTQlpaUdp/vTd1lu90t2y1/kzQzOzPvva/z82bmIQRI9OFx1Xpyvocw10+A7QTUhgBtANgMQCsEsIiA/IN5JC1WFz0xiecGNss1xfL+U2JqsMsguMUQVxii0b8krnH/mIbwqL57bNqvnC+4xLu7pymbHeURuepXsVc/NjiBun6v/uL9L159zPqScETDenI6OcZQt4lIM4UqzRHRQKAH0a76O4jDWS99nnDx90PNsJF5QQS9XsKV1iPCG4iErzdcGFlx0+UKF387dIqMzGsgaHcT2tE6hAXUwpcbLo18d+otgpMRo43MzJ6AmTQCGAmfd45gwTqSNSZTuadgAigzpJYQ27elAji1+HdxjdnsFhVlbYt9e4M1rcpd5HKfdnJX2g35KatdHAp1mm7GGjnlx3bQXfiBcfaRgREOs16N3H/PP2VW7nfOJ0m3nCRq5PJH0n4jbdk3eVAO8Xhybqm8s3JL0e6UcK0herJVk9vFwQKTv0uNwqXLtYf9TMmEkSaoPt4HGIpA5tck5OI/SvZ3a9RqWqD6WB+Apud1JH66dbPqhEuX+xiTWpXFBYTaszchVNuqmvSmDkh/ew7Z5dnirh41WvQI1HUOAFbV5nUcOgXJmVGgzaSHhBBhuyYXRc8e3IDhqAUm/VALQU3HDdBbzpQSs9qcYEqHHgEtetjq41YQLt61coP1TpRJQC71t6CDX0A3MFFE2TQYid8FOp0fwsWuRK7WpVN69ikYDGlP2wF6ghmbkPr6jAFTdnUuZWxmOHK9S9l7G+klSH186BuwJNjsE8itztnVe5RphdccLHq0FlQbPLV+AHcGTG3RRV5z6AtOSLcDDB/tLdiV5r8jmUrfI5aXEi6GowVTiZ+8FGCkvd9yF6auIGAiyxtiXkMKvTIV+c29AJ3yQcFEj7x3NXnwcpHfleWl7QArARMe4dLyL3GKlYeW7+0FWBmY6KaYcLEr4eOOX+KSB0kWYHpZiRub65D67NdduFs0eXjd5VN8cvAlu5XgL3oMgRzuxsYqb+uMqbbsnIEmGnrGromgGjkpSIhA7vBSDpQox67mT2VgEglgDtO+BSePCqYeNxv2I5cQhfm4EfsWnHxEu6KDKkQgH3ucxK7ETuxmC+BUUIVjF+wBy3LMdoWBymKP7TqDOgVwolhCAhK72DNABlOxEpdgThGcAuSgisQudnuKRb+KkbgEcYTDciXy4Uy7G5+D8fwaDxCfs4MeyMimHVDKBzIm7IT0H02nBbn1BI2m/wPguPL3P7qKGAAAAABJRU5ErkJggg==#yellow-close.png&quot;,&quot;yellow-open.png&quot;:&quot;data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACcAAAAnCAYAAACMo1E1AAAAAXNSR0IArs4c6QAAA8RJREFUWAnNmD1MFEEUx9/bW+4OWMBASJQYTTAaEaON0UYBo40frYXGBGOjJnaYKB0dWlBJIpYWamFlgljKh43GRhOCUaFBiNFAAnd8HXc7vjcwl9293b29r4VJLrMz8z5+mZ2bmf0jFFHEl+dVK8npLoGZKwKwVYBoQYAWAGwCEAsCYB4B6QfTKLSRWuPQKJ66s1loKvIPXhJjPR2mgLsEcZkgGoJ74hLZj2gIQ3WdA+NB/QLBJT4+bBfp9GOakatBA3vZUcJh1PVHdWefTHrZqH5fOCH69OR4coCg7gshNOVUao2IJoJ4anTUPUDsS3vF84Rb/tTbBOupN0LAeS/nUvsR4QPEo9fqz/QvuMVyhVue6D0izNR7ENDq5lTWPoQZ1KKX6s/1/3DGzYHjGRPrqc+hgCkaBoxHTztn0LaOeI3xqwwVjAH5DcklRPktxQYnF38F15glb84jr23Obx3Ivla5XWQy38r5r7QmCvIs/8WRyAm1zWRnTu5jZdwugsA4bXhimEP1y5nb3vnHVOdO13SSdPJJImdu60gqEQl10Iz9AJF4iYEAFA/yIb6c/PmvsLPSnl+r3Qs1x2+DFm8EkV6DtamXkF78bjcqqIVL9cbhZo1vFyWDnbwnwTg/6tVQ3X4L9Ma2gnDsxqKBuTS+9tgHgrfkjDFYVa3NCTWdALtLAmQuje9jtsgBG15gyr1UQOYiOEGXxMJKPjAVrRRA5qJ/Ld9ggxcvMGGmYf3XWzA3V2zBigVkLtpK+GodrPiBrU2+gNTcBKx+fVYmQGwiOOF6l3Li5gNLL05JF3PlT5kAxQKtOZh3gjjbQcGUX37Ao8rUs2YuWnOYBw6h+lh3znbBa4xfpZoxZxZfwLabgFWG08XWZi6CEzO2XkcDowZEapptvfnAlLEnoB6no26fMnOt6Q8xraGIvHMd3e4UqQRkVv9mTYKCKQc3QD7izMScMnGt+Xs30NmKsT0QO3gRMBKDjd/jFHjWNaBfJ9K5GztwgWJEYWN2FMykH9zW2UqzB7A02vOKqut+wUMee93QNXBDXplo4Q2FnNw3neKRcHyxoykc9vUIaZA5lGQh4TgvSwR8hw+JwTWN/IYgDjWYheOPCqIeVAM7UbNEoT5uOH8WjhtGh9EjJQJuhFw4L2sn1rQ2OCmqkHYB9AVuNar4M+ejvE5RxwbHECwJsHYRGiBLEayVuIg5OXASkEQV1i4q/Yo5vtRIXEQc5pCbMD+4lcrqczC4tcaL0OessLtS2bQC8vOu1ISdkMHVdDHDt55i1fT/ng2+/xr127wAAAAASUVORK5CYII=#yellow-open.png&quot;};const original=Element.prototype.setAttribute;
+Element.prototype.setAttribute=function(name,value){if(this.tagName==='IMG'&amp;&amp;name==='src'&amp;&amp;String(value).startsWith('cigen-asset:')){const key=String(value).slice(12);if(!Object.hasOwn(assets,key))throw new Error('Unknown cigen image');value=assets[key];}return original.call(this,name,value);};})();&lt;/script&gt;&lt;script&gt;/* Local viewer controls; each original entry owns its tree and examples. */
+for (const root of document.querySelectorAll('.etymology')) {
+  const prefix = root.querySelector('[data-src]')?.getAttribute('data-src') || '';
+  const activate = (element, label, handler) =&gt; {
+    if (!element) return;
+    element.setAttribute('role', 'button');
+    element.setAttribute('tabindex', '0');
+    element.setAttribute('aria-label', label);
+    element.addEventListener('click', event =&gt; {
+      if (!event.target.closest('a')) handler();
+    });
+    element.addEventListener('keydown', event =&gt; {
+      if (event.target === element &amp;&amp; (event.key === 'Enter' || event.key === ' ')) {
+        event.preventDefault(); handler();
+      }
+    });
+  };
+  const parts = [...root.querySelectorAll('.treePart')];
+  parts.forEach((part, index) =&gt; {
+    const button = part.querySelector('.treePartCon');
+    const icon = button?.querySelector('.treeIcon');
+    if (!icon) return;
+    if (index === parts.length - 1) {
+      icon.setAttribute('src', prefix + 'min-oval.png');
+      return;
+    }
+    button.setAttribute('aria-expanded', 'true');
+    activate(button, '词源树 '+(button.textContent || '').trim(), () =&gt; {
+      const open = button.getAttribute('aria-expanded') !== 'true';
+      button.setAttribute('aria-expanded', String(open));
+      icon.setAttribute('src', prefix + (open ? 'tree-close.png' : 'tree-open.png'));
+      parts.slice(index + 1).forEach((child, offset) =&gt; {
+        child.style.display = open ? 'flex' : 'none';
+        const next = child.querySelector('.treePartCon');
+        if (index + offset + 1 &lt; parts.length - 1) {
+          next?.setAttribute('aria-expanded', 'true');
+          next?.querySelector('.treeIcon')?.setAttribute('src', prefix + 'tree-close.png');
+        }
+      });
+    });
+  });
+  for (const section of root.querySelectorAll('.dictSection')) {
+    const head = section.querySelector('.sectionHeadDict');
+    const content = section.querySelector('.sectionCont');
+    const arrow = head?.querySelector('i');
+    if (!head || !content || !arrow) continue;
+    head.setAttribute('aria-expanded', String(!arrow.classList.contains('activeArrow')));
+    activate(head, (head.textContent || '').trim(), () =&gt; {
+      const open = head.getAttribute('aria-expanded') !== 'true';
+      head.setAttribute('aria-expanded', String(open));
+      content.style.display = open ? 'block' : 'none';
+      arrow.classList.toggle('activeArrow', !open);
+    });
+  }
+  for (const [selector, sentenceClass, activeClass] of [
+    ['.derivativeSec .sectionCont', 'derivativeSent', 'activeDeriv'],
+    ['.sameRootWord .sectionCont', 'sameRootSent', 'activeSameWord'],
+  ]) {
+    for (const section of root.querySelectorAll(selector)) {
+      const name = section.querySelector('.nameBox');
+      const content = section.querySelector('.'+sentenceClass);
+      const icon = name?.querySelector('.expandIcon');
+      if (!name || !icon) continue;
+      if (!content) {icon.setAttribute('src', prefix + 'default-circle.png'); continue;}
+      name.setAttribute('aria-expanded', String(content.classList.contains(activeClass)));
+      activate(name, (name.textContent || '').trim()+'例句', () =&gt; {
+        const open = !content.classList.contains(activeClass);
+        content.classList.toggle(activeClass, open);
+        name.setAttribute('aria-expanded', String(open));
+        icon.setAttribute('src', prefix + (open ? 'yellow-open.png' : 'grey-close.png'));
+      });
+    }
+  }
+}
+&lt;/script&gt;&lt;script&gt;(function(){let last=0,pending=false;function resize(){if(pending)return;pending=true;Promise.resolve().then(()=&gt;{pending=false;const height=Math.ceil(document.body.getBoundingClientRect().height)+1;if(height&gt;0&amp;&amp;height!==last){last=height;window.parent.postMessage({type:'cigen:size',height},'*');}});}window.addEventListener('message',event=&gt;{const data=event.data;if(event.source!==window.parent||!data||data.type!=='cigen:layout'||!data.font)return;const root=document.documentElement;for(const name of ['fontFamily','fontSize','lineHeight','color']){const value=data.font[name];if(typeof value==='string'&amp;&amp;root.style[name]!==value)root.style[name]=value;}resize();});window.addEventListener('load',resize);window.addEventListener('resize',resize);document.addEventListener('load',resize,true);new ResizeObserver(resize).observe(document.body);new MutationObserver(resize).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true});if(document.fonts)document.fonts.ready.then(resize);resize();})();
+/* Decorate original DOM; original viewer remains the disclosure authority. */
+(() =&gt; {
+  window.addEventListener('message', event =&gt; {
+    if (event.source !== window.parent || event.data?.type !== 'cigen:theme') return;
+    for (const [name, value] of Object.entries(event.data.metrics || {})) {
+      if (!/^--ety-[a-z-]+$/.test(name) || typeof value !== 'string' || value.length &gt; 160) continue;
+      if (document.documentElement.style.getPropertyValue(name) !== value) document.documentElement.style.setProperty(name, value);
+    }
+  });
+  for (const root of document.querySelectorAll('.etymology')) {
+    const header = document.createElement('header');
+    header.className = 'cigen-card-ety-header';
+    const title = document.createElement('h3');
+    title.textContent = '词根与词源';
+    header.append(title);
+    const disclosures = [...root.querySelectorAll('.nameBox[role=&quot;button&quot;]')];
+    const actions = document.createElement('div');
+    actions.className = 'cigen-card-ety-actions';
+    actions.setAttribute('aria-label', '词根例句控制');
+    for (const [label, open] of [['展开例句', true], ['收起例句', false]]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.addEventListener('click', () =&gt; {
+        for (const row of disclosures) {
+          if ((row.getAttribute('aria-expanded') === 'true') !== open) row.click();
+        }
+      });
+      actions.append(button);
+    }
+    if (disclosures.length) header.append(actions);
+    root.prepend(header);
+    for (const paragraph of root.querySelectorAll('.sentenceInfo &gt; .trans')) {
+      const labels = [...paragraph.children];
+      if (labels.length &amp;&amp; labels.every(item =&gt; item.tagName === 'SPAN' &amp;&amp; item.textContent.trim().startsWith('#'))) {
+        paragraph.classList.add('cigen-card-tags');
+        for (const label of labels) label.textContent = label.textContent.replace(/^\s*#\s*/, '');
+      }
+    }
+    for (const section of root.querySelectorAll('.sameRootWord, .derivativeSec')) {
+      const count = section.querySelectorAll(':scope &gt; .sectionCont .sameRoot').length;
+      if (!count) continue;
+      const label = document.createElement('span');
+      label.className = 'cigen-card-count';
+      label.textContent = `${count} 个词`;
+      section.querySelector('.sectionHead')?.append(label);
+    }
+  }
+})();
+&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;" style="display:block;width:100%;min-width:0;height:1px;border:0;overflow:hidden;font:inherit;color:inherit" title="object 原词根资源"></iframe></div><script data-cigen-frame-bridge="v1">(function(){
+const key='__ankiCigenFrames';if(window[key]){window[key].refresh();return;}
+const known=new WeakSet(),visible=new WeakSet();const selector='iframe.etymology-source-frame';
+function prepare(frame){const section=frame.closest('.etymology-section'),meaning=section?.closest('.meaning-section');if(!section||!meaning)return;const levels=[...meaning.children].find(item=>item.classList.contains('level-section'));if(levels&&(section.parentElement!==meaning||section.previousElementSibling!==levels))levels.after(section);if(section.style.marginTop!=='0.2rem'||section.style.marginBottom!=='0.65rem')section.style.margin='.2rem 0 .65rem';const sample=meaning.querySelector('.form-row')||meaning.querySelector('.primary-definition .field-content');if(sample){const text=getComputedStyle(sample);if(frame.style.fontSize!==text.fontSize)frame.style.fontSize=text.fontSize;if(frame.style.lineHeight!==text.lineHeight)frame.style.lineHeight=text.lineHeight;}}
+function theme(frame){const meaning=frame.closest('.meaning-section');if(!meaning)return;const text=getComputedStyle(frame),title=meaning.querySelector('.primary-definition .field-title'),callout=meaning.querySelector('.field-callout'),tag=meaning.querySelector('.level-list li');const metrics={'--ety-text-size':text.fontSize,'--ety-text-line':text.lineHeight};if(title){const style=getComputedStyle(title);Object.assign(metrics,{'--ety-title-size':style.fontSize,'--ety-title-line':style.lineHeight,'--ety-title-gap':style.marginBottom});}if(callout)metrics['--ety-section-space']=getComputedStyle(callout).paddingTop;if(tag){const style=getComputedStyle(tag);Object.assign(metrics,{'--ety-tag-size':style.fontSize,'--ety-tag-line':style.lineHeight,'--ety-tag-padding':style.padding,'--ety-tag-gap':getComputedStyle(tag.parentElement).gap});}frame.contentWindow.postMessage({type:'cigen:theme',metrics},'*');}
+function layout(frame){prepare(frame);if(!frame.contentWindow||frame.getBoundingClientRect().width<=0)return;if(!visible.has(frame)){visible.add(frame);frame.style.height='1px';frame.srcdoc=frame.getAttribute('srcdoc');return;}const style=getComputedStyle(frame);frame.contentWindow.postMessage({type:'cigen:layout',font:{fontFamily:style.fontFamily,fontSize:style.fontSize,lineHeight:style.lineHeight,color:style.color}},'*');theme(frame);}
+const sizes=new ResizeObserver(entries=>{for(const entry of entries)layout(entry.target);});
+function refresh(){for(const frame of document.querySelectorAll(selector)){if(!known.has(frame)){known.add(frame);sizes.observe(frame);frame.addEventListener('load',()=>layout(frame));}layout(frame);}}
+window.addEventListener('message',event=>{const data=event.data;if(!data||data.type!=='cigen:size'||!Number.isFinite(data.height)||data.height<=0)return;const frame=[...document.querySelectorAll(selector)].find(item=>item.contentWindow===event.source);if(!frame)return;const value=Math.ceil(data.height)+'px';if(frame.style.height!==value)frame.style.height=value;});
+new MutationObserver(refresh).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','hidden']});
+window.addEventListener('resize',refresh);window[key]={refresh};refresh();
+})();</script></section></div></section>
+<section class="field-callout level-section"><h2 class="field-title">考试等级</h2><div class="field-content"><ul aria-label="ECDICT 考试标签" class="level-list" data-dictionary="ecdict"><li>中考</li><li>高中</li><li>CET4</li><li>CET6</li><li>考研</li><li>IELTS</li></ul><div aria-hidden="true" class="ecdict-license-notice" hidden="">MIT License
+
+Copyright (c) 2025 Linwei
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+</div></div></section>
+<section class="field-callout forms-section"><h2 class="field-title">词形变化</h2><div class="field-content"><div class="dictionary-form-groups dictionary-forms" data-dictionary="webster"><section class="dictionary-inflections"><h3 class="field-title">词形变化</h3><div class="forms-list"><dl class="form-row"><dt>复数</dt><dd>objects</dd></dl><dl class="form-row"><dt>原形</dt><dd>object</dd></dl><dl class="form-row"><dt>第三人称单数</dt><dd>objects</dd></dl><dl class="form-row"><dt>现在分词</dt><dd>objecting</dd></dl><dl class="form-row"><dt>过去式</dt><dd>objected</dd></dl><dl class="form-row"><dt>过去分词</dt><dd>objected</dd></dl></div></section><section class="dictionary-derived"><h3 class="field-title">派生词与词族</h3><div class="forms-list"><dl class="form-row derived-word"><dt>形容词</dt><dd>objectless</dd></dl><dl class="form-row derived-word"><dt>名词</dt><dd>objectlessness</dd></dl><dl class="form-row derived-word"><dt>名词</dt><dd>objector</dd></dl></div></section></div></div></section>
+</div>
+<section class="examples-section"><div class="examples-bar"><h2 class="field-title">真题例句</h2></div><ol class="field-content examples"><li class="example-card"><div class="example-heading"><span class="index-tag">1</span><span class="example-text"><span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">Yet</span> these <mark class="target-word"><span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">objects</span></mark> <span class="card-chunk" data-chunk-ids="2" data-chunk-side="en">aren’t truly ephemeral</span>, because they’re <span class="card-chunk" data-chunk-ids="5" data-chunk-side="en">still here</span>, <span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">decades</span>, <span class="card-chunk" data-chunk-ids="6" data-chunk-side="en">even</span> <span class="card-chunk" data-chunk-ids="4" data-chunk-side="en">centuries</span> later.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2025/all/sentence~p%3Ab-9-2%3A1" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> <span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">然而</span>，这些<span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">物件</span><span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">并非真正转瞬即逝</span>，因为<span class="card-chunk" data-chunk-ids="3" data-chunk-side="zh">几十年</span><span class="card-chunk" data-chunk-ids="6" data-chunk-side="zh">乃至</span><span class="card-chunk" data-chunk-ids="4" data-chunk-side="zh">几百年</span>后，它们<span class="card-chunk" data-chunk-ids="5" data-chunk-side="zh">仍然存在</span>。</span><span class="example-source">2025年考研英语一 ➫ Section II Reading Comprehension ➫ Part A ➫ Text 4</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">2</span><span class="example-text"><span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">Even when</span> a <span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">digital </span><mark class="target-word"><span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">object</span></mark> is <span class="card-chunk" data-chunk-ids="2" data-chunk-side="en">preserved</span>, it may only be <span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">the carrier</span> that’s saved, <span class="card-chunk" data-chunk-ids="4" data-chunk-side="en">not the information itself</span>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2025/all/sentence~p%3Ab-9-5%3A0" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> <span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">即使</span><span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">数字对象</span>被<span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">保存</span>下来，保存的也可能<span class="card-chunk" data-chunk-ids="3" data-chunk-side="zh">只是载体</span>，<span class="card-chunk" data-chunk-ids="4" data-chunk-side="zh">而不是信息本身</span>。</span><span class="example-source">2025年考研英语一 ➫ Section II Reading Comprehension ➫ Part A ➫ Text 4</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">3</span><span class="example-text">As <span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">technology advances</span> and a <span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">format</span> becomes <span class="card-chunk" data-chunk-ids="2" data-chunk-side="en">obsolete</span>, the <mark class="target-word"><span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">object</span></mark> is <span class="card-chunk" data-chunk-ids="4" data-chunk-side="en">useless</span>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2025/all/sentence~p%3Ab-9-5%3A1" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> 随着<span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">技术进步</span>，一种<span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">格式</span>一旦<span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">过时</span>，原先的<span class="card-chunk" data-chunk-ids="3" data-chunk-side="zh">数字对象</span>就<span class="card-chunk" data-chunk-ids="4" data-chunk-side="zh">毫无用处</span>了。</span><span class="example-source">2025年考研英语一 ➫ Section II Reading Comprehension ➫ Part A ➫ Text 4</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">4</span><span class="example-text">Compared with digital <mark class="target-word">objects</mark>, tangible artifacts <u class="cloze-answer" data-blank-number="37">convey information in a more direct way</u>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2025/all/sentence~p%3Ab-10-3%3Anew%3A1" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> 与数字物件相比，实体物件能以更直接的方式传递信息。</span><span class="example-source">2025年考研英语一 ➫ Section II Reading Comprehension ➫ Part A ➫ Text 4 ➫ 第37题 ➫ 选项B</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">5</span><span class="example-text">I <span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">make no apology</span> for being <span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">obsessed</span> by a <span class="card-chunk" data-chunk-ids="2" data-chunk-side="en">particular feature</span> of <span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">these </span><mark class="target-word"><span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">objects</span></mark>: <span class="card-chunk" data-chunk-ids="4" data-chunk-side="en">their price</span>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2024/all/sentence~p%3Ab-3-7%3A0" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> 我对<span class="card-chunk" data-chunk-ids="3" data-chunk-side="zh">这些物品</span>的<span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">一个特征</span>——<span class="card-chunk" data-chunk-ids="4" data-chunk-side="zh">价格</span>——<span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">格外着迷</span>，对此我<span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">毫不讳言</span>。</span><span class="example-source">2024年考研英语一 ➫ Section II Reading Comprehension ➫ Part A ➫ Text 1</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">6</span><span class="example-text"><span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">They</span> serve <span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">no purpose</span> in a <span class="card-chunk" data-chunk-ids="2" data-chunk-side="en">museum</span> in the <span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">United States</span> or <span class="card-chunk" data-chunk-ids="4" data-chunk-side="en">elsewhere</span> <span class="card-chunk" data-chunk-ids="5" data-chunk-side="en">except as curious </span><mark class="target-word"><span class="card-chunk" data-chunk-ids="5" data-chunk-side="en">objects</span></mark>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2024/all/sentence~p%3Ab-11-5%3A3" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> 在<span class="card-chunk" data-chunk-ids="3" data-chunk-side="zh">美国</span>或<span class="card-chunk" data-chunk-ids="4" data-chunk-side="zh">其他地方</span>的<span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">博物馆</span>里，<span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">它们</span><span class="card-chunk" data-chunk-ids="5" data-chunk-side="zh">除了供人猎奇</span>，便<span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">没有别的用途</span>。</span><span class="example-source">2024年考研英语一 ➫ Section II Reading Comprehension ➫ Part B</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">7</span><span class="example-text">The <span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">context</span> of <span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">any exhibit</span> is <span class="card-chunk" data-chunk-ids="2" data-chunk-side="en">more important to me</span> than whether the <mark class="target-word"><span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">object</span></mark><span class="card-chunk" data-chunk-ids="3" data-chunk-side="en"> being displayed</span> is <span class="card-chunk" data-chunk-ids="4" data-chunk-side="en">2000 years old</span> or <span class="card-chunk" data-chunk-ids="5" data-chunk-side="en">2 months old</span>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2024/all/sentence~p%3Ab-11-6%3A2" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> <span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">对我来说</span>，<span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">一件展品</span>所处的<span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">展示语境</span>，比<span class="card-chunk" data-chunk-ids="3" data-chunk-side="zh">它</span>究竟有<span class="card-chunk" data-chunk-ids="4" data-chunk-side="zh">两千年</span>还是<span class="card-chunk" data-chunk-ids="5" data-chunk-side="zh">两个月</span>的<span class="card-chunk" data-chunk-ids="4 5" data-chunk-side="zh">历史</span><span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">更重要</span>。</span><span class="example-source">2024年考研英语一 ➫ Section II Reading Comprehension ➫ Part B</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">8</span><span class="example-text"><span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">In many cases</span> the <span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">experts</span> have a <span class="card-chunk" data-chunk-ids="2" data-chunk-side="en">hard time agreeing</span> on what is the <span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">real </span><mark class="target-word"><span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">object</span></mark> and what is a <span class="card-chunk" data-chunk-ids="4" data-chunk-side="en">forgery</span>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2024/all/sentence~p%3Ab-11-6%3A3" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> <span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">很多时候</span>，<span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">专家们</span>都<span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">难以</span>就哪件是<span class="card-chunk" data-chunk-ids="3" data-chunk-side="zh">真品</span>、哪件是<span class="card-chunk" data-chunk-ids="4" data-chunk-side="zh">赝品</span><span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">达成一致</span>。</span><span class="example-source">2024年考研英语一 ➫ Section II Reading Comprehension ➫ Part B</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">9</span><span class="example-text">The <span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">monetary value</span> of the <mark class="target-word"><span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">objects</span></mark><span class="card-chunk" data-chunk-ids="1" data-chunk-side="en"> on display</span> is a <span class="card-chunk" data-chunk-ids="2" data-chunk-side="en">distant second place</span> in <span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">importance</span>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2024/all/sentence~p%3Ab-11-6%3A5" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> <span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">展品</span>的<span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">金钱价值</span>在<span class="card-chunk" data-chunk-ids="3" data-chunk-side="zh">重要性</span>上<span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">远居其次</span>。</span><span class="example-source">2024年考研英语一 ➫ Section II Reading Comprehension ➫ Part B</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">10</span><span class="example-text"><span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">Stealing artifacts</span> from <span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">other peoples’ cultures</span> is <span class="card-chunk" data-chunk-ids="2" data-chunk-side="en">obscene</span>; it <span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">robs</span> <span class="card-chunk" data-chunk-ids="4" data-chunk-side="en">not only</span> the <span class="card-chunk" data-chunk-ids="5" data-chunk-side="en">physical </span><mark class="target-word"><span class="card-chunk" data-chunk-ids="5" data-chunk-side="en">objects</span></mark>, but the <span class="card-chunk" data-chunk-ids="6" data-chunk-side="en">dignity</span> and <span class="card-chunk" data-chunk-ids="7" data-chunk-side="en">spirit</span> of their <span class="card-chunk" data-chunk-ids="8" data-chunk-side="en">creators</span>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2024/all/sentence~p%3Ab-11-7%3A4" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> 从<span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">其他民族的文化</span>中<span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">盗取文物</span>是<span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">可耻的</span>；<span class="card-chunk" data-chunk-ids="3" data-chunk-side="zh">夺走</span>的<span class="card-chunk" data-chunk-ids="4" data-chunk-side="zh">不只是</span><span class="card-chunk" data-chunk-ids="5" data-chunk-side="zh">实物</span>，还有<span class="card-chunk" data-chunk-ids="8" data-chunk-side="zh">创作者</span>的<span class="card-chunk" data-chunk-ids="6" data-chunk-side="zh">尊严</span>和<span class="card-chunk" data-chunk-ids="7" data-chunk-side="zh">精神</span>。</span><span class="example-source">2024年考研英语一 ➫ Section II Reading Comprehension ➫ Part B</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">11</span><span class="example-text"><span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">Reproductions</span>, <span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">even if perfectly made</span>, <span class="card-chunk" data-chunk-ids="2" data-chunk-side="en">cannot take the place of</span> the <span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">authentic </span><mark class="target-word"><span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">objects</span></mark>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2024/all/sentence~q-41-1%3AD%3Anew%3A0" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> <span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">复制品</span><span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">即使制作得完美无缺</span>，也<span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">无法取代</span><span class="card-chunk" data-chunk-ids="3" data-chunk-side="zh">真品</span>。</span><span class="example-source">2024年考研英语一 ➫ Section II Reading Comprehension ➫ Part B ➫ 选项D</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">12</span><span class="example-text"><span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">All of which</span> <span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">creates huge headaches</span> for <span class="card-chunk" data-chunk-ids="2" data-chunk-side="en">institutions</span>, <span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">such as museums</span>, <span class="card-chunk" data-chunk-ids="4" data-chunk-side="en">trying to preserve</span> <span class="card-chunk" data-chunk-ids="5" data-chunk-side="en">culturally important </span><mark class="target-word"><span class="card-chunk" data-chunk-ids="5" data-chunk-side="en">objects</span></mark>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2022/all/sentence~p%3Ab-3-2%3A6" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> <span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">这些变化</span>让<span class="card-chunk" data-chunk-ids="3" data-chunk-side="zh">博物馆等</span><span class="card-chunk" data-chunk-ids="4" data-chunk-side="zh">试图保存</span><span class="card-chunk" data-chunk-ids="5" data-chunk-side="zh">重要文化物品</span>的<span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">机构</span><span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">头疼不已</span>。</span><span class="example-source">2022年考研英语一 ➫ Section II Reading Comprehension ➫ Part A ➫ Text 1</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">13</span><span class="example-text"><span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">The variety</span> of <span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">plastic </span><mark class="target-word"><span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">objects</span></mark><span class="card-chunk" data-chunk-ids="1" data-chunk-side="en"> at risk</span> <span class="card-chunk" data-chunk-ids="2" data-chunk-side="en">is dizzying</span>: <span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">early radios</span>, <span class="card-chunk" data-chunk-ids="4" data-chunk-side="en">avant-garde sculptures</span>, <span class="card-chunk" data-chunk-ids="5" data-chunk-side="en">celluloid animation stills</span> from <span class="card-chunk" data-chunk-ids="6" data-chunk-side="en">Disney films</span>, <span class="card-chunk" data-chunk-ids="7" data-chunk-side="en">the first artificial heart</span>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2022/all/sentence~p%3Ab-3-2%3A7" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> <span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">面临风险的塑料制品</span><span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">种类</span><span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">多得令人眼花缭乱</span>：<span class="card-chunk" data-chunk-ids="3" data-chunk-side="zh">早期收音机</span>、<span class="card-chunk" data-chunk-ids="4" data-chunk-side="zh">前卫雕塑</span>、<span class="card-chunk" data-chunk-ids="6" data-chunk-side="zh">迪士尼电影</span>的<span class="card-chunk" data-chunk-ids="5" data-chunk-side="zh">赛璐珞动画画格</span>，以及<span class="card-chunk" data-chunk-ids="7" data-chunk-side="zh">第一颗人造心脏</span>。</span><span class="example-source">2022年考研英语一 ➫ Section II Reading Comprehension ➫ Part A ➫ Text 1</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">14</span><span class="example-text">“<span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">The </span><mark class="target-word"><span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">object</span></mark><span class="card-chunk" data-chunk-ids="0" data-chunk-side="en"> you make</span> is <span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">already a time bomb</span>.”</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2022/all/sentence~p%3Ab-3-3%3A2" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> “<span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">你做出的东西</span><span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">从一开始就是一颗定时炸弹</span>。”</span><span class="example-source">2022年考研英语一 ➫ Section II Reading Comprehension ➫ Part A ➫ Text 1</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">15</span><span class="example-text"><span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">Old </span><mark class="target-word"><span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">objects</span></mark> <span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">continue to deteriorate</span>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2022/all/sentence~p%3Ab-3-7%3A1" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> <span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">旧物件</span><span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">还在不断劣化</span>。</span><span class="example-source">2022年考研英语一 ➫ Section II Reading Comprehension ➫ Part A ➫ Text 1</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">16</span><span class="example-text">And <span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">more is at stake</span> here than <span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">individual </span><mark class="target-word"><span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">objects</span></mark>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2022/all/sentence~p%3Ab-4-1%3A0" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> 这里<span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">关系到的还不只是</span><span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">单件物品</span>。</span><span class="example-source">2022年考研英语一 ➫ Section II Reading Comprehension ➫ Part A ➫ Text 1</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">17</span><span class="example-text">Van Oosten believes that certain plastic <mark class="target-word">objects</mark> are <u class="cloze-answer" data-blank-number="22">inherently flawed</u>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2022/all/sentence~p%3Ab-4-4%3Anew%3A1" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> 范·奥斯滕认为，某些塑料物品本身就存在缺陷。</span><span class="example-source">2022年考研英语一 ➫ Section II Reading Comprehension ➫ Part A ➫ Text 1 ➫ 第22题 ➫ 选项C</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">18</span><span class="example-text"><span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">Nor should</span> <span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">their work</span> <span class="card-chunk" data-chunk-ids="2" data-chunk-side="en">be considered only</span> as <span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">an </span><mark class="target-word"><span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">object</span></mark><span class="card-chunk" data-chunk-ids="3" data-chunk-side="en"> of study</span>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2022/all/sentence~p%3Ab-7-5%3A2" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> <span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">他们的作品</span><span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">也不应</span><span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">仅仅被视为</span><span class="card-chunk" data-chunk-ids="3" data-chunk-side="zh">研究对象</span>。</span><span class="example-source">2022年考研英语一 ➫ Section II Reading Comprehension ➫ Part A ➫ Text 3</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">19</span><span class="example-text">The <span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">Conservatives’</span> <span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">planning reform</span> <span class="card-chunk" data-chunk-ids="2" data-chunk-side="en">explicitly</span> gives <span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">rural development</span> <span class="card-chunk" data-chunk-ids="4" data-chunk-side="en">priority over conservation</span>, <span class="card-chunk" data-chunk-ids="6" data-chunk-side="en">even</span> <span class="card-chunk" data-chunk-ids="5" data-chunk-side="en">authorising</span> “<span class="card-chunk" data-chunk-ids="7" data-chunk-side="en">off-plan</span>” <span class="card-chunk" data-chunk-ids="8" data-chunk-side="en">building</span> where <span class="card-chunk" data-chunk-ids="9" data-chunk-side="en">local people</span> might <mark class="target-word"><span class="card-chunk" data-chunk-ids="10" data-chunk-side="en">object</span></mark>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2016/all/sentence~p%3Ab-5-4%3A1" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> <span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">保守党</span>的<span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">规划改革</span><span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">明确</span>把<span class="card-chunk" data-chunk-ids="3" data-chunk-side="zh">乡村开发</span><span class="card-chunk" data-chunk-ids="4" data-chunk-side="zh">置于保护之上</span>，<span class="card-chunk" data-chunk-ids="6" data-chunk-side="zh">甚至</span><span class="card-chunk" data-chunk-ids="5" data-chunk-side="zh">允许</span>在<span class="card-chunk" data-chunk-ids="9" data-chunk-side="zh">当地居民</span>可能<span class="card-chunk" data-chunk-ids="10" data-chunk-side="zh">反对</span>的地方进行“<span class="card-chunk" data-chunk-ids="7" data-chunk-side="zh">规划外</span>”<span class="card-chunk" data-chunk-ids="8" data-chunk-side="zh">建设</span>。</span><span class="example-source">2016年考研英语一 ➫ Section II Reading Comprehension ➫ Part A ➫ Text 2</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">20</span><span class="example-text">This is apparently the <span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">reason</span> <span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">McDonald’s</span> <span class="card-chunk" data-chunk-ids="2" data-chunk-side="en">restricts</span> the <span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">availability</span> of its popular McRib — a <span class="card-chunk" data-chunk-ids="5" data-chunk-side="en">marketing trick</span> that has turned the <span class="card-chunk" data-chunk-ids="6" data-chunk-side="en">pork sandwich</span> into an <mark class="target-word"><span class="card-chunk" data-chunk-ids="7" data-chunk-side="en">object</span></mark><span class="card-chunk" data-chunk-ids="7" data-chunk-side="en"> of obsession</span>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english2/2014/all/sentence~p%3Ab-3-4%3A3" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> 显然，这就是<span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">麦当劳</span><span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">限制</span>其颇受欢迎的McRib<span class="card-chunk" data-chunk-ids="3" data-chunk-side="zh">供应</span>的<span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">原因</span>：这一<span class="card-chunk" data-chunk-ids="5" data-chunk-side="zh">营销手法</span>让这种<span class="card-chunk" data-chunk-ids="6" data-chunk-side="zh">猪肉三明治</span>成了人们<span class="card-chunk" data-chunk-ids="7" data-chunk-side="zh">追捧的对象</span>。</span><span class="example-source">2014年考研英语二 ➫ Section II Reading Comprehension ➫ Part A ➫ Text 1</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">21</span><span class="example-text">That might seem rather an <span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">obscure point</span>, but it <span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">sets the tone</span> for an <span class="card-chunk" data-chunk-ids="2" data-chunk-side="en">exhibition</span> that contains a lot of <span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">black-and-white photographs</span> and <span class="card-chunk" data-chunk-ids="4" data-chunk-side="en">relatively few</span> <span class="card-chunk" data-chunk-ids="5" data-chunk-side="en">natural</span> <mark class="target-word"><span class="card-chunk" data-chunk-ids="6" data-chunk-side="en">objects</span></mark>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english2/2014/all/sentence~p%3Ab-11-6%3A0" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> 这点或许显得相当<span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">晦涩</span>，却为这场展览<span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">定下了基调</span>：<span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">展览</span>中有大量<span class="card-chunk" data-chunk-ids="3" data-chunk-side="zh">黑白照片</span>，<span class="card-chunk" data-chunk-ids="5" data-chunk-side="zh">自然</span><span class="card-chunk" data-chunk-ids="6" data-chunk-side="zh">实物</span>却<span class="card-chunk" data-chunk-ids="4" data-chunk-side="zh">相对很少</span>。</span><span class="example-source">2014年考研英语二 ➫ Section II Reading Comprehension ➫ Part B</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">22</span><span class="example-text"><span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">Unable to tell</span> whether <span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">someone really </span><mark class="target-word"><span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">objects</span></mark> to <span class="card-chunk" data-chunk-ids="2" data-chunk-side="en">behavioural ads</span> or whether they are <span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">sticking with Microsoft’s default</span>, <span class="card-chunk" data-chunk-ids="4" data-chunk-side="en">some may ignore</span> a <span class="card-chunk" data-chunk-ids="5" data-chunk-side="en">DNT signal</span> and <span class="card-chunk" data-chunk-ids="6" data-chunk-side="en">press on anyway</span>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2013/all/sentence~p%3Ab-5-7%3A2" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> 由于<span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">无法判断</span><span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">某人是真的反对</span><span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">行为定向广告</span>，还是仅仅<span class="card-chunk" data-chunk-ids="3" data-chunk-side="zh">保留了微软的默认设置</span>，<span class="card-chunk" data-chunk-ids="4" data-chunk-side="zh">有些广告商可能会无视</span> <span class="card-chunk" data-chunk-ids="5" data-chunk-side="zh">DNT 信号</span>，<span class="card-chunk" data-chunk-ids="6" data-chunk-side="zh">照样继续追踪</span>。</span><span class="example-source">2013年考研英语一 ➫ Section II Reading Comprehension ➫ Part A ➫ Text 2</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">23</span><span class="example-text">Two of the three <mark class="target-word"><span class="card-chunk" data-chunk-ids="5" data-chunk-side="en">objecting</span></mark> <span class="card-chunk" data-chunk-ids="6" data-chunk-side="en">Justices</span> — <span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">Samuel Alito</span> and <span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">Clarence Thomas</span> — <span class="card-chunk" data-chunk-ids="2" data-chunk-side="en">agreed with this Constitutional logic</span> but <span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">disagreed</span> about <span class="card-chunk" data-chunk-ids="4" data-chunk-side="en">which Arizona rules</span> <span class="card-chunk" data-chunk-ids="7" data-chunk-side="en">conflicted</span> with the <span class="card-chunk" data-chunk-ids="8" data-chunk-side="en">federal</span> <span class="card-chunk" data-chunk-ids="9" data-chunk-side="en">statute</span>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2013/all/sentence~p%3Ab-9-6%3A0" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> 三名<span class="card-chunk" data-chunk-ids="5" data-chunk-side="zh">持异议</span>的<span class="card-chunk" data-chunk-ids="6" data-chunk-side="zh">大法官</span>中，有两位——<span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">塞缪尔·阿利托</span>和<span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">克拉伦斯·托马斯</span>——<span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">赞同这一宪法逻辑</span>，但对<span class="card-chunk" data-chunk-ids="4" data-chunk-side="zh">亚利桑那州哪些规定</span>与<span class="card-chunk" data-chunk-ids="8" data-chunk-side="zh">联邦</span><span class="card-chunk" data-chunk-ids="9" data-chunk-side="zh">法律</span><span class="card-chunk" data-chunk-ids="7" data-chunk-side="zh">相冲突</span><span class="card-chunk" data-chunk-ids="3" data-chunk-side="zh">持不同意见</span>。</span><span class="example-source">2013年考研英语一 ➫ Section II Reading Comprehension ➫ Part A ➫ Text 4</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">24</span><span class="example-text">According to Paragraph 4, McCreevy <mark class="target-word">objects</mark> to the IASB’s attempt to <u class="cloze-answer" data-blank-number="38">act on their own in rule-setting</u>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2010/all/sentence~p%3Ab-10-6%3Anew%3A1" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> 根据第4段，麦克里维反对国际会计准则理事会（IASB）试图独立制定准则。</span><span class="example-source">2010年考研英语一 ➫ Section II Reading Comprehension ➫ Part A ➫ Text 4 ➫ 第38题 ➫ 选项C</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">25</span><span class="example-text">It’s <span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">not obvious</span> how the <span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">capacity to visualize </span><mark class="target-word"><span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">objects</span></mark> and to <span class="card-chunk" data-chunk-ids="2" data-chunk-side="en">figure out numerical patterns</span> <span class="card-chunk" data-chunk-ids="3" data-chunk-side="en">suits one to answer</span> <span class="card-chunk" data-chunk-ids="4" data-chunk-side="en">questions</span> that have <span class="card-chunk" data-chunk-ids="5" data-chunk-side="en">eluded</span> some of the <span class="card-chunk" data-chunk-ids="6" data-chunk-side="en">best poets and philosophers</span>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2007/all/sentence~p%3Ab-5-2%3A5" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> <span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">想象物体</span>和<span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">找出数字规律</span>的能力，究竟如何<span class="card-chunk" data-chunk-ids="3" data-chunk-side="zh">使一个人适合回答</span>连一些<span class="card-chunk" data-chunk-ids="6" data-chunk-side="zh">最杰出的诗人和哲学家</span>都<span class="card-chunk" data-chunk-ids="5" data-chunk-side="zh">无法解答</span>的<span class="card-chunk" data-chunk-ids="4" data-chunk-side="zh">问题</span>，这<span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">并不显而易见</span>。</span><span class="example-source">2007年考研英语（统一卷） ➫ Section II Reading Comprehension ➫ Part A ➫ Text 2</span><span class="sentence-status" role="status"></span></li><li class="example-card"><div class="example-heading"><span class="index-tag">26</span><span class="example-text"><span class="card-chunk" data-chunk-ids="0" data-chunk-side="en">First</span>, the <mark class="target-word"><span class="card-chunk" data-chunk-ids="1" data-chunk-side="en">object</span></mark><span class="card-chunk" data-chunk-ids="1" data-chunk-side="en"> of our study</span> <span class="card-chunk" data-chunk-ids="2" data-chunk-side="en">pleads for definition</span>.</span><a aria-label="在研习室查看真题原句" class="sentence-jump" href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/english1/2006/all/sentence~p%3Ab-13-5%3A0" rel="noopener" target="_blank" title="在研习室查看真题原句"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M14 4h6v6M20 4L10 14M10 4H4v16h16v-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"></path></svg></a></div><span class="example-translation" data-translation-source="codex"><span class="translate-tag">翻译</span> <span class="card-chunk" data-chunk-ids="0" data-chunk-side="zh">首先</span>，<span class="card-chunk" data-chunk-ids="1" data-chunk-side="zh">我们的研究对象</span><span class="card-chunk" data-chunk-ids="2" data-chunk-side="zh">需要加以界定</span>。</span><span class="example-source">2006年考研英语（统一卷） ➫ Section II Reading Comprehension ➫ Part C</span><span class="sentence-status" role="status"></span></li></ol></section>
+</div>
+<script src="_study_deb2a18520702454420553b7ef1b8a4d8f0ebaa6aeb4094857211b4143abe065.js"></script><script src="../height.js"></script></body></html>

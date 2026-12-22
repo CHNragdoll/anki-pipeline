@@ -2,14 +2,16 @@ import json
 import re
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from urllib.parse import unquote
 
-from scripts.render_exam_pages import ROOT, RELEASES, SITE, readme_slots, render
+from scripts.render_exam_pages import FEATURED, ROOT, RELEASES, SITE, readme_slots, render
 
 
 class LibraryTest(unittest.TestCase):
     def test_downloads_and_statistics(self):
+        extra = ("resources/politics.anki/", "政治", "政治原卡", "多选题", None)
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
             home = output / "index.html"
@@ -18,7 +20,13 @@ class LibraryTest(unittest.TestCase):
                     "current_assets": [{"tag": "exams-2027", "name": "2027-math-politics-english.zip",
                                         "downloads": 3}]}
             (output / "snapshot.json").write_text(json.dumps(data))
-            render(output, "G-TEST")
+            with patch("scripts.render_exam_pages.FEATURED", FEATURED[:4] + (extra,)):
+                render(output, "G-TEST")
+            for page, limit in [("index.html", 4), ("catalog/featured/index.html", 5)]:
+                cards = (output / page).read_text().split('<div class="features">')[1].split("</div>")[0]
+                self.assertEqual(cards.count("<a href="), limit)
+                self.assertEqual("政治原卡" in cards, limit == 5)
+
             self.assertIn("download-analytics-enabled", home.read_text())
             render(output)
             html = home.read_text()
@@ -55,6 +63,35 @@ class LibraryTest(unittest.TestCase):
                 self.assertEqual(expected[tuple(unquote(item["url"]).rsplit("/", 2)[1:])], item["id"])
             counts = {item["id"]: item["count"] for item in catalog["items"]}
             self.assertEqual(counts["annual2027.core"], 92)
+            feed = json.loads((output / "library/downloads.json").read_text())
+            self.assertEqual(feed, {"updated": catalog["updated"], "counts": counts})
+            self.assertIn('href="./catalog/featured/">查看全部', html)
+            picks = html.split('<div class="features">', 1)[1].split('</section>', 1)[0]
+            self.assertEqual(re.findall(r'<a href="([^"]+)"', picks), [
+                "./catalog/annual2027/", "./catalog/notes/",
+                "./catalog/translation/", "./resources/redbook2027.anki/",
+            ])
+            self.assertIn('class="deck-row"', picks)
+            self.assertIn('class="deck-star"', picks)
+            self.assertNotIn('__DECK_ICON__', html)
+            trials = output / "library/trials"
+            self.assertEqual(len(list(trials.glob("*/front.html"))), 9)
+            for asset in trials.rglob("*"):
+                if asset.suffix in {".html", ".js", ".css"}:
+                    self.assertFalse(re.search(rb"/Users/|192\.168\.|localhost:8765", asset.read_bytes()), str(asset))
+            for deck in ("redbook2026", "liuxiaoyan2027"):
+                self.assertEqual((trials / deck / "back.html").read_text().count('href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/'), 26)
+            trial = (output / "resources/redbook2027.anki/index.html").read_text()
+            self.assertIn('id="object-card"', trial)
+            self.assertNotIn('id="object-card"', html)
+            self.assertEqual(len(set(re.findall(r'href="https://yanxishi.dad.ac.cn/yanxishi/app/(#work/[^"]+)"', trial))), 26)
+            self.assertIn('在本地用 Anki 打开', trial)
+            for clip in ("uk-cambridge", "uk-oxford", "us-oxford", "us-webster"):
+                self.assertTrue((output / f"library/object/{clip}.mp3").is_file())
+            by_id = {row["id"]: row for row in catalog["items"]}
+            self.assertIn("politics", by_id["sheet.politics.new"]["groups"])
+            self.assertIn("english", by_id["sheet.english-1.old"]["groups"])
+            self.assertNotIn("cs408", by_id["sheet.math.new"]["groups"])
             for paths in catalog["previews"].values():
                 for path in paths:
                     self.assertTrue((output / path).is_file())
@@ -66,9 +103,16 @@ class LibraryTest(unittest.TestCase):
                 self.assertIn(f'href="./catalog/{key}/"', html)
                 listing = schema(page)["mainEntity"]["itemListElement"]
                 self.assertTrue(listing)
+                expected_ids = [item["id"] for item in catalog["items"] if key in item["groups"]]
+                if key == "featured":
+                    self.assertNotIn('id="filter"', page)
+                    self.assertNotIn('id="related"', page)
+                    routes = re.findall(r'<a href="../../([^"]+)"', page.split('<div class="features">')[1].split('</main>')[0])
+                    self.assertEqual([row["url"] for row in listing], [f"{SITE}/{route}" for route in routes])
+                    self.assertEqual(routes[:4], ["catalog/annual2027/", "catalog/notes/", "catalog/translation/", "resources/redbook2027.anki/"])
+                    continue
                 self.assertEqual([row["url"] for row in listing],
-                                 [SITE + "/resources/" + item["id"] + "/" for item in catalog["items"]
-                                  if key in item["groups"]])
+                                 [f"{SITE}/resources/{slot}/" for slot in expected_ids])
                 for row in listing:
                     self.assertIn(row["url"].replace(SITE, "../.."), page)
             for item in catalog["items"]:
