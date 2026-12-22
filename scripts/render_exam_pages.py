@@ -611,14 +611,9 @@ def library_pages(output, html, catalog):
         if detail == "redbook2027.anki":
             description = "试学必考词 object，听英美发音，按释义和年份查看真题例句。"
             source = ROOT / "scripts/library"
-            card = (source / "object.html").read_text().replace("__BODY__", (source / "object-body.html").read_text())
-            card = card.replace("__DOWNLOAD__", escape(items[0]["url"]))
-            content = content.replace("</head>", '<link rel="stylesheet" href="../../library/object/card.css">'
-                                      '<script defer src="../../library/object/card.js"></script></head>')
-            preview, guidance = card.split("<!-- footer -->")
-            content = content.replace('<div id="results"></div>', '<div id="results"></div>' + preview)
+            guidance = (source / "object.html").read_text().replace("__DOWNLOAD__", escape(items[0]["url"]))
             content = content.replace("</main>", guidance + "</main>")
-        elif detail.endswith(".anki"):
+        if detail.endswith(".anki"):
             deck = detail.removesuffix(".anki")
             if (ROOT / "scripts/library/trials" / deck / "front.html").is_file():
                 preview = (ROOT / "scripts/library/trial.html").read_text().replace("__DECK__", deck)
@@ -777,7 +772,6 @@ def render_library(output, readme, measurement_id):
     target = output / "library"
     target.mkdir(exist_ok=True)
     shutil.copytree(source / "trials", target / "trials", dirs_exist_ok=True)
-    shutil.copytree(source / "object", target / "object", dirs_exist_ok=True)
     shutil.copyfile(source / "favicon.ico", output / "favicon.ico")
     shutil.copyfile(source / "favicon-32.png", output / "favicon.png")
     shutil.copyfile(source / "touch.png", output / "apple-touch-icon.png")

@@ -1,0 +1,377 @@
+
+.etymology{
+    line-height: 1;
+    padding-bottom: 1.5em;
+}
+.etymology img {
+    vertical-align: middle;
+}
+
+.etymology ul,
+.etymology li {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.etymology i {
+    font-style: normal;
+}
+.treePart .line,
+.sentenceInfo .sentence .exp,
+.sameRoot .nameBox .name,
+.sentenceInfo .sentence .line {
+    margin: 0;
+    padding: 0;
+}
+.wordDetail {
+    padding: 6px 20px 16px 20px;
+}
+
+.ulDetail {
+    display: flex;
+}
+
+.cutUpLine {
+    width: 100%;
+    height: 8px;
+    background: #F8F8F8;
+}
+.wordSection {
+    margin-top: 1.5em;
+}
+.wordDetail .wordParam {
+    color: #696969;
+    margin-bottom: 1em;
+}
+
+.wordDetail .wordParam li {
+    margin-right: 20px;
+    display: flex;
+    align-items: center;
+}
+
+.wordDetail .wordParam .arrow {
+    border-top: 1px solid #696969;
+    border-right: 1px solid #696969;
+    transform: rotate(45deg);
+    width: 5px;
+    height: 5px;
+    display: block;
+    margin-left: 4px;
+}
+
+.wordDetail .wordTag {
+    font-size: 13px;
+    color: #8F8F8F;
+
+}
+.wordDetail .wordTag li {
+    margin-right:5px;
+}
+.wordDetail .wordTag li i {
+    margin: 0 3px;
+}
+
+.wordDetail .wordTag li:last-child i {
+    display: none;
+}
+.sectionHead {
+    display: flex;
+    align-items: center;
+    margin-bottom: 1em;
+}
+.sectionHeadDict{
+    display: flex;
+    align-items: center;
+}
+.sectionCont.sectionContDict{
+    margin-top:20px;
+}
+.sectionHeadDict .title,
+.sectionHead .title {
+    color: #333333;
+    flex: 1;
+    font-weight: bold;
+}
+.sectionHeadDict .togArrow,
+.sectionHead .togArrow {
+    border-bottom: 1px solid #979797;
+    border-right: 1px solid #979797;
+    transform: rotate(226deg);
+    width: 6px;
+    height: 6px;
+    display: block;
+
+}
+.activeArrow{
+    transform: rotate(45deg) !important;
+}
+.sectionCont .minCont {
+    margin-bottom: 10px;
+}
+
+.sectionCont .minCont .light {
+    color: #A0A4B1;
+    margin-right:10px;
+}
+
+.sectionCont .minCont .weight {
+    color: #302A3D;
+}
+.treePart {
+    position: relative;
+    width: fit-content;
+    display: flex;
+    flex-direction: column;
+}
+.treePart:first-child .smLine{
+    display: none;
+}
+.treePart:last-child .smLine img{
+    display: none;
+}
+.treePart:last-child .smLine{
+    height: 32px;
+    margin: -6px 12px -14px 6px;
+}
+.treePartCon{
+    display: flex;
+    align-items: center;
+}
+.treePart .smLine {
+    width: 1px;
+    height: 25px;
+    border-left: 1px dashed#E6E6E6;
+    box-sizing: border-box;
+    margin: -6px 12px -6px 6px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+}
+.treePart .smLine .smLineIcon{
+    width:9px;
+    height:9px;
+    margin-bottom: 0;
+    position: relative;
+    left:-0.5px;
+    max-width: fit-content;
+    max-width: -webkit-fit-content;
+}
+
+.treePart .part {
+    color: #333333;
+    width:fit-content;
+    margin:0 auto;
+}
+.treePartCon img,
+.treePart .part .rootWord,
+.treePart .part .affixWord{
+    margin-top: 5px;
+    margin-bottom: 5px;
+}
+
+.treePart .part .rootWord {
+    padding: 6px 10px;
+    background: #EFF3F9;
+    border-radius: 5px;
+    display: inline-block;
+}
+
+.treePart .part .affixWord {
+    padding: 6px 10px;
+    background: #F8F8F8;
+    border-radius: 5px;
+    display: inline-block;
+}
+
+.part .add {
+    margin: 0 3px;
+}
+
+.treePart .line {
+    position: relative;
+    margin: 8px 0 16px 0;
+    display: grid;
+}
+
+.rootAffixLi span,
+.line span {
+    display: inline-block;
+}
+.cutUpDashed {
+    border: 1px dashed#E6E6E6;
+    margin: 0.8em 0;
+}
+.etymasDom .rootAffixUl {
+    padding-bottom: 5px;
+}
+.rootAffixUl .rootAffixLi {
+    margin-bottom: 0.7em;
+    display: flex;
+    position: relative;
+}
+.rootAffixUl .rootAffixLi:last-child{
+    margin-bottom: 0;
+}
+
+.rootAffixLi .prefix {
+    color: #8F8F8F;
+    background: #EEEEEE;
+    border-radius: 3px;
+    padding: 2px 4px;
+    margin-right: 8px;
+    place-self: flex-start;
+    font-size:0.7em;
+    position: relative;
+    top: 2px;
+
+}
+
+.rootAffixLi .preCont {
+    color: #333333;
+    line-height: 1.2;
+    flex: 1;
+}
+
+.expandIcon {
+    width: 1em;
+    height: 1em;
+}
+
+.sameRoot .nameBox {
+    display: flex;
+    align-items: center;
+}
+
+.sameRoot .nameBox .name {
+    margin-left:12px;
+    color: #333333;
+}
+.name a{
+    color:inherit;
+    text-decoration: none;
+}
+
+.sentenceInfo .trans {
+    color: #333333;
+    margin: 0.5em 0;
+    line-height: 1.2;
+}
+
+.sentenceInfo .trans span {
+    margin-right: 5px;
+    color: #8F8F8F;
+    font-size: 0.8em;
+}
+
+.sentenceInfo .sentence {
+    color: #8F8F8F;
+    background: #F8F8F8;
+    border-radius: 10px;
+    padding: 0.8em;
+}
+
+.sentenceInfo .sentence .line {
+    line-height: 1.2;
+    margin-bottom: 6px;
+
+}
+.derivativeSent,
+.sameRootSent{
+    display: none;
+}
+.sameRootInfo {
+    display: flex;
+}
+
+.sentenceInfo {
+    padding-bottom: 1.2em;
+    margin-left: 0.43em;
+}
+
+.sameRootInfo .smLine {
+    width: 1px;
+    height: auto;
+    border-left: 1px dashed#E6E6E6;
+    margin: 5px 12px 5px 6px;
+
+}
+.activeDeriv,
+.activeSameWord{
+    display: block;
+}
+.activeSameRoot,
+.activeDerivative{
+    display: flex;
+}
+.line .key,
+.name .key{
+    color:#51abff;
+}
+.wordcls{
+    color: #333333;
+    border-radius: 5px;
+    display: inline-block;
+    padding: 6px 10px;
+    margin-bottom: 15px;
+}
+.rootWord{
+
+    background: #EFF3F9;
+
+}
+.affixWord{
+    background: #F8F8F8;
+}
+#menuTree ul{
+    display: flex;
+}
+.hideAdd{
+    display:none;
+}
+.part{
+    width: auto;
+    height: fit-content;
+    position: relative;
+}
+.part ul{
+/* position: absolute; */
+}
+.etymologyTree ul{
+    width:fit-content;
+}
+.hideAdd {
+    display: none;
+}
+.treeIconDefault,
+.treeIcon {
+    width: 13px;
+    height: 13px;
+    margin-right: 14px;
+}
+
+
+/* etymology-connector-paint-v1: retain the original light 1px dashed look.
+   Paint on the content-sized parent instead of a stretched empty flex item. */
+.etymology .sameRootInfo { position: relative; }
+.etymology .sameRootInfo > .smLine { border-left-color: transparent; }
+.etymology .sameRootInfo::before {
+  content: ''; position: absolute; left: .5em; top: .2em; bottom: .2em;
+  width: 1px; pointer-events: none;
+  background-image: repeating-linear-gradient(to bottom,
+    var(--ety-line) 0px, var(--ety-line) 3px, transparent 3px, transparent 6px);
+}
+.etymology .treePart .smLine { border-left-color: transparent; }
+.etymology .treePart .smLine::before {
+  content: ''; position: absolute; left: -1px; top: 0; bottom: 0;
+  width: 1px; pointer-events: none;
+  background-image: repeating-linear-gradient(to bottom,
+    var(--ety-line) 0px, var(--ety-line) 3px, transparent 3px, transparent 6px);
+}
+.etymology .cigen-memory-entry::before {
+  border-left: 0; width: 1px; pointer-events: none;
+  background-image: repeating-linear-gradient(to bottom,
+    var(--ety-line) 0px, var(--ety-line) 3px, transparent 3px, transparent 6px);
+}
