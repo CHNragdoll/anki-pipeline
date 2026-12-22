@@ -56,6 +56,12 @@ class LibraryTest(unittest.TestCase):
             annual = (output / "catalog/annual2027/index.html").read_text()
             self.assertIn("2027 考研真题与答案详解", annual)
             self.assertIn("考后回忆整理版", annual)
+            for slot in ("cs408", "economics396"):
+                row = next(r for r in catalog["items"] if r["id"] == "annual2027." + slot)
+                self.assertEqual(len(row["members"]), 4)
+                for member in row["members"]:
+                    page = (output / "resources" / member["id"] / "index.html").read_text()
+                    self.assertIn('aria-current="location" href="../../catalog/annual2027/"', page)
             expected = readme_slots((ROOT / "README.md").read_text())
             self.assertEqual(len(catalog["items"]), len(expected))
             for item in catalog["items"]:
@@ -90,6 +96,7 @@ class LibraryTest(unittest.TestCase):
             for front in trials.glob("*/front.html"):
                 for side in (front, front.with_name("back.html")):
                     self.assertIn('../height.js', side.read_text())
+                    self.assertIn('../theme.css', side.read_text())
                     for clip in re.findall(r'src="([^"]+\.mp3)"', side.read_text()):
                         self.assertTrue((side.parent / clip).is_file(), clip)
             by_id = {row["id"]: row for row in catalog["items"]}

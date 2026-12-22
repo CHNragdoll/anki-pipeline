@@ -102,10 +102,10 @@ PAGES = {
         },
     },
     "cs408": {
-        "heading": "考研 408 历年真题 PDF 下载（2009—2026）",
+        "heading": "考研 408 历年真题 PDF 下载（2009—2027）",
         "subtitle": "计算机学科专业基础综合",
         "eyebrow": "计算机学科专业基础综合 · 408",
-        "intro": "收录 2009—2026 年考研 408 真题，提供四版 PDF、Anki 完整包及独立的 <strong>2027 考试大纲</strong>。2026 年试题为公开回忆整理版。",
+        "intro": "<a href='../resources/annual2027.cs408/'>2027 年单年 ZIP（回忆整理版）</a>。合订本收录 2009—2026 年考研 408 真题，提供四版 PDF、Anki 完整包及独立的 <strong>2027 考试大纲</strong>。2026 年试题为公开回忆整理版。",
         "subjects": (("计算机学科专业基础", 408),),
         "previews": {
             "cs408-covers.jpg": "考研 408 四款 PDF 封面",
@@ -161,10 +161,10 @@ PAGES = {
         },
     },
     "economics396": {
-        "heading": "考研经综历年真题 PDF 下载（2011—2026）",
+        "heading": "考研经综历年真题 PDF 下载（2011—2027）",
         "subtitle": "经济类综合能力",
         "eyebrow": "经济类综合能力 · 396",
-        "intro": "收录 2011—2026 年经济类综合能力历年真题，提供四版 PDF、独立的 <strong>2027 考试大纲</strong>和 Anki 卡包。<strong>四版 PDF 和 Anki 卡包已补齐 2026 年卷第 42–44 题，详解版和卡包提供解题步骤。</strong>2026-11-15 修复 396 旧版答题卡及真题试卷内嵌答题卡的纸边黑线。2026-11-15 校订。经综 PDF 恢复经核对的题干、选项和写作材料，保留 2026 年第 42–44 题及详解。<a href='https://github.com/CHNragdoll/anki-pipeline/releases/download/economics396-exams/SHA256SUMS-PDF-396-20261115.txt'>上一版 PDF 校验清单</a>。2024 年第 52 题 C 项已更正为东线，真题试卷、真题与详解和 Anki 卡包已同步。<a href='https://github.com/CHNragdoll/anki-pipeline/issues/57'>勘误记录</a> · <a href='https://github.com/CHNragdoll/anki-pipeline/releases/download/economics396-exams/economics396-verification-20261115-issue57.json'>核验记录</a>。2025 年第 39、40、44 题在三份含答案 PDF 和 Anki 卡包中采用启航参考答案 E、B、C。<a href='https://github.com/CHNragdoll/anki-pipeline/issues/59'>勘误记录</a> · <a href='https://github.com/CHNragdoll/anki-pipeline/releases/download/economics396-exams/SHA256SUMS-PDF-396-20261116.txt'>最新 PDF 校验清单</a>。",
+        "intro": "<a href='../resources/annual2027.economics396/'>2027 年单年 ZIP（回忆整理版，缺第 54、55 题）</a>。合订本收录 2011—2026 年经济类综合能力历年真题，提供四版 PDF、独立的 <strong>2027 考试大纲</strong>和 Anki 卡包。<strong>四版 PDF 和 Anki 卡包已补齐 2026 年卷第 42–44 题，详解版和卡包提供解题步骤。</strong>2026-11-15 修复 396 旧版答题卡及真题试卷内嵌答题卡的纸边黑线。2026-11-15 校订。经综 PDF 恢复经核对的题干、选项和写作材料，保留 2026 年第 42–44 题及详解。<a href='https://github.com/CHNragdoll/anki-pipeline/releases/download/economics396-exams/SHA256SUMS-PDF-396-20261115.txt'>上一版 PDF 校验清单</a>。2024 年第 52 题 C 项已更正为东线，真题试卷、真题与详解和 Anki 卡包已同步。<a href='https://github.com/CHNragdoll/anki-pipeline/issues/57'>勘误记录</a> · <a href='https://github.com/CHNragdoll/anki-pipeline/releases/download/economics396-exams/economics396-verification-20261115-issue57.json'>核验记录</a>。2025 年第 39、40、44 题在三份含答案 PDF 和 Anki 卡包中采用启航参考答案 E、B、C。<a href='https://github.com/CHNragdoll/anki-pipeline/issues/59'>勘误记录</a> · <a href='https://github.com/CHNragdoll/anki-pipeline/releases/download/economics396-exams/SHA256SUMS-PDF-396-20261116.txt'>最新 PDF 校验清单</a>。",
         "subjects": (("经济类综合能力", 396),),
         "previews": {
             "covers.jpg": "经综四版 PDF 封面",
@@ -459,7 +459,7 @@ def audited_download_link():
 
 # In display order. The homepage uses the first four cards only.
 FEATURED = (
-    ("catalog/annual2027/", "年度真题", "2027 考研真题", "数政英 · 199 管综", "library/math-politics-english.png"),
+    ("catalog/annual2027/", "年度真题", "2027 考研真题", "数政英 · 199 · 408 · 396", "library/math-politics-english.png"),
     ("catalog/notes/", "政治备考", "政治背诵笔记", "2027 版 · 715 页", "library/politics-study-notes-2027-cover-toc.jpg"),
     ("catalog/translation/", "英语专项", "英语手译本", "英语一、二 · A4 打印", "english/english-hand-translation-cover-toc.jpg"),
     ("resources/redbook2027.anki/", "英语词汇", "2027 红宝书 Anki", "6,532 张卡片 · 含发音", None),
@@ -556,8 +556,8 @@ def catalog_summary(group, title, rows):
     if group == "featured":
         return "2027 考研真题与详解、政治背诵笔记、2027 红宝书 Anki 和英语一、二手译本。选择资料查看详情或直接下载。"
     if group == "annual2027":
-        return ("2027 考研真题与答案详解（考后回忆整理版），含数学一、二、三，英语一、二，政治和 199 管综。"
-                "可逐份预览 PDF，按数政英和 199 管综分两个 ZIP 下载，包内附勘误。")
+        return ("2027 考研真题与答案详解（考后回忆整理版），含数学一、二、三，英语一、二，政治、199 管综、408 计算机和 396 经综。"
+                "可逐份预览 PDF，分四个 ZIP 下载。396 缺第 54、55 题。")
     papers = [row for row in rows if row["id"].endswith(".questions")]
     if group in PAGES and papers:
         subjects = "、".join(row["label"].split(" · ")[0] for row in papers)
@@ -565,6 +565,8 @@ def catalog_summary(group, title, rows):
         answer_years = "、".join(dict.fromkeys(row["pdf"]["years"] for row in rows
                                               if row["id"].endswith(".answer-details")))
         answers = f"答案详解收录 {answer_years} 年。" if answer_years and years != answer_years else ""
+        if group in ("cs408", "economics396"):
+            answers += "2027 年回忆版另见年度真题。"
         if group == "english":
             answers += "早期试卷为分科前统考卷。"
         return f"{subjects} · 历年真题收录 {years} 年。{answers}共 {len(rows)} 份资料，可预览试卷、核对答案或下载 PDF。"
@@ -772,6 +774,11 @@ def render_library(output, readme, measurement_id):
     target = output / "library"
     target.mkdir(exist_ok=True)
     shutil.copytree(source / "trials", target / "trials", dirs_exist_ok=True)
+    # Keep preview-specific styling out of the original Anki templates.
+    for side in (target / "trials").glob("*/*.html"):
+        markup = side.read_text().replace('<script src="../height.js">',
+            '<link rel="stylesheet" href="../theme.css?v=2"><script src="../height.js?v=3">')
+        side.write_text(markup)
     shutil.copyfile(source / "favicon.ico", output / "favicon.ico")
     shutil.copyfile(source / "favicon-32.png", output / "favicon.png")
     shutil.copyfile(source / "touch.png", output / "apple-touch-icon.png")
@@ -779,9 +786,9 @@ def render_library(output, readme, measurement_id):
         shutil.copyfile(source / filename, target / filename)
     previews = {key: [f"./{key}/{name}" for name in config["previews"]][:4]
                 for key, config in PAGES.items()}
-    for image in ("199.png", "math-politics-english.png"):
+    for image in ("199.png", "math-politics-english.png", "408.png", "396.png"):
         shutil.copyfile(ROOT / "assets/exams-2027" / image, target / image)
-    previews["annual2027"] = ["./library/math-politics-english.png", "./library/199.png"]
+    previews["annual2027"] = ["./library/math-politics-english.png", "./library/199.png", "./library/408.png", "./library/396.png"]
     for kind in ("cover-toc", "spread"):
         filename = f"politics-study-notes-2027-{kind}.jpg"
         shutil.copyfile(ROOT / "assets/politics-pdf" / filename, target / filename)

@@ -60,7 +60,7 @@ def refresh(data, store):
         name, digest = record['name'], record['digest']
         if name.endswith('.pdf'):
             index = indexes['index.json']
-        elif slot in ('annual2027.core', 'annual2027.management199'):
+        elif slot in ('annual2027.core', 'annual2027.management199', 'annual2027.cs408', 'annual2027.economics396'):
             index = indexes['archives.json']
         else:
             continue
