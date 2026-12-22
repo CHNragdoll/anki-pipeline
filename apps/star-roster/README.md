@@ -37,6 +37,8 @@ Star 名单及加密的 Fork 快照需要 GPG 和维护者已有的解密文件 
 
 ## 搜索与下载
 
+「项目数据 → 官网访问 → Google 搜索」可按考研资料库或研习室查看近 7、28、90 天的关键词、展示量、点击量、点击率与平均排名。资料库默认显示 GitHub Pages，可切换至 kaoyan.dad.ac.cn。各网址前缀独立查询，不相加。只需 Search Console 读取权限，无需 GA4 属性 ID。数据按太平洋时间统计至昨天，仅使用 Google 已确定的数据。总数来自站点汇总，可能含未公开的搜索词。
+
 「项目数据 → 搜索与下载」可以按日期、Pages 落地页和下载栏目查看 GitHub 流量、Search Console、GA4 按钮点击及 Release 附件下载。下载栏目的增量沿用已有版本归档。各数据源沿用自己的报告日界，按钮点击和 Release 下载分别展示。
 
 1. 在 Google Cloud 项目中启用 Google Search Console API 和 Google Analytics Data API，创建桌面应用 OAuth 客户端。首次配置时为 OAuth 应用设置受众。若使用测试模式，把有 Search Console 和 GA4 读取权限的 Google 账号加到测试用户中。

@@ -20,6 +20,11 @@ import webbrowser
 from zoneinfo import ZoneInfo
 
 SITE = "https://chnragdoll.github.io/anki-pipeline/"
+SEARCH_SITES = {
+    "gsc-anki-pipeline": SITE,
+    "gsc-kaoyan": "https://kaoyan.dad.ac.cn/",
+    "gsc-yanxishi": "https://chnragdoll.github.io/yanxishi/",
+}
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 GSC_SCOPE = "https://www.googleapis.com/auth/webmasters.readonly"
 GA4_SCOPE = "https://www.googleapis.com/auth/analytics.readonly"
@@ -159,9 +164,9 @@ def day_range(days, zone):
     return str(end - timedelta(days=days - 1)), str(end)
 
 
-def search_reports(token, days, bounds=None):
+def search_reports(token, days, bounds=None, website=None):
     first, last = bounds or day_range(days, "America/Los_Angeles")
-    endpoint = f"https://www.googleapis.com/webmasters/v3/sites/{quote(SITE, safe='')}/searchAnalytics/query"
+    endpoint = f"https://www.googleapis.com/webmasters/v3/sites/{quote(website or SITE, safe='')}/searchAnalytics/query"
 
     def rows(dimensions):
         output = []
@@ -175,6 +180,14 @@ def search_reports(token, days, bounds=None):
             output.extend(batch)
             if len(batch) < page_size:
                 return output
+
+    if website:
+        # Property totals include anonymized searches. Never sum the visible query rows.
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            totals = pool.submit(rows, [])
+            queries = rows(["query"])
+            total = next(iter(totals.result()), None)
+        return {"site": website, "start": first, "end": last, "total": total, "queries": queries}
 
     return {"days": rows(["date"]), "pages": rows(["date", "page"]),
             "queries": rows(["date", "page", "query"])}
@@ -277,6 +290,10 @@ def reports(property_id, days, bounds=None, sources=("search", "analytics")):
         except (ReportError, OSError, ValueError) as error:
             return {name + "Error": str(error) if isinstance(error, ReportError) else "连接 Google 报表失败。"}
 
+    for source in sources:
+        if source in SEARCH_SITES:
+            result.update(collect("siteSearch", GSC_SCOPE,
+                                  lambda: search_reports(token, days, bounds, SEARCH_SITES[source])))
     with ThreadPoolExecutor(max_workers=2) as executor:
         future = (executor.submit(collect, "search", GSC_SCOPE, lambda: search_reports(token, days, bounds))
                   if "search" in sources else None)
@@ -308,13 +325,15 @@ def main():
     report.add_argument("--days", type=int, choices=(7, 28, 90), default=28)
     report.add_argument("--start")
     report.add_argument("--end")
-    report.add_argument("--source", choices=("search", "analytics", "anki-pipeline", "yanxishi"), action="append")
+    report.add_argument("--source", choices=("search", "analytics", "anki-pipeline", "yanxishi", *SEARCH_SITES), action="append")
     arguments = parser.parse_args()
     try:
         if arguments.command in ("connect", "reconnect"):
             connect(getattr(arguments, "client_file", None))
             output = {"ok": True}
         else:
+            if sum(source in SEARCH_SITES for source in arguments.source or []) > 1:
+                raise ReportError("请每次选择一个 Search Console 站点。")
             if arguments.property and (not arguments.property.isascii() or not arguments.property.isdecimal()):
                 raise ReportError("GA4 Property ID 必须是数字。")
             if bool(arguments.start) != bool(arguments.end):
