@@ -81,3 +81,4 @@ body,.grid a,#extras a,form,input[type=search],.view-switch button[aria-pressed=
  .exam-clock [role=timer]{font-size:16px}
  .exam-clock small{font-size:11px}
 }
+@media(max-width:760px){body:has(.trial) .mobile-download{position:static}}

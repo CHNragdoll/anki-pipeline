@@ -75,19 +75,20 @@ class LibraryTest(unittest.TestCase):
             self.assertIn('class="deck-star"', picks)
             self.assertNotIn('__DECK_ICON__', html)
             trials = output / "library/trials"
-            self.assertEqual(len(list(trials.glob("*/front.html"))), 9)
+            self.assertEqual(len(list(trials.glob("*/front.html"))), 10)
             for asset in trials.rglob("*"):
                 if asset.suffix in {".html", ".js", ".css"}:
                     self.assertFalse(re.search(rb"/Users/|192\.168\.|localhost:8765", asset.read_bytes()), str(asset))
-            for deck in ("redbook2026", "liuxiaoyan2027"):
+            for deck in ("redbook2026", "redbook2027", "liuxiaoyan2027"):
                 self.assertEqual((trials / deck / "back.html").read_text().count('href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/'), 26)
             trial = (output / "resources/redbook2027.anki/index.html").read_text()
-            self.assertIn('id="object-card"', trial)
-            self.assertNotIn('id="object-card"', html)
-            self.assertEqual(len(set(re.findall(r'href="https://yanxishi.dad.ac.cn/yanxishi/app/(#work/[^"]+)"', trial))), 26)
+            self.assertIn('trials/redbook2027/front.html', trial)
             self.assertIn('在本地用 Anki 打开', trial)
-            for clip in ("uk-cambridge", "uk-oxford", "us-oxford", "us-webster"):
-                self.assertTrue((output / f"library/object/{clip}.mp3").is_file())
+            for front in trials.glob("*/front.html"):
+                for side in (front, front.with_name("back.html")):
+                    self.assertIn('../height.js', side.read_text())
+                    for clip in re.findall(r'src="([^"]+\.mp3)"', side.read_text()):
+                        self.assertTrue((side.parent / clip).is_file(), clip)
             by_id = {row["id"]: row for row in catalog["items"]}
             self.assertIn("politics", by_id["sheet.politics.new"]["groups"])
             self.assertIn("english", by_id["sheet.english-1.old"]["groups"])
