@@ -59,7 +59,7 @@ body,.grid a,#extras a,form,input[type=search],.view-switch button[aria-pressed=
 @media(prefers-reduced-motion:no-preference){
  main{animation:enter .25s ease-out}.viewer[open]{animation:enter .16s ease-out}
  .book-cover img,.members img{transition:transform .24s ease,box-shadow .24s ease}
- .book-cover:hover img,.members a:hover img{transform:perspective(700px) rotateY(-10deg) translateY(-3px);box-shadow:4px 7px 15px #0d204e33}
+ :is(.book-cover,.members a):is(:hover,:focus-visible) img{transform:perspective(700px) rotateY(-10deg) translateY(-3px);box-shadow:4px 7px 15px #0d204e33}
  @keyframes enter{from{opacity:.65;transform:translateY(4px)}}
 }
 

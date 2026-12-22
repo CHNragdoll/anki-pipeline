@@ -93,11 +93,12 @@ const library = (() => {
     return {
       params:()=>controls.map(c=>[c.id,c.value]),
       shelf,
-      select(query,segment) {
+      resetKind:()=>{kind.value=''},
+      select(query,match) {
         const terms=words(query)
         const source=(terms.length || kind.value || shelf.value) ? all.concat(nested) : all
         const hits=source.filter(r=>
-          (!segment || r.key.includes(segment)) && (!kind.value || kind.value===r.category) &&
+          (!match || match(r)) && (!kind.value || kind.value===r.category) &&
           (!shelf.value || (shelf.value==='saved'? saved.has(r.id):recent.includes(r.id))) &&
           terms.every(w=>/^(19|20)\d{2}$/.test(w) ? +w>=r.start && +w<=r.year : r.key.includes(w)))
         if (sort.value==='date') hits.sort((a,b)=>(b.file.date||'').localeCompare(a.file.date||''))
@@ -186,7 +187,7 @@ const library = (() => {
 library.news = async (items,group,detail,repo) => {
   if(group && !detail) return
   const feed = document.getElementById('feed')
-  const url = new URL('news.json',document.querySelector('script[src$="features.js"]').src)
+  const url = new URL('news.json',document.getElementById('library-features').src)
   const data = await fetch(url).then(r=>r.json()).catch(()=>({}))
   function entry(row,kind) {
     const a=document.createElement('a')

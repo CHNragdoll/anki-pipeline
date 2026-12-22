@@ -37,8 +37,10 @@ const download = '<svg class="icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5
 const format = n => n.toLocaleString('zh-CN')
 function homepage() {
 $('#subjects').replaceChildren()
+$('#extras').replaceChildren()
 for (const [key,[name,desc,code,color,icon]] of Object.entries(subjects)) {
-  const rows = items.filter(r => matches(r,key))
+  // Cross-listed answer sheets keep their own download totals.
+  const rows = items.filter(r => matches(r,key) && r.group !== 'sheet')
   const total = rows.every(r => Number.isFinite(r.count)) ? format(rows.reduce((sum,r)=>sum+r.count,0))+' 次下载' : ''
   $('#subjects').insertAdjacentHTML('beforeend',`<a href="./catalog/${key}/" style="--accent:${color}">
     <span class="tile"><svg class="icon" viewBox="0 0 24 24">${icon}</svg></span>
@@ -51,10 +53,65 @@ for (const key of ['annual2027','workbooks','sheet','anki','review','syllabus'])
 }
 $('#total').textContent = items.length
 }
-if (updated) $('#stamp').textContent = '下载统计更新于 '+new Date(updated).toLocaleString('zh-CN')
+function watchDownloads(refresh) {
+  const stamp = $('#stamp')
+  const local = ['localhost','127.0.0.1','[::1]'].includes(location.hostname)
+  const base = new URL('.', document.getElementById('library-features').src)
+  const key = 'anki-pipeline:downloads:' + base.pathname
+  let latest = Date.parse(updated) || 0
+  let busy = false
+  function status(offline=false) {
+    stamp.textContent = latest ? '下载统计更新于 '+new Date(latest).toLocaleString('zh-CN')+(offline?'（离线数据）':'') : '暂无下载统计'
+  }
+  function apply(data) {
+    const time = Date.parse(data?.updated)
+    if (!time || time <= latest || !data.counts) return
+    const rows = items.flatMap(item => [item,...(item.members || [])])
+    let changed = false
+    for (const row of rows) {
+      const value = data.counts[row.parent || row.id]
+      if (!Number.isSafeInteger(value) || value < 0) return
+    }
+    for (const row of rows) {
+      const value = data.counts[row.parent || row.id]
+      if (row.count !== value) changed = true
+      row.count = value
+    }
+    latest = time
+    if (changed) refresh()
+    try { localStorage.setItem(key,JSON.stringify(data)) } catch {}
+  }
+  async function sync() {
+    if (busy || document.hidden) return
+    busy = true
+    try {
+      // Local previews can predate the publication of the compact JSON feed.
+      const url = local ? new URL($('#catalog').dataset.site) : new URL('downloads.json',base)
+      url.searchParams.set('v',Math.floor(Date.now()/300000))
+      const response = await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(10000)})
+      if (!response.ok) throw Error('downloads')
+      if (local) {
+        const catalog = JSON.parse((await response.text()).split('id="catalog">')[1].split('</script>')[0])
+        apply({updated:catalog.updated,counts:Object.fromEntries(catalog.items.map(r=>[r.id,r.count]))})
+      } else apply(await response.json())
+      status()
+    } catch { status(true) }
+    finally { busy = false }
+  }
+  try { apply(JSON.parse(localStorage.getItem(key))) } catch {}
+  status()
+  sync()
+  setInterval(sync,300000)
+  document.addEventListener('visibilitychange',sync)
+  window.addEventListener('online',sync)
+}
 library.news(items,group,detail,repo)
-if (group) collection()
-else homepage()
+if (group === 'featured') $('#stamp').remove()
+else if (group) watchDownloads(collection())
+else {
+  homepage()
+  watchDownloads(homepage)
+}
 
 function viewSwitch(container, bar, key) {
   const toggle = $('#view-switch').content.firstElementChild.cloneNode(true)
@@ -124,6 +181,42 @@ function animateZip(row, svg) {
   row.onfocusout = () => { focus = false; move() }
 }
 
+function quickFilters(group, rows) {
+  const options = new Map()
+  function add(label, match) {
+    if (rows.some(match) && !rows.every(match)) options.set(label, match)
+  }
+  if (group === 'math') {
+    for (const [i,name] of ['数学一','数学二','数学三'].entries())
+      add(name, row => row.prefix === 'math'+(i+1))
+  }
+  if (group === 'english' || group === 'translation') {
+    for (const [i,name] of ['英语一','英语二'].entries())
+      add(name, row => row.prefix === 'english'+(i+1) || row.type === 'english-'+(i+1))
+    add('词汇', row => /^(redbook|liux)/.test(row.prefix))
+    add('手译本', row => row.category === '手译本')
+  }
+  if (subjects[group] || group === 'all') {
+    add('真题', row => ['questions','answers','answer-details','solutions'].includes(row.type) || !!row.members)
+    for (const label of ['背诵笔记','做题本','答题卡','Anki','手译本','考试大纲']) {
+      if (group === 'english' && ['Anki','手译本'].includes(label)) continue
+      add(label, row => row.category === label)
+    }
+  }
+  if (['sheet','workbooks','syllabus','anki'].includes(group)) {
+    for (const [key,[,,code]] of Object.entries(subjects)) {
+      add(({math:'数学',politics:'政治',english:'英语'})[key] || code, row => matches(row,key))
+    }
+    add('其他', row => !Object.keys(subjects).some(key => matches(row,key)))
+  }
+  if (group === 'annual2027') {
+    add('数政英', row => row.id.startsWith('annual2027.core') || row.id === 'annual2027.mathErrata')
+    add('199 管综', row => row.id.startsWith('annual2027.management199'))
+    add('勘误', row => row.id.endsWith('Errata'))
+  }
+  return options
+}
+
 function collection() {
 const filter = $('#filter')
 const params = new URLSearchParams(location.search)
@@ -183,12 +276,16 @@ const filters = library.filters(rows,params,refresh)
     related.append(gallery)
   }
   $('#tabs').replaceChildren()
-  const options = {math:['数学一','数学二','数学三'],english:['英语一','英语二','词汇']}[group]
-  if (!options?.includes(segment)) segment = ''
-  if (options) for (const label of ['全部',...options]) {
+  const options = quickFilters(group,rows)
+  if (!options.has(segment)) segment = ''
+  if (options.size) for (const label of ['全部',...options.keys()]) {
     const tab = document.createElement('button')
     tab.textContent = label
-    tab.onclick = () => {segment = label==='全部'?'':label; refresh()}
+    tab.onclick = () => {
+      segment = label==='全部' ? '' : label
+      filters.resetKind()
+      refresh()
+    }
     $('#tabs').append(tab)
   }
   if (!detail) viewSwitch($('#results').parentElement,$('#browse-bar'),'catalogMode')
@@ -201,7 +298,7 @@ function refresh() {
   }
   if (url.href !== location.href) history.replaceState(history.state,'',url)
   for (const tab of $('#tabs').children) tab.setAttribute('aria-pressed',tab.textContent===(segment||'全部'))
-  const rows = detail ? items : filters.select(filter.value,segment)
+  const rows = detail ? items : filters.select(filter.value,options.get(segment))
   const list = $('#results')
   list.replaceChildren()
   if (!rows.length) list.textContent = '没有匹配的资料，请尝试其他关键词。'
@@ -228,6 +325,7 @@ function refresh() {
       div.prepend(deck)
     }
     const count = document.createElement('small')
+    count.dataset.downloadCount = row.parent || row.id
     count.textContent = Number.isFinite(row.count) ? format(row.count)+' 次下载' : '暂无下载统计'
     if (row.pdf) {
       const cover = link('',detail ? sampleURL(row,'cover') : '../../resources/'+row.id+'/')
@@ -293,6 +391,13 @@ function refresh() {
   }
 }
 filter.oninput = refresh
+return () => {
+  if (!detail && $('#sort').value === 'count') return refresh()
+  const counts = new Map(items.map(row => [row.parent || row.id,row.count]))
+  for (const node of document.querySelectorAll('[data-download-count]')) {
+    node.textContent = (node.textContent.startsWith('整包') ? '整包 · ' : '') + format(counts.get(node.dataset.downloadCount))+' 次下载'
+  }
+}
 }
 
 function sampleURL(row, page) {

@@ -1,0 +1,389 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>.card{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-size:18px;line-height:1.85;color:#243248;background:#f5f7fb;text-align:left;margin:0;padding:12px;overflow-wrap:break-word}.exam-notecard{box-sizing:border-box;max-width:920px;margin:14px auto 24px;padding:26px 30px;background:white;border:1px solid #dce5f1;border-radius:16px}.exam-heading{padding-bottom:15px;margin-bottom:18px;border-bottom:1px solid #e5ebf3}.exam-heading>span{font-size:13px;font-weight:600;color:#5374a5;letter-spacing:.04em}.exam-heading h1{font-size:20px;line-height:1.5;margin:8px 0 0}.exam-body p{margin:.8em 0}.exam-body h2,.exam-body h3{font-size:18px;margin:1.4em 0 .6em}.choices{display:grid;gap:10px;margin:18px 0}.choice{display:flex;gap:12px;padding:10px 14px;background:#f7f9fc;border:1px solid #e5ebf3;border-radius:8px}.choice>b{flex:none;color:#355b91}.choice>span{min-width:0}.exam-body img{display:block;max-width:100%;height:auto;margin:16px auto}.table-scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;margin:18px 0}th,td{border:1px solid #dce5f1;padding:8px 12px;vertical-align:top}.exam-answer{border-top:3px solid #527bb5}.exam-missing,.exam-answer[data-answer-status=missing]{border-color:#d9b876}.exam-missing{padding:15px;background:#fff9e9;border:1px solid #e5cf9a;border-radius:8px;color:#805f24}.exam-source{font-size:13px;color:#718198;margin-top:24px;padding-top:14px;border-top:1px solid #e5ebf3}.exam-audit{font-size:12px;color:#718198;margin-top:16px}.exam-audit summary{cursor:pointer}.exam-audit pre{white-space:pre-wrap;word-break:break-word;max-height:440px;overflow:auto}.nightMode.card,.night_mode.card{background:#181d25;color:#e2e7ef}.nightMode .exam-notecard,.night_mode .exam-notecard{background:#232b36;border-color:#3d4a5c}.nightMode .choice,.night_mode .choice{background:#2b3544;border-color:#3d4a5c}@media(max-width:600px){.card{padding:8px;font-size:17px}.exam-notecard{padding:20px 18px;border-radius:12px}.exam-heading h1{font-size:18px}}.exam-selection-source[hidden]{display:none!important}.exam-choice-interactive{cursor:pointer;touch-action:manipulation;transition:border-color .12s,background-color .12s}.exam-choice-interactive:hover{border-color:#9bb9e5}.exam-choice-interactive:focus-visible{outline:3px solid #5c8ed3;outline-offset:2px}.exam-choice-selected{background:#e4edff!important;border-color:#386ec2!important;box-shadow:inset 3px 0 #386ec2}.exam-answer-action{display:flex;justify-content:flex-end;margin-top:20px}.exam-answer-action:has(.exam-reveal[hidden]){display:none}.exam-reveal{font:inherit;font-size:15px;font-weight:600;border:1px solid #245fc2;background:#245fc2;color:#fff;border-radius:8px;padding:9px 18px;cursor:pointer;touch-action:manipulation}.exam-reveal[hidden]{display:none!important}.nightMode .exam-choice-selected,.night_mode .exam-choice-selected{background:#263f64!important}.exam-omitted-section,.exam-source,.exam-audit{display:none!important} .exam-identity[hidden]{display:none!important}.exam-location{box-sizing:border-box;max-width:920px;margin:16px auto 8px;padding:0 4px;text-align:right;color:#718198;font-size:14px;line-height:1.6}.exam-answer-heading{font-size:16px;font-weight:600;color:#5374a5;margin-bottom:16px}.exam-location+.exam-notecard{margin-top:8px}.exam-body{font-size:19px;line-height:1.8;font-weight:400}.exam-body .paragraph,.exam-body .choice,.exam-body .choice>span{font-size:inherit;font-family:inherit;line-height:inherit;font-weight:400}.exam-body .choice>b{font-size:1em;line-height:inherit;font-weight:500}.exam-body .choice{padding:8px 14px}.exam-body .question{margin-top:0;margin-bottom:18px}@media(max-width:600px){.exam-body{font-size:17px}}.exam-body .choice>span:not(.exam-choice-result){flex:1}.exam-body .choice>.exam-choice-result{flex:none;align-self:center;margin-left:auto;font-size:13px;font-weight:500;line-height:1.5;white-space:nowrap}.exam-choice-wrong{background:#fff0f0!important;border-color:#d34b58!important;color:#a12635;box-shadow:inset 3px 0 #d34b58!important}.exam-choice-wrong>b{color:#a12635!important}.exam-choice-right{background:#edf9f1!important;border-color:#2a8b52!important;color:#1b6240;box-shadow:inset 3px 0 #2a8b52!important}.exam-choice-right>b{color:#1b6240!important}.exam-choice-missed{background:#fffae9!important;border-color:#c49a2d!important;border-style:dashed;color:#876314;box-shadow:inset 3px 0 #c49a2d!important}.exam-choice-missed>b{color:#876314!important}.nightMode .exam-choice-wrong,.night_mode .exam-choice-wrong{background:#4b2631!important;color:#ffcad0}.nightMode .exam-choice-right,.night_mode .exam-choice-right{background:#193d30!important;color:#bbefd0}.nightMode .exam-choice-missed,.night_mode .exam-choice-missed{background:#45391c!important;color:#f6dfa2}.nightMode .exam-choice-wrong>b,.night_mode .exam-choice-wrong>b,.nightMode .exam-choice-right>b,.night_mode .exam-choice-right>b,.nightMode .exam-choice-missed>b,.night_mode .exam-choice-missed>b{color:inherit!important}
+.exam-body .choice{align-items:center}.exam-body .choice>b{align-self:center}.exam-body .choice mjx-container{vertical-align:middle}
+.exam-choice-marked {
+  --exam-choice-ink:#355b91;
+  --exam-choice-active-ink:#386ec2;
+}
+.nightMode .exam-choice-marked,
+.night_mode .exam-choice-marked {
+  --exam-choice-ink:#acc0dc;
+  --exam-choice-active-ink:#9bb9e5;
+}
+.exam-choice-marked[aria-checked="true"] { --exam-choice-ink:var(--exam-choice-active-ink); }
+.exam-body .exam-choice-marked > b,
+.exam-body .exam-choice-marked > .exam-choice-marker { color:var(--exam-choice-ink); }
+.exam-body .choice > span.exam-choice-marker {
+  box-sizing:border-box;
+  display:grid;
+  place-items:center;
+  flex:none;
+  width:1em;
+  height:1em;
+  border:1.5px solid currentColor;
+}
+.exam-body .choice[role="radio"] > .exam-choice-marker { border-radius:50%; }
+.exam-body .choice[role="checkbox"] > .exam-choice-marker { border-radius:3px; }
+/* Match the existing grade text, including its night-mode colors. */
+.exam-body .exam-choice-wrong > .exam-choice-marker,
+.exam-body .exam-choice-right > .exam-choice-marker,
+.exam-body .exam-choice-missed > .exam-choice-marker { color:inherit; }
+:is(.nightMode,.night_mode) .exam-choice-marked.exam-choice-selected:not(.exam-choice-wrong,.exam-choice-right,.exam-choice-missed) {
+  border-color:var(--exam-choice-active-ink)!important;
+  box-shadow:inset 3px 0 var(--exam-choice-active-ink);
+}
+.exam-body .choice[aria-checked="true"] > .exam-choice-marker::after { content:""; }
+.exam-body .choice[role="radio"][aria-checked="true"] > .exam-choice-marker::after {
+  width:.48em;
+  height:.48em;
+  border-radius:50%;
+  background:currentColor;
+}
+.exam-body .choice[role="checkbox"][aria-checked="true"] > .exam-choice-marker::after {
+  box-sizing:border-box;
+  width:.56em;
+  height:.32em;
+  border:solid currentColor;
+  border-width:0 0 2px 2px;
+  transform:translateY(-.04em) rotate(-45deg);
+}
+</style><body class="card card1"><script src="../bridge.js"></script><div class="exam-location">2026 · 多选题 · 第 17 题</div><article class="exam-notecard"><span class="exam-identity" hidden>2026 · 多选题 · 第 17 题</span><div class="exam-body"><p>20世纪30年代以来，一系列天文观测显示，宇宙中存在大量产生引力却不发光的“暗物质”。暗物质和可见世界的物质不同，它不参与电磁相互作用，不发光。不过科学家基于暗物质引力效应，能够测绘其在宇宙中的分布，进而探索宇宙的结构演化和星系形成。人们对暗物质的认识表明（）</p><div class="choices choices-2"><div class="choice"><b>A.</b><span>物质存在的客观性只有通过人们具体的感知而得以确证</span></div><div class="choice"><b>B.</b><span>物质不依赖于人的意识而存在，并能为人类的意识所反映</span></div><div class="choice"><b>C.</b><span>物质世界是外在于人类的、直观的、机械的、自在的对象</span></div><div class="choice"><b>D.</b><span>物质世界不是超越于人类理性所能理解的现象之外的“物自体”</span></div></div><!-- data-apwm=APWM1.eyJhcnRpZmFjdF9pZCI6InBvbGl0aWNzLWV4YW1zLTIwMDMtMjAyNi14aWFvLWV4cGxhbmF0aW9ucy0yMDI2MTIwMyIsImNvbnRlbnRfaWQiOiJoNktoPGJIdHJbOjEiLCJjb250ZW50X3NoYTI1NiI6IjNjYzA5YmRjNTZlNmU1ZDIzMWIwMzE4NDA3ZDA3MWZkNzc5MzUyOTdlNGQyODc5MmI2NThlZWVmMGI4MzIyNjEiLCJrZXlfaWQiOiI5MTJhZWZjZTgzNTYzNDk3Iiwia2luZCI6ImFua2ktaHRtbC1maWVsZCIsInByb2plY3QiOiJhbmtpLXBpcGVsaW5lIiwic2NoZW1hIjoiQVBXTTEifQ.N6Spv_6RvOOaBDLzzur2pXL3pDKA2uEfhhi4pFPzAXtk8vT--6FStHmdV7iy4EZg0nKC07GOU2oo8xgM0J4tDw --></div><div class="exam-answer-action"><button class="exam-reveal" type="button">查看答案</button></div><div class="exam-selection-source" hidden>{&quot;key&quot;:&quot;politics:2026:public-reconstruction:politics:2026:q-17&quot;,&quot;paper&quot;:{&quot;id&quot;:&quot;politics:2026:public-reconstruction&quot;,&quot;year&quot;:2026,&quot;title&quot;:&quot;2026年全国硕士研究生招生考试思想政治理论&quot;},&quot;question&quot;:{&quot;id&quot;:&quot;politics:2026:q-17&quot;,&quot;number&quot;:&quot;17&quot;,&quot;questionType&quot;:&quot;multiple_choice&quot;,&quot;options&quot;:[{&quot;label&quot;:&quot;A.&quot;,&quot;sourceLabel&quot;:&quot;A.&quot;,&quot;text&quot;:&quot;物质存在的客观性只有通过人们具体的感知而得以确证&quot;},{&quot;label&quot;:&quot;B.&quot;,&quot;sourceLabel&quot;:&quot;B.&quot;,&quot;text&quot;:&quot;物质不依赖于人的意识而存在，并能为人类的意识所反映&quot;},{&quot;label&quot;:&quot;C.&quot;,&quot;sourceLabel&quot;:&quot;C.&quot;,&quot;text&quot;:&quot;物质世界是外在于人类的、直观的、机械的、自在的对象&quot;},{&quot;label&quot;:&quot;D.&quot;,&quot;sourceLabel&quot;:&quot;D.&quot;,&quot;text&quot;:&quot;物质世界不是超越于人类理性所能理解的现象之外的“物自体”&quot;}]},&quot;question_type_label&quot;:&quot;多选题&quot;,&quot;answer&quot;:{&quot;status&quot;:&quot;explicit&quot;,&quot;value&quot;:&quot;BD&quot;},&quot;source&quot;:{&quot;question_document_id&quot;:&quot;politics:2026:reconciled-public-question&quot;,&quot;question_id&quot;:&quot;politics:2026:q-17&quot;,&quot;question_status&quot;:&quot;transcribed_public_reference&quot;,&quot;question_blocks&quot;:[&quot;guojiya:2026:17&quot;],&quot;question_pages&quot;:[&quot;5&quot;],&quot;question_text_url&quot;:&quot;https://www.guojiya.cn/exam/neem_politics_2026/answers?layout=long&quot;,&quot;question_page_source_url&quot;:&quot;https://static.kaoyan.cn/file/question/2025/12/20/e42f4c7191a84bde7b9688900c790a1a.pdf&quot;,&quot;answer_document_id&quot;:&quot;politics:2026:reconciled-reference-key&quot;,&quot;answer_question_ids&quot;:[&quot;iqihang:2026:17&quot;],&quot;answer_blocks&quot;:[&quot;iqihang:2026:17&quot;],&quot;answer_pages&quot;:[&quot;34&quot;,&quot;35&quot;,&quot;36&quot;],&quot;answer_status&quot;:&quot;reference_not_official&quot;,&quot;answer_detail_url&quot;:&quot;https://aged-jixun-cdn.iqihang.com/2025/1220/20251220061759627.pdf&quot;,&quot;answer_evidence&quot;:{&quot;iqihang&quot;:&quot;BD&quot;,&quot;kaoyan_cn&quot;:&quot;BD&quot;,&quot;guojiya&quot;:&quot;BD&quot;},&quot;answer_conflict_note&quot;:null,&quot;solution_editorial_review&quot;:null,&quot;printed_number_removed&quot;:true,&quot;plain_choice_blocks&quot;:[],&quot;embedded_answer_source&quot;:null,&quot;printed_choice_answer&quot;:null}}</div></article><script>(function(){
+ function initialize(){
+  // The common source marks only page-edge continuations verified by geometry.
+  // Scope to each body so FrontSide and answer copies cannot share a flow.
+  document.querySelectorAll('.exam-body').forEach(function(body){
+    var flows=new Map();
+    body.querySelectorAll('p[data-paragraph-flow]').forEach(function(node){
+      var key=node.dataset.paragraphFlow,left=flows.get(key);
+      if(!key)return;
+      if(!left){flows.set(key,node);return;}
+      while(node.firstChild)left.append(node.firstChild);
+      node.remove();
+    });
+  });
+  document.querySelectorAll('.exam-location').forEach(function(path){path.textContent=path.textContent.replace(/\s*·\s*/g,' ➫ ');});
+  // Preserve source table references in fields/audit, while omitting this
+  // section from both learning surfaces and retaining neighboring sections.
+  document.querySelectorAll('.exam-answer .exam-body > h2').forEach(function(heading){
+    if(heading.textContent.replace(/[\s【】]/g,'')!=='考点知识还原')return;
+    var node=heading;
+    do{node.hidden=true;node.classList.add('exam-omitted-section');node=node.nextElementSibling;}while(node&&!/^H[12]$/.test(node.tagName));
+  });
+  // Native AnkiMobile/AnkiDroid must pass taps to this authored surface instead
+  // of interpreting every option, paragraph or blank area as a review gesture.
+  var guard=window.__ankiExamSurfaceGuardV1;
+  if(guard&&guard.body!==document.body){guard.cleanup();guard=null;}
+  if(!guard){
+    var surface=document.body,html=document.documentElement,oldBodyTap=surface.classList.contains('tappable'),oldHtmlTap=html.classList.contains('tappable'),oldHeight=surface.style.minHeight;
+    var block=function(e){if(document.querySelector('.exam-notecard'))e.stopPropagation();};
+    var observer=new MutationObserver(function(){if(!document.querySelector('.exam-notecard'))guard.cleanup();});
+    guard={body:surface,cleanup:function(){observer.disconnect();surface.removeEventListener('click',block);if(!oldBodyTap)surface.classList.remove('tappable');if(!oldHtmlTap)html.classList.remove('tappable');surface.style.minHeight=oldHeight;if(window.__ankiExamSurfaceGuardV1===guard)delete window.__ankiExamSurfaceGuardV1;}};
+    window.__ankiExamSurfaceGuardV1=guard;surface.addEventListener('click',block);observer.observe(html,{childList:true,subtree:true});
+    html.classList.add('tappable');surface.classList.add('tappable');surface.style.minHeight='0';
+  }
+  document.querySelectorAll('.exam-location,.exam-notecard,.exam-notecard *').forEach(function(n){n.classList.add('tappable');});
+  var clean=function(s){return s.replace(/\s+/g,'');};
+  var following=function(root){var n=root.nextElementSibling;while(n&&n.tagName==='SCRIPT')n=n.nextElementSibling;return n;};
+  document.querySelectorAll('.exam-notecard').forEach(function(root){
+    var reveal=root.querySelector('.exam-reveal'),next=following(root);
+    if(reveal&&next&&next.classList.contains('exam-answer'))reveal.hidden=true;
+    if(root._examChoicePaint){
+      root._examChoicePaint();
+      if(next&&next.matches('details.paper-answer')&&root._examLinkedDetail!==next){next.addEventListener('toggle',root._examChoicePaint);root._examLinkedDetail=next;}
+    }
+    if(root.dataset.choiceReady)return;
+    var heading=root.querySelector('.exam-identity');if(!heading)return;
+    if(root.classList.contains('exam-answer')){root.dataset.choiceReady='true';return;}
+    var data=root.querySelector('.exam-selection-source'),record;
+    if(!data)return;
+    var source;try{source=JSON.parse(data.textContent);record=source.question;}catch(e){return;}
+    var body=root.querySelector('.exam-body'),number=String(record.number||'');
+    // Source-page boundaries are layout, not paragraph boundaries. Join only
+    // an explicitly same-question Han-word continuation on the next source page.
+    var blocks=source.question_blocks||[],mapped=new Map(),joins=0;
+    blocks.forEach(function(b){
+      var raw;try{raw=JSON.parse(b.raw_json);}catch(e){return;}
+      var parsed=new DOMParser().parseFromString(b.content_html||raw.contentHtml||'','text/html');
+      var children=Array.from(parsed.body.children);
+      if(children.length!==1||!children[0].matches('p.paragraph')||children[0].querySelector('img,table,math'))return;
+      var text=clean(children[0].textContent),matches=Array.from(body.children).filter(function(n){return n.matches('p.paragraph')&&clean(n.textContent)===text;});
+      if(matches.length===1)mapped.set(b.id,{node:matches[0],raw:raw,text:children[0].textContent.trim()});
+    });
+    for(var bi=1;bi<blocks.length;bi++){
+      var left=mapped.get(blocks[bi-1].id),right=mapped.get(blocks[bi].id);
+      if(!left||!right||!left.node.isConnected||!right.node.isConnected||left.node.nextElementSibling!==right.node)continue;
+      if(!left.raw.questionId||left.raw.questionId!==right.raw.questionId||Number(right.raw.sourcePageIndex||right.raw.page)<=Number(left.raw.sourcePageIndex||left.raw.page))continue;
+      if(!/[\u3400-\u9fff]$/.test(left.text)||! /^[\u3400-\u9fff]/.test(right.text))continue;
+      while(right.node.firstChild)left.node.append(right.node.firstChild);
+      right.node.remove();right.node=left.node;joins++;
+    }
+    if(joins)root.dataset.pageFlowJoins=String(joins);
+    if(/^\d+$/.test(number)){
+      var first=body.querySelector('.question')||body.firstElementChild;
+      if(first){var walker=document.createTreeWalker(first,NodeFilter.SHOW_TEXT),text;
+        while((text=walker.nextNode())){if(!text.textContent.trim())continue;text.textContent=text.textContent.replace(new RegExp('^\\s*'+number+'\\s*[.．、]\\s*'),'');break;}}
+    }
+    root.dataset.choiceReady='true';
+    if(reveal)reveal.addEventListener('click',function(e){
+      e.preventDefault();e.stopPropagation();
+      var adjacent=following(root);
+      if(adjacent&&adjacent.matches('details.paper-answer')){adjacent.open=true;return;}
+      try{if(window.parent!==window){var nativeFlip=window.parent.document.getElementById('study-flip');if(nativeFlip&&nativeFlip.getAttribute('aria-pressed')!=='true'){nativeFlip.click();return;}}}catch(error){}
+      // AnkiMobile uses a native WKWebView tap bridge. The owner has verified
+      // the front midCenter action is Show Answer on the target phone/iPad.
+      // window.anki.showAnswer is an HTML renderer, not a scheduler command.
+      if(window.anki&&window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.cb&&typeof window.webkit.messageHandlers.cb.postMessage==='function'){
+        try{window.webkit.messageHandlers.cb.postMessage(JSON.stringify({scheme:'ankitap',msg:'midCenter'}));return;}
+        catch(error){reveal.textContent='原生翻面调用失败，请反馈客户端版本';return;}
+      }
+      if(typeof window.pycmd==='function'){window.pycmd('ans');return;}
+      if(typeof window.showAnswer==='function'){window.showAnswer();return;}
+      // Never fake a native scheduler transition by revealing answer HTML on
+      // the question side when a client does not expose a reveal command.
+      reveal.textContent='请使用客户端的显示答案按钮';
+    });
+    var type=record.questionType,options=record.options||[];
+    if((type!=='single_choice'&&type!=='multiple_choice')||!options.length)return;
+    var nodes=Array.from(body.querySelectorAll('.choice'));
+    // Transform only a complete exact match of the source option paragraphs.
+    if(nodes.length!==options.length){
+      var parts=options.map(function(o){return (o.sourceLabel||o.label)+' '+o.text;});
+      var paragraphs=Array.from(body.querySelectorAll('p')),matched=[],cursor=0;
+      paragraphs.forEach(function(p){
+        if(p.children.length||cursor>=options.length)return;
+        for(var stop=cursor+1;stop<=options.length;stop++){
+          if(clean(p.textContent)===clean(parts.slice(cursor,stop).join(' '))){matched.push([p,cursor,stop]);cursor=stop;break;}
+        }
+      });
+      if(cursor===options.length){
+        matched.forEach(function(m){var group=document.createElement('div');group.className='choices';
+          options.slice(m[1],m[2]).forEach(function(o){var row=document.createElement('div');row.className='choice';var label=document.createElement('b'),text=document.createElement('span');label.textContent=o.sourceLabel||o.label;text.textContent=o.text;row.append(label,text);group.append(row);});m[0].replaceWith(group);
+        });nodes=Array.from(body.querySelectorAll('.choice'));
+      }
+    }
+    if(nodes.length!==options.length)return;
+    var key='exam-choice-v1:'+heading.textContent.trim(),picked=[];
+    // A newly rendered question starts unanswered. Retain the choice only
+    // while rendering its answer side, not when another review begins.
+    var answerSide=!!(next&&next.classList.contains('exam-answer'));
+    try{if(answerSide)picked=JSON.parse(trialStorage.getItem(key)||'[]');else trialStorage.removeItem(key);}catch(e){}
+    if(!Array.isArray(picked))picked=[];
+    var multi=type==='multiple_choice',labels=options.map(function(o){return String(o.label).replace(/[^A-Za-z0-9]/g,'');});
+    picked=picked.filter(function(v){return labels.indexOf(v)>=0;});if(!multi)picked=picked.slice(0,1);
+    var correct=[],answer=source.answer;
+    if(answer&&answer.status==='explicit'&&typeof answer.value==='string'&&/^[A-Z]+$/.test(answer.value.trim())){
+      var candidate=Array.from(answer.value.trim());
+      if(new Set(candidate).size===candidate.length&&candidate.every(function(v){return labels.indexOf(v)>=0;})&&(multi||candidate.length===1))correct=candidate;
+    }
+    var descriptions=nodes.map(function(n){return n.textContent.trim();});
+    var paint=function(){
+      var adjacent=following(root),shown=!!(adjacent&&(adjacent.classList.contains('exam-answer')&&adjacent.getAttribute('data-answer-status')==='available'||adjacent.matches('details.paper-answer')&&adjacent.open&&adjacent.querySelector('.exam-answer[data-answer-status="available"]')));
+      nodes.forEach(function(n,i){
+        var yes=picked.indexOf(labels[i])>=0,expected=correct.indexOf(labels[i])>=0,result='';
+        n.classList.toggle('exam-choice-selected',yes);n.setAttribute('aria-checked',String(yes));
+        n.classList.remove('exam-choice-wrong','exam-choice-right','exam-choice-missed');
+        var badge=n.querySelector('.exam-choice-result');if(badge)badge.remove();
+        if(shown&&correct.length){
+          if(yes&&!expected){n.classList.add('exam-choice-wrong');result='选错';}
+          else if(yes&&expected){n.classList.add('exam-choice-right');result='选对';}
+          else if(expected){n.classList.add(picked.length?'exam-choice-missed':'exam-choice-right');result=picked.length?'漏选':'正确答案';}
+        }
+        n.setAttribute('aria-label',descriptions[i]+(result?'，'+result:''));
+        if(result){badge=document.createElement('span');badge.className='exam-choice-result tappable';badge.setAttribute('aria-hidden','true');badge.textContent=result;n.append(badge);}
+      });
+      try{trialStorage.setItem(key,JSON.stringify(picked));}catch(e){}
+    };
+    root._examChoicePaint=paint;
+    if(next&&next.matches('details.paper-answer')){next.addEventListener('toggle',paint);root._examLinkedDetail=next;}
+    var choose=function(i){var label=labels[i];if(multi){picked=picked.indexOf(label)>=0?picked.filter(function(v){return v!==label;}):picked.concat([label]);picked.sort(function(a,b){return labels.indexOf(a)-labels.indexOf(b);});}else{picked=picked[0]===label?[]:[label];}paint();};
+    body.setAttribute('role',multi?'group':'radiogroup');body.setAttribute('aria-label',multi?'多选题选项':'单选题选项');
+    var paper=source.paper;
+    // The 2025 and 2026 politics records may only carry a namespaced paper ID.
+    var politics=paper&&(paper.category==='politics'||(!paper.category&&typeof paper.id==='string'&&paper.id.indexOf('politics:')===0));
+    var showChoiceMarkers=politics&&(type==='single_choice'||type==='multiple_choice');
+    nodes.forEach(function(n,i){n.classList.add('exam-choice-interactive','tappable');n.setAttribute('role',multi?'checkbox':'radio');n.tabIndex=0;
+      if(showChoiceMarkers){
+        n.classList.add('exam-choice-marked');
+        var marker=document.createElement('span');
+        marker.className='exam-choice-marker tappable';
+        marker.setAttribute('aria-hidden','true');
+        n.prepend(marker);
+      }
+      n.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();choose(i);});
+      n.addEventListener('keydown',function(e){if(e.key===' '||e.key==='Enter'){e.preventDefault();e.stopPropagation();choose(i);}else if(!multi&&['ArrowDown','ArrowRight','ArrowUp','ArrowLeft'].indexOf(e.key)>=0){e.preventDefault();e.stopPropagation();var next=(i+(e.key==='ArrowDown'||e.key==='ArrowRight'?1:nodes.length-1))%nodes.length;nodes[next].focus();picked=[labels[next]];paint();}});
+    });paint();
+  });
+ }
+ // FrontSide includes this script. During HTML parsing, wait until the answer
+ // sibling exists before deciding whether this is a fresh question or a back.
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initialize,{once:true});else initialize();
+})();</script><article id="answer" class="exam-notecard exam-answer" data-answer-status="available"><span class="exam-identity" hidden>2026 · 多选题 · 第 17 题</span><header class="exam-answer-heading">答案与解析</header><div class="exam-body"><p class="answer-value">【参考答案】BD</p><p>【启航参考解析】选项 A，物质是客观存在的，其客观性是不需要依赖于人的感知的，选项错误。选项 B，物质是不依赖于人的意识而存在的，并能为人的意识所反映客观存在，选项正确。选项 C，割裂了物质世界与人类实践的联系，将物质世界看作是与人类无关的、机械的“自在之物”。而马克思主义认为，物质世界是可以被人类实践改造和认识的，并非单纯“直观的、机械的”对象，选项错误。选项 D，科学家可以基于暗物质引力效应，测绘其在宇宙中的分布，我们是可以认识它的，它不是超越于人类理性所能理解的“物自体”，选项正确。所以，正确答案为 BD。</p><!-- data-apwm=APWM1.eyJhcnRpZmFjdF9pZCI6InBvbGl0aWNzLWV4YW1zLTIwMDMtMjAyNi14aWFvLWV4cGxhbmF0aW9ucy0yMDI2MTIwMyIsImNvbnRlbnRfaWQiOiJoNktoPGJIdHJbOjIiLCJjb250ZW50X3NoYTI1NiI6IjBiMjEwNWE1MGU1MjY5NTI5ODIxYTM5Y2UzZDA0NTQ4NDZhYTAxMjQ5ZjRkMzU5YmEyNzliODI4YTQzNjc2NjQiLCJrZXlfaWQiOiI5MTJhZWZjZTgzNTYzNDk3Iiwia2luZCI6ImFua2ktaHRtbC1maWVsZCIsInByb2plY3QiOiJhbmtpLXBpcGVsaW5lIiwic2NoZW1hIjoiQVBXTTEifQ.Lbu45RgpaUgYjLBh-8IWWhOYP3MpsZsY9YMY2DFTNV6XAtDSKXCisJak3GAAKzArXjq8_TCdlgOwOzbeVoM1BA --></div><footer class="exam-source">2026年全国硕士研究生招生考试思想政治理论 · 第 17 题<br>题目 ID：politics:2026:public-reconstruction:politics:2026:q-17</footer><details class="exam-audit"><summary>来源与原始记录</summary><pre>{&quot;key&quot;:&quot;politics:2026:public-reconstruction:politics:2026:q-17&quot;,&quot;paper&quot;:{&quot;id&quot;:&quot;politics:2026:public-reconstruction&quot;,&quot;year&quot;:2026,&quot;title&quot;:&quot;2026年全国硕士研究生招生考试思想政治理论&quot;},&quot;question&quot;:{&quot;id&quot;:&quot;politics:2026:q-17&quot;,&quot;number&quot;:&quot;17&quot;,&quot;questionType&quot;:&quot;multiple_choice&quot;,&quot;options&quot;:[{&quot;label&quot;:&quot;A.&quot;,&quot;sourceLabel&quot;:&quot;A.&quot;,&quot;text&quot;:&quot;物质存在的客观性只有通过人们具体的感知而得以确证&quot;},{&quot;label&quot;:&quot;B.&quot;,&quot;sourceLabel&quot;:&quot;B.&quot;,&quot;text&quot;:&quot;物质不依赖于人的意识而存在，并能为人类的意识所反映&quot;},{&quot;label&quot;:&quot;C.&quot;,&quot;sourceLabel&quot;:&quot;C.&quot;,&quot;text&quot;:&quot;物质世界是外在于人类的、直观的、机械的、自在的对象&quot;},{&quot;label&quot;:&quot;D.&quot;,&quot;sourceLabel&quot;:&quot;D.&quot;,&quot;text&quot;:&quot;物质世界不是超越于人类理性所能理解的现象之外的“物自体”&quot;}]},&quot;question_type_label&quot;:&quot;多选题&quot;,&quot;answer&quot;:{&quot;status&quot;:&quot;explicit&quot;,&quot;value&quot;:&quot;BD&quot;},&quot;source&quot;:{&quot;question_document_id&quot;:&quot;politics:2026:reconciled-public-question&quot;,&quot;question_id&quot;:&quot;politics:2026:q-17&quot;,&quot;question_status&quot;:&quot;transcribed_public_reference&quot;,&quot;question_blocks&quot;:[&quot;guojiya:2026:17&quot;],&quot;question_pages&quot;:[&quot;5&quot;],&quot;question_text_url&quot;:&quot;https://www.guojiya.cn/exam/neem_politics_2026/answers?layout=long&quot;,&quot;question_page_source_url&quot;:&quot;https://static.kaoyan.cn/file/question/2025/12/20/e42f4c7191a84bde7b9688900c790a1a.pdf&quot;,&quot;answer_document_id&quot;:&quot;politics:2026:reconciled-reference-key&quot;,&quot;answer_question_ids&quot;:[&quot;iqihang:2026:17&quot;],&quot;answer_blocks&quot;:[&quot;iqihang:2026:17&quot;],&quot;answer_pages&quot;:[&quot;34&quot;,&quot;35&quot;,&quot;36&quot;],&quot;answer_status&quot;:&quot;reference_not_official&quot;,&quot;answer_detail_url&quot;:&quot;https://aged-jixun-cdn.iqihang.com/2025/1220/20251220061759627.pdf&quot;,&quot;answer_evidence&quot;:{&quot;iqihang&quot;:&quot;BD&quot;,&quot;kaoyan_cn&quot;:&quot;BD&quot;,&quot;guojiya&quot;:&quot;BD&quot;},&quot;answer_conflict_note&quot;:null,&quot;solution_editorial_review&quot;:null,&quot;printed_number_removed&quot;:true,&quot;plain_choice_blocks&quot;:[],&quot;embedded_answer_source&quot;:null,&quot;printed_choice_answer&quot;:null}}</pre></details></article><script>(function(){
+ function initialize(){
+  // The common source marks only page-edge continuations verified by geometry.
+  // Scope to each body so FrontSide and answer copies cannot share a flow.
+  document.querySelectorAll('.exam-body').forEach(function(body){
+    var flows=new Map();
+    body.querySelectorAll('p[data-paragraph-flow]').forEach(function(node){
+      var key=node.dataset.paragraphFlow,left=flows.get(key);
+      if(!key)return;
+      if(!left){flows.set(key,node);return;}
+      while(node.firstChild)left.append(node.firstChild);
+      node.remove();
+    });
+  });
+  document.querySelectorAll('.exam-location').forEach(function(path){path.textContent=path.textContent.replace(/\s*·\s*/g,' ➫ ');});
+  // Preserve source table references in fields/audit, while omitting this
+  // section from both learning surfaces and retaining neighboring sections.
+  document.querySelectorAll('.exam-answer .exam-body > h2').forEach(function(heading){
+    if(heading.textContent.replace(/[\s【】]/g,'')!=='考点知识还原')return;
+    var node=heading;
+    do{node.hidden=true;node.classList.add('exam-omitted-section');node=node.nextElementSibling;}while(node&&!/^H[12]$/.test(node.tagName));
+  });
+  // Native AnkiMobile/AnkiDroid must pass taps to this authored surface instead
+  // of interpreting every option, paragraph or blank area as a review gesture.
+  var guard=window.__ankiExamSurfaceGuardV1;
+  if(guard&&guard.body!==document.body){guard.cleanup();guard=null;}
+  if(!guard){
+    var surface=document.body,html=document.documentElement,oldBodyTap=surface.classList.contains('tappable'),oldHtmlTap=html.classList.contains('tappable'),oldHeight=surface.style.minHeight;
+    var block=function(e){if(document.querySelector('.exam-notecard'))e.stopPropagation();};
+    var observer=new MutationObserver(function(){if(!document.querySelector('.exam-notecard'))guard.cleanup();});
+    guard={body:surface,cleanup:function(){observer.disconnect();surface.removeEventListener('click',block);if(!oldBodyTap)surface.classList.remove('tappable');if(!oldHtmlTap)html.classList.remove('tappable');surface.style.minHeight=oldHeight;if(window.__ankiExamSurfaceGuardV1===guard)delete window.__ankiExamSurfaceGuardV1;}};
+    window.__ankiExamSurfaceGuardV1=guard;surface.addEventListener('click',block);observer.observe(html,{childList:true,subtree:true});
+    html.classList.add('tappable');surface.classList.add('tappable');surface.style.minHeight='0';
+  }
+  document.querySelectorAll('.exam-location,.exam-notecard,.exam-notecard *').forEach(function(n){n.classList.add('tappable');});
+  var clean=function(s){return s.replace(/\s+/g,'');};
+  var following=function(root){var n=root.nextElementSibling;while(n&&n.tagName==='SCRIPT')n=n.nextElementSibling;return n;};
+  document.querySelectorAll('.exam-notecard').forEach(function(root){
+    var reveal=root.querySelector('.exam-reveal'),next=following(root);
+    if(reveal&&next&&next.classList.contains('exam-answer'))reveal.hidden=true;
+    if(root._examChoicePaint){
+      root._examChoicePaint();
+      if(next&&next.matches('details.paper-answer')&&root._examLinkedDetail!==next){next.addEventListener('toggle',root._examChoicePaint);root._examLinkedDetail=next;}
+    }
+    if(root.dataset.choiceReady)return;
+    var heading=root.querySelector('.exam-identity');if(!heading)return;
+    if(root.classList.contains('exam-answer')){root.dataset.choiceReady='true';return;}
+    var data=root.querySelector('.exam-selection-source'),record;
+    if(!data)return;
+    var source;try{source=JSON.parse(data.textContent);record=source.question;}catch(e){return;}
+    var body=root.querySelector('.exam-body'),number=String(record.number||'');
+    // Source-page boundaries are layout, not paragraph boundaries. Join only
+    // an explicitly same-question Han-word continuation on the next source page.
+    var blocks=source.question_blocks||[],mapped=new Map(),joins=0;
+    blocks.forEach(function(b){
+      var raw;try{raw=JSON.parse(b.raw_json);}catch(e){return;}
+      var parsed=new DOMParser().parseFromString(b.content_html||raw.contentHtml||'','text/html');
+      var children=Array.from(parsed.body.children);
+      if(children.length!==1||!children[0].matches('p.paragraph')||children[0].querySelector('img,table,math'))return;
+      var text=clean(children[0].textContent),matches=Array.from(body.children).filter(function(n){return n.matches('p.paragraph')&&clean(n.textContent)===text;});
+      if(matches.length===1)mapped.set(b.id,{node:matches[0],raw:raw,text:children[0].textContent.trim()});
+    });
+    for(var bi=1;bi<blocks.length;bi++){
+      var left=mapped.get(blocks[bi-1].id),right=mapped.get(blocks[bi].id);
+      if(!left||!right||!left.node.isConnected||!right.node.isConnected||left.node.nextElementSibling!==right.node)continue;
+      if(!left.raw.questionId||left.raw.questionId!==right.raw.questionId||Number(right.raw.sourcePageIndex||right.raw.page)<=Number(left.raw.sourcePageIndex||left.raw.page))continue;
+      if(!/[\u3400-\u9fff]$/.test(left.text)||! /^[\u3400-\u9fff]/.test(right.text))continue;
+      while(right.node.firstChild)left.node.append(right.node.firstChild);
+      right.node.remove();right.node=left.node;joins++;
+    }
+    if(joins)root.dataset.pageFlowJoins=String(joins);
+    if(/^\d+$/.test(number)){
+      var first=body.querySelector('.question')||body.firstElementChild;
+      if(first){var walker=document.createTreeWalker(first,NodeFilter.SHOW_TEXT),text;
+        while((text=walker.nextNode())){if(!text.textContent.trim())continue;text.textContent=text.textContent.replace(new RegExp('^\\s*'+number+'\\s*[.．、]\\s*'),'');break;}}
+    }
+    root.dataset.choiceReady='true';
+    if(reveal)reveal.addEventListener('click',function(e){
+      e.preventDefault();e.stopPropagation();
+      var adjacent=following(root);
+      if(adjacent&&adjacent.matches('details.paper-answer')){adjacent.open=true;return;}
+      try{if(window.parent!==window){var nativeFlip=window.parent.document.getElementById('study-flip');if(nativeFlip&&nativeFlip.getAttribute('aria-pressed')!=='true'){nativeFlip.click();return;}}}catch(error){}
+      // AnkiMobile uses a native WKWebView tap bridge. The owner has verified
+      // the front midCenter action is Show Answer on the target phone/iPad.
+      // window.anki.showAnswer is an HTML renderer, not a scheduler command.
+      if(window.anki&&window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.cb&&typeof window.webkit.messageHandlers.cb.postMessage==='function'){
+        try{window.webkit.messageHandlers.cb.postMessage(JSON.stringify({scheme:'ankitap',msg:'midCenter'}));return;}
+        catch(error){reveal.textContent='原生翻面调用失败，请反馈客户端版本';return;}
+      }
+      if(typeof window.pycmd==='function'){window.pycmd('ans');return;}
+      if(typeof window.showAnswer==='function'){window.showAnswer();return;}
+      // Never fake a native scheduler transition by revealing answer HTML on
+      // the question side when a client does not expose a reveal command.
+      reveal.textContent='请使用客户端的显示答案按钮';
+    });
+    var type=record.questionType,options=record.options||[];
+    if((type!=='single_choice'&&type!=='multiple_choice')||!options.length)return;
+    var nodes=Array.from(body.querySelectorAll('.choice'));
+    // Transform only a complete exact match of the source option paragraphs.
+    if(nodes.length!==options.length){
+      var parts=options.map(function(o){return (o.sourceLabel||o.label)+' '+o.text;});
+      var paragraphs=Array.from(body.querySelectorAll('p')),matched=[],cursor=0;
+      paragraphs.forEach(function(p){
+        if(p.children.length||cursor>=options.length)return;
+        for(var stop=cursor+1;stop<=options.length;stop++){
+          if(clean(p.textContent)===clean(parts.slice(cursor,stop).join(' '))){matched.push([p,cursor,stop]);cursor=stop;break;}
+        }
+      });
+      if(cursor===options.length){
+        matched.forEach(function(m){var group=document.createElement('div');group.className='choices';
+          options.slice(m[1],m[2]).forEach(function(o){var row=document.createElement('div');row.className='choice';var label=document.createElement('b'),text=document.createElement('span');label.textContent=o.sourceLabel||o.label;text.textContent=o.text;row.append(label,text);group.append(row);});m[0].replaceWith(group);
+        });nodes=Array.from(body.querySelectorAll('.choice'));
+      }
+    }
+    if(nodes.length!==options.length)return;
+    var key='exam-choice-v1:'+heading.textContent.trim(),picked=[];
+    // A newly rendered question starts unanswered. Retain the choice only
+    // while rendering its answer side, not when another review begins.
+    var answerSide=!!(next&&next.classList.contains('exam-answer'));
+    try{if(answerSide)picked=JSON.parse(trialStorage.getItem(key)||'[]');else trialStorage.removeItem(key);}catch(e){}
+    if(!Array.isArray(picked))picked=[];
+    var multi=type==='multiple_choice',labels=options.map(function(o){return String(o.label).replace(/[^A-Za-z0-9]/g,'');});
+    picked=picked.filter(function(v){return labels.indexOf(v)>=0;});if(!multi)picked=picked.slice(0,1);
+    var correct=[],answer=source.answer;
+    if(answer&&answer.status==='explicit'&&typeof answer.value==='string'&&/^[A-Z]+$/.test(answer.value.trim())){
+      var candidate=Array.from(answer.value.trim());
+      if(new Set(candidate).size===candidate.length&&candidate.every(function(v){return labels.indexOf(v)>=0;})&&(multi||candidate.length===1))correct=candidate;
+    }
+    var descriptions=nodes.map(function(n){return n.textContent.trim();});
+    var paint=function(){
+      var adjacent=following(root),shown=!!(adjacent&&(adjacent.classList.contains('exam-answer')&&adjacent.getAttribute('data-answer-status')==='available'||adjacent.matches('details.paper-answer')&&adjacent.open&&adjacent.querySelector('.exam-answer[data-answer-status="available"]')));
+      nodes.forEach(function(n,i){
+        var yes=picked.indexOf(labels[i])>=0,expected=correct.indexOf(labels[i])>=0,result='';
+        n.classList.toggle('exam-choice-selected',yes);n.setAttribute('aria-checked',String(yes));
+        n.classList.remove('exam-choice-wrong','exam-choice-right','exam-choice-missed');
+        var badge=n.querySelector('.exam-choice-result');if(badge)badge.remove();
+        if(shown&&correct.length){
+          if(yes&&!expected){n.classList.add('exam-choice-wrong');result='选错';}
+          else if(yes&&expected){n.classList.add('exam-choice-right');result='选对';}
+          else if(expected){n.classList.add(picked.length?'exam-choice-missed':'exam-choice-right');result=picked.length?'漏选':'正确答案';}
+        }
+        n.setAttribute('aria-label',descriptions[i]+(result?'，'+result:''));
+        if(result){badge=document.createElement('span');badge.className='exam-choice-result tappable';badge.setAttribute('aria-hidden','true');badge.textContent=result;n.append(badge);}
+      });
+      try{trialStorage.setItem(key,JSON.stringify(picked));}catch(e){}
+    };
+    root._examChoicePaint=paint;
+    if(next&&next.matches('details.paper-answer')){next.addEventListener('toggle',paint);root._examLinkedDetail=next;}
+    var choose=function(i){var label=labels[i];if(multi){picked=picked.indexOf(label)>=0?picked.filter(function(v){return v!==label;}):picked.concat([label]);picked.sort(function(a,b){return labels.indexOf(a)-labels.indexOf(b);});}else{picked=picked[0]===label?[]:[label];}paint();};
+    body.setAttribute('role',multi?'group':'radiogroup');body.setAttribute('aria-label',multi?'多选题选项':'单选题选项');
+    var paper=source.paper;
+    // The 2025 and 2026 politics records may only carry a namespaced paper ID.
+    var politics=paper&&(paper.category==='politics'||(!paper.category&&typeof paper.id==='string'&&paper.id.indexOf('politics:')===0));
+    var showChoiceMarkers=politics&&(type==='single_choice'||type==='multiple_choice');
+    nodes.forEach(function(n,i){n.classList.add('exam-choice-interactive','tappable');n.setAttribute('role',multi?'checkbox':'radio');n.tabIndex=0;
+      if(showChoiceMarkers){
+        n.classList.add('exam-choice-marked');
+        var marker=document.createElement('span');
+        marker.className='exam-choice-marker tappable';
+        marker.setAttribute('aria-hidden','true');
+        n.prepend(marker);
+      }
+      n.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();choose(i);});
+      n.addEventListener('keydown',function(e){if(e.key===' '||e.key==='Enter'){e.preventDefault();e.stopPropagation();choose(i);}else if(!multi&&['ArrowDown','ArrowRight','ArrowUp','ArrowLeft'].indexOf(e.key)>=0){e.preventDefault();e.stopPropagation();var next=(i+(e.key==='ArrowDown'||e.key==='ArrowRight'?1:nodes.length-1))%nodes.length;nodes[next].focus();picked=[labels[next]];paint();}});
+    });paint();
+  });
+ }
+ // FrontSide includes this script. During HTML parsing, wait until the answer
+ // sibling exists before deciding whether this is a fresh question or a back.
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initialize,{once:true});else initialize();
+})();</script><script src="../height.js"></script></body></html>

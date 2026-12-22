@@ -457,7 +457,35 @@ def audited_download_link():
     )
 
 
+# In display order. The homepage uses the first four cards only.
+FEATURED = (
+    ("catalog/annual2027/", "年度真题", "2027 考研真题", "数政英 · 199 管综", "library/math-politics-english.png"),
+    ("catalog/notes/", "政治备考", "政治背诵笔记", "2027 版 · 715 页", "library/politics-study-notes-2027-cover-toc.jpg"),
+    ("catalog/translation/", "英语专项", "英语手译本", "英语一、二 · A4 打印", "english/english-hand-translation-cover-toc.jpg"),
+    ("resources/redbook2027.anki/", "英语词汇", "2027 红宝书 Anki", "6,532 张卡片 · 含发音", None),
+)
+
+
+def featured_cards(prefix, cards):
+    deck = (ROOT / "scripts/library/deck.svg").read_text()
+    links = []
+    for route, category, title, caption, cover in cards:
+        css = '' if cover else ' class="deck-row"'
+        image = f'<img src="{prefix}{escape(cover)}" alt="">' if cover else f'<span class="deck-icon">{deck}</span>'
+        action = '查看下载' if cover else '试学与下载'
+        links.append(f'<a href="{prefix}{escape(route)}"{css}><span><small>{escape(category)}</small>'
+                     f'<b>{escape(title)}</b>{escape(caption)}<i>{action} →</i></span>{image}</a>')
+    return '<div class="features">' + "".join(links) + '</div>'
+
+
+SHEET_SUBJECTS = {
+    "politics": "politics", "math": "math", "management-199": "management199",
+    "economics-396": "economics396", "english-1": "english", "english-2": "english",
+    "english-writing": "english",
+}
+
 LIBRARY_PAGES = {
+    "featured": "精选推荐",
     "math": "考研数学", "politics": "思想政治理论", "english": "考研英语",
     "cs408": "计算机专业基础", "management199": "管理类综合能力", "economics396": "经济类综合能力",
     "annual2027": "2027 考研真题", "notes": "政治背诵笔记", "translation": "英语手译本",
@@ -467,6 +495,7 @@ LIBRARY_PAGES = {
 
 
 CATALOG_TITLES = {
+    "featured": "考研精选资料｜2027 真题、政治背诵笔记、红宝书 Anki 与英语手译本",
     "annual2027": "2027 考研真题与答案详解 PDF（考后回忆整理版）",
     "math": "考研数学一、二、三历年真题与答案详解 PDF",
     "english": "考研英语一、二历年真题与答案、手译本 PDF",
@@ -502,6 +531,8 @@ def social(html, title, url, description, image):
 def resource_groups(item):
     prefix, kind, *_ = item["id"].split(".")
     groups = {item["group"], re.sub(r"^(math|english)\d$", r"\1", prefix), "all"}
+    if prefix == "sheet" and kind in SHEET_SUBJECTS:
+        groups.add(SHEET_SUBJECTS[kind])
     if prefix.startswith(("redbook", "liux")):
         groups.add("english")
     if kind.startswith(("a4-", "a5-")):
@@ -522,6 +553,8 @@ def resource_summary(item):
 
 
 def catalog_summary(group, title, rows):
+    if group == "featured":
+        return "2027 考研真题与详解、政治背诵笔记、2027 红宝书 Anki 和英语一、二手译本。选择资料查看详情或直接下载。"
     if group == "annual2027":
         return ("2027 考研真题与答案详解（考后回忆整理版），含数学一、二、三，英语一、二，政治和 199 管综。"
                 "可逐份预览 PDF，按数政英和 199 管综分两个 ZIP 下载，包内附勘误。")
@@ -553,6 +586,7 @@ def readable_catalog(items):
 def library_pages(output, html, catalog):
     template = (ROOT / "scripts/library/page.html").read_text()
     template = template.replace("__ZIP_ICON__", (ROOT / "scripts/library/zip.svg").read_text())
+    template = template.replace("__DECK_ICON__", (ROOT / "scripts/library/deck.svg").read_text())
     shell = html.split("<main>", 1)[0].replace(' class="active" aria-current="page"', '') + template + html[html.index("<footer"):]
     shell = shell.replace('href="./', 'href="../../').replace('src="./', 'src="../../')
     shell = shell.replace("'./analystic/'", "'../../analystic/'")
@@ -574,6 +608,21 @@ def library_pages(output, html, catalog):
         url = f"{SITE}/{route}/"
         rows = items[0].get("members", []) if detail else items
         description = resource_summary(items[0]) if detail else catalog_summary(group, title, rows)
+        if detail == "redbook2027.anki":
+            description = "试学必考词 object，听英美发音，按释义和年份查看真题例句。"
+            source = ROOT / "scripts/library"
+            card = (source / "object.html").read_text().replace("__BODY__", (source / "object-body.html").read_text())
+            card = card.replace("__DOWNLOAD__", escape(items[0]["url"]))
+            content = content.replace("</head>", '<link rel="stylesheet" href="../../library/object/card.css">'
+                                      '<script defer src="../../library/object/card.js"></script></head>')
+            preview, guidance = card.split("<!-- footer -->")
+            content = content.replace('<div id="results"></div>', '<div id="results"></div>' + preview)
+            content = content.replace("</main>", guidance + "</main>")
+        elif detail.endswith(".anki"):
+            deck = detail.removesuffix(".anki")
+            if (ROOT / "scripts/library/trials" / deck / "front.html").is_file():
+                preview = (ROOT / "scripts/library/trial.html").read_text().replace("__DECK__", deck)
+                content = content.replace('<div id="results"></div>', '<div id="results"></div>' + preview)
         if pdf and not items[0].get("parent") and pdf["years"] not in title:
             page_title = f"{title}（{pdf['years']}）"
         content = content.replace("Anki Pipeline · 考研资料库", escape(page_title) + " · Anki Pipeline")
@@ -600,6 +649,12 @@ def library_pages(output, html, catalog):
             schema["mainEntity"] = {"@type": "ItemList", "itemListElement": [
                 {"@type": "ListItem", "position": n, "name": item["label"],
                  "url": f"{SITE}/resources/{item['id']}/"} for n, item in enumerate(rows, 1)]}
+        if group == "featured":
+            cards = featured_cards("../../", FEATURED)
+            content = content.split('<p id="description">', 1)[0] + cards + '</main>' + content[content.index('<footer'):]
+            schema["mainEntity"] = {"@type": "ItemList", "itemListElement": [
+                {"@type": "ListItem", "position": n, "name": name, "url": f"{SITE}/{target}"}
+                for n, (target, _, name, _, _) in enumerate(FEATURED, 1)]}
         crumbs.append((title, url))
         schema["breadcrumb"] = {"@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": n, "name": name, "item": link}
@@ -612,7 +667,8 @@ def library_pages(output, html, catalog):
         (directory / "index.html").write_text(content)
 
     for key, title in LIBRARY_PAGES.items():
-        write(f"catalog/{key}", title, key, [r for r in catalog["items"] if key in r["groups"]])
+        rows = [r for r in catalog["items"] if key in r["groups"]]
+        write(f"catalog/{key}", title, key, rows)
     for item in catalog["items"]:
         write("resources/" + item["id"], item["label"], item["group"], [item], item["id"])
         for member in item.get("members", []):
@@ -720,6 +776,8 @@ def render_library(output, readme, measurement_id):
     source = ROOT / "scripts/library"
     target = output / "library"
     target.mkdir(exist_ok=True)
+    shutil.copytree(source / "trials", target / "trials", dirs_exist_ok=True)
+    shutil.copytree(source / "object", target / "object", dirs_exist_ok=True)
     shutil.copyfile(source / "favicon.ico", output / "favicon.ico")
     shutil.copyfile(source / "favicon-32.png", output / "favicon.png")
     shutil.copyfile(source / "touch.png", output / "apple-touch-icon.png")
@@ -743,6 +801,8 @@ def render_library(output, readme, measurement_id):
     add_samples(output, items, files)
     (target / "news.json").write_text(json.dumps({k: public.get(k, []) for k in ("issues", "discussions")}, ensure_ascii=False))
     catalog = dict(items=items, previews=previews, updated=data.get("collected_at"), titles=LIBRARY_PAGES)
+    counts = {item["id"]: item["count"] for item in items}
+    (target / "downloads.json").write_text(json.dumps(dict(updated=catalog["updated"], counts=counts)))
     html = (source / "home.html").read_text().replace("__SITE__", SITE).replace("__REPO__", REPO)
     if measurement_id:
         html = html.replace("</footer>", analytics_disclosure() + "</footer>")
@@ -750,6 +810,7 @@ def render_library(output, readme, measurement_id):
     title = "2028 考研资料合集｜历年真题与答案详解、PDF 和 Anki 卡包下载"
     description = ("2028 考研备考资料，含 2027 考研真题（考后回忆整理版）及数学、政治、英语、408、199、396 历年真题与答案详解。"
                    "在线预览 PDF，免费下载做题本、政治背诵笔记、英语手译本和 Anki 卡包。")
+    html = html.replace("__FEATURED__", featured_cards("./", FEATURED[:4]))
     landing = social(html, title, SITE + "/", description, "library/math-politics-english.png")
     landing = landing.replace("Anki Pipeline · 考研资料库", title + " · Anki Pipeline")
     landing = structured(landing, {"@type": "WebSite", "@id": SITE + "/#website", "url": SITE + "/",
