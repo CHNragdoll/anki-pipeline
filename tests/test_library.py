@@ -80,6 +80,9 @@ class LibraryTest(unittest.TestCase):
                 if asset.suffix in {".html", ".js", ".css"}:
                     self.assertFalse(re.search(rb"/Users/|192\.168\.|localhost:8765", asset.read_bytes()), str(asset))
             for deck in ("redbook2026", "redbook2027", "liuxiaoyan2027"):
+                back = (trials / deck / "back.html").read_text()
+                self.assertIn("cigen:size", back)
+                self.assertNotIn('scrolling="auto"', back)
                 self.assertEqual((trials / deck / "back.html").read_text().count('href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/'), 26)
             trial = (output / "resources/redbook2027.anki/index.html").read_text()
             self.assertIn('trials/redbook2027/front.html', trial)
