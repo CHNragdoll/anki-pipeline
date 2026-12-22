@@ -17,6 +17,10 @@ on:
       - scripts/project_forks.py
       - scripts/project_metrics_dashboard.html
       - scripts/render_exam_pages.py
+      - scripts/library/**
+      - assets/library-samples/**
+      - docs/EXAM_DOWNLOAD_CHECKSUMS.md
+      - assets/exams-2027/**
       - scripts/exam_download_page.html
       - scripts/exam_download_analytics.js
       - assets/math-pdf/**
@@ -28,6 +32,8 @@ on:
       - assets/pages-verification/**
       - .github/workflows/project-metrics.yml
 permissions:
+  discussions: read
+  issues: read
   actions: read
   contents: write
   pages: write
@@ -150,6 +156,24 @@ jobs:
           done
           git -C "$target" commit -m "chore: archive project metrics run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"
           git -C "$target" push origin HEAD:refs/heads/project-metrics
+      - name: Read public library metadata
+        id: library
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          key=$(python3 -m scripts.library.sync collect "$RUNNER_TEMP/public.json")
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/preview-cache
+          key: library-v1-${{ steps.library.outputs.key }}
+          restore-keys: library-v1-
+      - name: Prepare changed Release previews
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -m pip install 'PyMuPDF==1.26.3' 'Pillow==11.3.0'
+          python3 -m scripts.library.sync refresh "$RUNNER_TEMP/public.json"
       - name: Add exam download pages and sitemap
         env:
           GA4_MEASUREMENT_ID: ${{ vars.GA4_MEASUREMENT_ID }}

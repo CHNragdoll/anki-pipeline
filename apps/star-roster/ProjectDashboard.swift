@@ -4,6 +4,7 @@ import WebKit
 private enum MetricsModule: String, CaseIterable, Identifiable {
     case summary = "总览"
     case traffic = "流量"
+    case websites = "官网访问"
     case acquisition = "搜索与下载"
     case downloads = "下载"
     case downloadSlots = "下载栏目"
@@ -20,6 +21,7 @@ private enum MetricsModule: String, CaseIterable, Identifiable {
         switch self {
         case .summary: "rectangle.grid.2x2"
         case .traffic: "person.2"
+        case .websites: "globe"
         case .acquisition: "magnifyingglass.chart"
         case .downloads: "arrow.down.to.line"
         case .downloadSlots: "tablecells"
@@ -32,7 +34,7 @@ private enum MetricsModule: String, CaseIterable, Identifiable {
         }
     }
 
-    var isWeb: Bool { self != .reconciliation && self != .forks && self != .git && self != .acquisition }
+    var isWeb: Bool { self != .reconciliation && self != .forks && self != .git && self != .acquisition && self != .websites }
 
     var sections: [String] {
         switch self {
@@ -43,7 +45,7 @@ private enum MetricsModule: String, CaseIterable, Identifiable {
         case .calendar: ["#maintenance"]
         case .stars: ["#stars", "#star-roster"]
         case .models: ["#star-impact", "#trend-models"]
-        case .reconciliation, .forks, .git, .acquisition: []
+        case .reconciliation, .forks, .git, .acquisition, .websites: []
         }
     }
 }
@@ -70,7 +72,9 @@ struct ProjectDashboard: View {
                     .opacity(dashboard.module.isWeb ? 1 : 0)
                     .allowsHitTesting(dashboard.module.isWeb)
                     .accessibilityHidden(!dashboard.module.isWeb)
-                if dashboard.module == .acquisition {
+                if dashboard.module == .websites {
+                    WebsiteView(refreshID: refreshID)
+                } else if dashboard.module == .acquisition {
                     AcquisitionView(refreshID: refreshID, timeZone: timeZone)
                 } else if dashboard.module == .reconciliation {
                     ReconciliationView(roster: roster, refreshID: refreshID)
@@ -231,6 +235,7 @@ private struct MetricsPage: NSViewRepresentable {
 
         private func startNavigation(in view: WKWebView) {
             source = .hosted
+            legacyDashboard = false
             view.alphaValue = 0
             pendingNavigation = view.load(URLRequest(url: ProjectMetrics.pageURL,
                                                      cachePolicy: .reloadIgnoringLocalCacheData,
@@ -308,10 +313,26 @@ private struct MetricsPage: NSViewRepresentable {
             """, baseURL: nil)
         }
 
+        private var legacyDashboard = false
+
+        func webView(_ view: WKWebView, decidePolicyFor response: WKNavigationResponse,
+                     decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+            if response.isForMainFrame, let http = response.response as? HTTPURLResponse,
+               http.statusCode == 404, let url = http.url, ProjectMetrics.isPage(url), !legacyDashboard {
+                legacyDashboard = true
+                decisionHandler(.cancel)
+                pendingNavigation = view.load(URLRequest(url: ProjectMetrics.siteURL,
+                    cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25))
+                return
+            }
+            decisionHandler(.allow)
+        }
+
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
-            if url.scheme == "about" || ProjectMetrics.isPage(url) {
+            if url.scheme == "about" || ProjectMetrics.isPage(url) ||
+                (legacyDashboard && url.absoluteString.split(separator: "#").first.map(String.init) == ProjectMetrics.siteURL.absoluteString) {
                 decisionHandler(.allow)
             } else {
                 if navigationAction.navigationType == .linkActivated, url.scheme == "https" {

@@ -19,17 +19,27 @@ struct ProjectMetrics: Decodable {
     let history: History
     let collectedAt: Date
 
-    static let pageURL = URL(string: "https://chnragdoll.github.io/anki-pipeline/")!
+    static let siteURL = URL(string: "https://chnragdoll.github.io/anki-pipeline/")!
+    static let pageURL = siteURL.appendingPathComponent("analystic", isDirectory: true)
 
     static func isPage(_ url: URL) -> Bool {
         url.scheme == pageURL.scheme && url.host == pageURL.host
             && [pageURL.path, pageURL.path + "/", pageURL.path + "/index.html"].contains(url.path)
     }
 
+    // Until the first library deployment the root still contains the dashboard.
+    static func dashboardURL() async -> URL {
+        var request = URLRequest(url: pageURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 6)
+        request.httpMethod = "HEAD"
+        if let (_, response) = try? await URLSession.shared.data(for: request),
+           (response as? HTTPURLResponse)?.statusCode == 404 { return siteURL }
+        return pageURL
+    }
+
     static func load() async throws -> ProjectMetrics {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 20
-        let url = pageURL.appendingPathComponent("snapshot.json")
+        let url = siteURL.appendingPathComponent("snapshot.json")
         let session = URLSession(configuration: configuration)
         let (data, response) = try await session.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData))
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw RosterError.invalidResponse }
@@ -341,5 +351,20 @@ private struct DayReconciliationRow: View {
         let detected = "名单采集 \(day.samples.count) 次 · 发现取消 \(day.removals.count) 人"
         guard let net = day.sampledNet else { return "\(adds) · \(detected)" }
         return "\(adds) · \(detected) · 当天首次到末次采样净变 \(net > 0 ? "+\(net)" : String(net))"
+    }
+}
+
+struct DashboardLink: View {
+    let title: String
+    var section = "project-summary"
+
+    var body: some View {
+        Button(title) {
+            Task { @MainActor in
+                let base = await ProjectMetrics.dashboardURL()
+                let anchor = base == ProjectMetrics.pageURL && section == "project-summary" ? "" : "#" + section
+                NSWorkspace.shared.open(URL(string: base.absoluteString + anchor)!)
+            }
+        }.buttonStyle(.link)
     }
 }

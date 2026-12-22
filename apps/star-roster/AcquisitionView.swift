@@ -93,7 +93,7 @@ private struct AcquisitionGitHub: Decodable {
     let downloadSlots: [Slot]
 
     static func load() async throws -> Self {
-        let url = ProjectMetrics.pageURL.appendingPathComponent("snapshot.json")
+        let url = ProjectMetrics.siteURL.appendingPathComponent("snapshot.json")
         let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25)
         let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
@@ -347,7 +347,7 @@ struct AcquisitionView: View {
                     }
                 }
             }
-            Link("查看各下载栏目与附件版本", destination: sectionURL("download-slots"))
+            DashboardLink(title: "查看各下载栏目与附件版本", section: "download-slots")
         }
     }
 
@@ -371,9 +371,6 @@ struct AcquisitionView: View {
     }
 
     private func inDate(_ value: String) -> Bool { model.day.isEmpty || model.day == value }
-    private func sectionURL(_ section: String) -> URL {
-        URL(string: "#" + section, relativeTo: ProjectMetrics.pageURL)!.absoluteURL
-    }
     private func path(_ url: String) -> String {
         guard let parsed = URL(string: url), parsed.host != nil else { return url }
         return parsed.path + (url.hasSuffix("/") && !parsed.path.hasSuffix("/") ? "/" : "")

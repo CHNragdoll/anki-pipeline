@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anki Pipeline · 考研资料库</title>
+<meta name="description" content="免费下载考研数学历年真题、政治、英语、408、199、396 试卷与答案详解，查找做题本、答题卡和 Anki 卡包。">
+<link rel="canonical" href="__SITE__/">
+<link rel="stylesheet" href="./library/home.css">
+<script>
+function routeStats() {
+  if (/^#(project-summary|star-impact|overview|download-history|download-comparison|download-files|traffic|maintenance|download-slots|download-slot-versions|popular-traffic|activity|stars|star-roster|trend-models)$/.test(location.hash)) location.replace('./analystic/'+location.search+location.hash)
+}
+routeStats()
+addEventListener("hashchange", routeStats)
+</script>
+<link rel="stylesheet" href="./library/features.css">
+<script defer src="./library/features.js"></script>
+<script defer src="./library/home.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<a class="brand" href="./"><img src="./library/brand.svg" width="38" height="38" alt="">Anki Pipeline</a>
+<nav><a class="active" aria-current="page" href="./">资料首页</a><a href="./catalog/annual2027/">2027 真题</a><a href="__REPO__/issues/new/choose">问题反馈</a><a href="__REPO__/discussions">讨论</a><a href="https://chnragdoll.github.io/yanxishi/">研习室</a></nav>
+<div class="tools"><button id="theme" aria-label="切换配色">◐</button><a class="github" href="__REPO__"><svg width="19" height="19" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.49c-2.23.49-2.7-1.07-2.7-1.07-.36-.92-.89-1.16-.89-1.16-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.88 2.34.67.08-.52.28-.88.51-1.08C4.78 11.22 2.91 10.53 2.91 7.47c0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.88 3.75-3.66 3.95.29.25.55.73.55 1.48v2.31c0 .21.14.46.55.38A8 8 0 0 0 8 0"/></svg>GitHub ↗</a>
+</div></div></header>
+<main>
+<section class="hero"><div class="wrap intro">
+<div class="copy">
+<div class="eyebrow">OPEN STUDY LIBRARY</div>
+<h1>考研资料库</h1>
+<p>历年真题、答案详解、做题本与 Anki 卡包，免费下载。</p>
+<form role="search" action="./catalog/all/"><svg class="icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input name="q" type="search" aria-label="搜索资料" placeholder="搜索科目、年份、拼音或代码"><button>搜索</button></form>
+<div class="hot">热门搜索<a href="./catalog/annual2027/">2027 真题</a><a href="./catalog/math/?tab=数学一">数学一</a><a href="./catalog/cs408/">408</a><a href="./catalog/translation/">英语手译本</a></div>
+<div class="exam-clock">
+  <div><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>2028 考研倒计时</div>
+  <span role="timer" aria-live="off"></span>
+  <small>预计 <time datetime="2027-12-18T08:30:00+08:00">2027-12-18 08:30</time>（北京时间），以<a href="https://yz.chsi.com.cn/">研招网公告</a>为准</small>
+</div>
+</div>
+<img src="./library/books.svg" width="540" height="320" alt="">
+</div></section>
+<div class="wrap">
+<div class="shortcuts"><a href="./catalog/all/?shelf=saved">☆ 我的收藏</a><a href="./catalog/all/?shelf=recent">最近浏览</a><a href="#news">公告与更新</a><a href="#guide">使用指南</a></div>
+<section class="picks"><h2>精选推荐</h2>
+<div class="features">
+<a href="./catalog/annual2027/"><span><small>年度真题</small><b>2027 考研真题</b>数政英 · 199 管综<i>查看下载 →</i></span><img src="./library/math-politics-english.png" alt=""></a>
+<a href="./catalog/notes/"><span><small>政治备考</small><b>政治背诵笔记</b>2027 版 · 715 页<i>查看下载 →</i></span><img src="./library/politics-study-notes-2027-cover-toc.jpg" alt=""></a>
+<a href="./catalog/translation/"><span><small>英语专项</small><b>英语手译本</b>英语一、英语二 · A4 打印<i>查看下载 →</i></span><img src="./english/english-hand-translation-cover-toc.jpg" alt=""></a>
+</div></section>
+<section class="shelf"><div class="heading"><h2>按科目浏览</h2><a href="./catalog/all/">全部资料 <span id="total"></span> →</a></div>
+<div id="subjects" class="grid"></div>
+<noscript><a href="./math/">数学</a> · <a href="./politics/">政治</a> · <a href="./english/">英语</a> · <a href="./cs408/">408</a> · <a href="./management199/">199</a> · <a href="./economics396/">396</a></noscript>
+</section>
+<section class="shelf extras"><h2>专项资料</h2><div id="extras"></div></section>
+<section id="news" class="shelf">
+<div class="heading"><h2>项目动态</h2><a href="__REPO__/discussions">前往讨论 →</a></div>
+<div class="news-tabs"><button data-feed="discussions" aria-pressed="true">公告</button><button data-feed="updates">资料更新</button><button data-feed="issues">问题反馈</button></div>
+<div id="feed" aria-live="polite"></div>
+</section>
+<section id="guide" class="shelf"><h2>使用指南</h2>
+<details><summary>如何导入 Anki 卡包？</summary>下载 .apkg 文件后，先同步并备份已有牌组。桌面端在 Anki 的「文件」中选择「导入」，手机端从文件管理器选择用 AnkiMobile 或 AnkiDroid 打开。确认牌组名称和卡片后再同步。</details>
+<details><summary>如何预览和打印 PDF？</summary>点击标题进入详情，点击正文即可翻页和缩放。2027 单年卷需要先下载对应 ZIP 并解压。打印时按版式选 A4 或 A5、横向或纵向，先试印一页检查边距。答题卡需要保持尺寸时选实际大小。</details>
+<details><summary>如何校验下载文件？</summary>在资料详情展开 SHA-256，复制校验值。macOS 终端输入 <code>shasum -a 256 </code> 后拖入文件并回车。Windows PowerShell 使用 <code>Get-FileHash -Algorithm SHA256 文件路径</code>。核对完整的 64 位结果。整包请在解压前校验 ZIP。</details>
+</section>
+</div>
+</main>
+<footer class="wrap"><div>Anki Pipeline　·　<a href="__REPO__/releases">GitHub Releases</a>　<a href="__REPO__/discussions">公告与讨论</a>　<a href="__REPO__/issues">勘误反馈</a></div><small id="stamp"></small></footer>
+<script type="application/json" id="catalog">__CATALOG__</script>
+</body></html>

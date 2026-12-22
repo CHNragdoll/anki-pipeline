@@ -391,7 +391,7 @@ struct RosterView: View {
                 if snapshot.steps.contains(where: {
                     $0.name == "Deploy public statistics site" && $0.conclusion == "success"
                 }) {
-                    Link("查看已部署的项目数据", destination: ProjectMetrics.pageURL)
+                    DashboardLink(title: "查看已部署的项目数据")
                 }
                 if snapshot.steps.contains(where: {
                     $0.name == "Update only the dedicated data branch" && $0.conclusion == "success"
@@ -480,7 +480,7 @@ struct RosterView: View {
                 Text("·").accessibilityHidden(true)
                 Text(count)
             } else if model.tab == .project {
-                Link("打开网页版", destination: ProjectMetrics.pageURL)
+                DashboardLink(title: "打开网页版")
             }
         }
         .font(.subheadline.monospacedDigit())

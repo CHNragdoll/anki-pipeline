@@ -1,0 +1,349 @@
+'use strict'
+const $ = selector => document.querySelector(selector)
+const {items, previews, updated, group, detail, titles} = JSON.parse($('#catalog').textContent)
+const repo = $('.github').href
+const subjects = {
+  math: ['考研数学', '高等数学 线性代数', '301 / 302 / 303', '#285ce4', '<path d="M4 20h16M6 4v18M8 16Q12 3 15 10T22 5"/>'],
+  politics: ['思想政治理论', '考研政治', '101', '#cc4942', '<path d="M2 9h20L12 3ZM5 12v6m5-6v6m4-6v6m5-6v6M3 21h18"/>'],
+  english: ['考研英语', '外语', '201 / 204', '#7851c6', '<path d="M1 18 7 5l6 13M3 14h8m11-3v7m0-3.5a3.5 3.5 0 1 0 0 .1"/>'],
+  cs408: ['计算机专业基础', '计算机学科专业基础综合', '408', '#138669', '<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3"/>'],
+  management199: ['管理类综合能力', '管综', '199', '#c87713', '<path d="M4 20V11h4v9m2 0V4h4v16m2 0V8h4v12M2 20h20"/>'],
+  economics396: ['经济类综合能力', '经综', '396', '#147f9c', '<path d="M3 4v16h18M6 15l5-6 4 3 6-8m-6 0h6v6"/>']
+}
+const aliases = {
+  math1:'301 数一 数学一', math2:'302 数二 数学二', math3:'303 数三 数学三',
+  english1:'201 英一 英语一', english2:'204 英二 英语二', politics:'101 政治',
+  'annual2027.core':'数政英 数学一 数学二 数学三 数一 数二 数三 英语一 英语二 英一 英二 政治 301 302 303 201 204 101 25份PDF',
+  'annual2027.management199':'199 管理类综合能力 5份PDF', 'annual2027.management199Errata':'199 管理类综合能力'
+}
+const types = ['questions','answers','answer-details','solutions','hand-translation','study-notes-2027','a4-adaptive','a4-2','a4-3','a5-1','anki','syllabus']
+const compact = s => s.normalize('NFKC').toLowerCase().replace(/[\s·、（）()_-]/g,'')
+for (const item of items) {
+  const [prefix,type] = item.id.split('.')
+  item.subject = prefix.replace(/^(english|math)\d$/, '$1')
+  item.type = type
+  item.prefix = prefix
+  const names = {core:'数政英 · '+item.members?.length+' 份 PDF',management199:'199 管综 · '+item.members?.length+' 份 PDF'}
+  if (item.group === 'annual2027' && !item.parent) item.label = '2027 真题与详解 · ' + (names[type] || item.label.replace('2027 ', ''))
+  item.key = compact([item.label,item.pdf?.years,aliases[prefix],aliases[item.id],subjects[item.subject]?.[0],subjects[item.subject]?.[1],
+    /^(redbook|liux)/.test(prefix) ? '英语词汇' : '',type === 'anki' ? '卡包' : '',type === 'syllabus' ? '考纲' : '',item.id].join(' '))
+}
+items.sort((a,b) => a.prefix.localeCompare(b.prefix) || types.indexOf(a.type)-types.indexOf(b.type))
+function matches(row, group) {
+  if (group === 'all') return true
+  if (group === 'anki' || group === 'syllabus') return row.type === group
+  if (group === 'workbooks') return /^a[45]-/.test(row.type)
+  if (group === 'review') return row.prefix === 'audited-exam-pdfs'
+  if (group === 'english' && /^(redbook|liux)/.test(row.prefix)) return true
+  return row.group === group || row.subject === group
+}
+const arrow = '<svg class="icon" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>'
+const download = '<svg class="icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>'
+const format = n => n.toLocaleString('zh-CN')
+function homepage() {
+for (const [key,[name,desc,code,color,icon]] of Object.entries(subjects)) {
+  const rows = items.filter(r => matches(r,key))
+  const total = rows.every(r => Number.isFinite(r.count)) ? format(rows.reduce((sum,r)=>sum+r.count,0))+' 次下载' : ''
+  $('#subjects').insertAdjacentHTML('beforeend',`<a href="./catalog/${key}/" style="--accent:${color}">
+    <span class="tile"><svg class="icon" viewBox="0 0 24 24">${icon}</svg></span>
+    <span class="text"><b>${name}</b><small>${code}</small></span>${arrow}
+    <span class="meta">${rows.length} 份资料 <span>${download} ${total}</span></span></a>`)
+}
+for (const key of ['annual2027','workbooks','sheet','anki','review','syllabus']) {
+  const name = titles[key]
+  $('#extras').insertAdjacentHTML('beforeend',`<a href="./catalog/${key}/">${name} ${arrow}</a>`)
+}
+$('#total').textContent = items.length
+}
+if (updated) $('#stamp').textContent = '下载统计更新于 '+new Date(updated).toLocaleString('zh-CN')
+library.news(items,group,detail,repo)
+if (group) collection()
+else homepage()
+
+function viewSwitch(container, bar, key) {
+  const toggle = $('#view-switch').content.firstElementChild.cloneNode(true)
+  bar.append(toggle)
+  function select(mode) {
+    container.dataset.mode = mode
+    for (const button of toggle.children) {
+      button.setAttribute('aria-pressed',button.dataset.mode === mode)
+    }
+  }
+  select(history.state?.[key] === 'grid' ? 'grid' : 'list')
+  toggle.onclick = event => {
+    const mode = event.target.closest('button')?.dataset.mode
+    if (!mode || mode === container.dataset.mode) return
+    select(mode)
+    history.replaceState({...history.state,[key]:mode},'')
+  }
+}
+
+function animateZip(row, svg) {
+  const rails = svg.querySelectorAll('.rail')
+  const gap = svg.querySelector('.opening')
+  const pull = svg.querySelector('.pull')
+  const handle = svg.querySelector('.handle')
+  const teeth = svg.querySelector('.teeth')
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  let progress = 0, frame, hover = false, focus = false
+  const pieces = Array.from({length:14}, () => {
+    const tooth = document.createElementNS(svg.namespaceURI,'path')
+    teeth.append(tooth)
+    return tooth
+  })
+  function draw(p) {
+    const y = 8 + 23*p
+    // Each tooth stays locked until the slider passes its height.
+    const spread = h => p * 9 * Math.max(0,(y-h)/(y-3)) ** 1.5
+    const rail = sign => {
+      const x = 25 + 4*sign
+      return 'M'+(x+sign*spread(3))+' 3 Q'+x+' '+(y+3)/2+' '+x+' '+y+' V43'
+    }
+    rails[0].setAttribute('d',rail(-1))
+    rails[1].setAttribute('d',rail(1))
+    gap.setAttribute('d', 'M'+(25-spread(3))+' 3 Q25 '+y+' 25 '+y+' Q25 '+y+' '+(25+spread(3))+' 3Z')
+    pieces.forEach((tooth,i) => {
+      const h = 4+i*2.9, sign = i%2 ? 1 : -1
+      tooth.setAttribute('d','M'+(25+sign*(4+spread(h)))+' '+h+'h'+(-sign*5))
+    })
+    pull.setAttribute('transform','translate(25 '+y+')')
+    handle.setAttribute('transform','rotate('+(-23*Math.sin(p*Math.PI*2)*Math.sin(p*Math.PI))+')')
+  }
+  function move() {
+    cancelAnimationFrame(frame)
+    const start = performance.now(), from = progress, to = Number(hover || focus)
+    if (reduced.matches) { draw(0); progress = 0; return }
+    function step(now) {
+      const t = Math.min(1, Math.max(0,now-start)/(to ? 430 : 340))
+      progress = from+(to-from)*t*t*(3-2*t)
+      draw(progress)
+      if (t<1 && row.isConnected) frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+  }
+  draw(0)
+  row.onpointerenter = () => { hover = true; move() }
+  row.onpointerleave = () => { hover = false; move() }
+  row.onfocusin = () => { focus = true; move() }
+  row.onfocusout = () => { focus = false; move() }
+}
+
+function collection() {
+const filter = $('#filter')
+const params = new URLSearchParams(location.search)
+let segment = params.get('tab') || ''
+filter.value = params.get('q') || ''
+function link(label,url) {
+  const a = document.createElement('a')
+  a.textContent = label
+  a.href = url
+  return a
+}
+const rows = items.filter(row => matches(row,group))
+const descriptions = {
+  annual2027:'数政英与 199 管综分包下载。两个压缩包均已收录勘误，也可单独下载勘误记录。',
+  notes:'2027 版 · 715 页，按科目、章节和考点编排，附插图、总结与考试大纲。',
+  translation:'2000—2026 年 · 英语一 957 页，英语二 900 页。含逐句手译、阅读复盘和英译汉专项，适合 A4 打印。'
+}
+$('#description').textContent = descriptions[group] || (detail ? titles[group] : rows.length+' 份资料 · 选择名称查看详情，或直接下载')
+if (detail && rows[0].parent) {
+  const parent = rows[0].parent
+  const name = parent === 'annual2027.core' ? '数政英' : '199 管综'
+  $('#description').textContent = '收录于 2027 '+name+' ZIP，下载包含整包资料。'
+  $('.crumb').lastChild.remove()
+  $('.crumb').append(' / ',link(name+'整包','../../resources/'+parent+'/'),' / 资料详情')
+}
+$('#controls').hidden = !!detail
+const filters = library.filters(rows,params,refresh)
+  const related = $('#related')
+  related.innerHTML = '<h2>相关链接</h2>'
+  if (detail) {
+    related.append(link('查看'+titles[group]+' →','../../catalog/'+group+'/'))
+    related.append(link('GitHub 发行页 ↗',rows[0].url.split('/download/')[0]+'/tag/'+rows[0].url.split('/download/')[1].split('/')[0]))
+  }
+  if (group === 'notes' || group === 'translation') related.append(link('发布公告 ↗',repo+'/discussions/'+(group==='notes'?80:95)))
+  if (group === 'politics') related.append(link('政治背诵笔记 →','../../catalog/notes/'))
+  if (group === 'english') related.append(link('英语手译本 →','../../catalog/translation/'))
+  if (!detail && !subjects[group] && !previews[group]) related.append(link('浏览全部科目 →','../../'))
+  related.append(link('问题反馈 ↗',repo+'/issues/new/choose'))
+  if (subjects[group] || ['workbooks','sheet'].includes(group)) {
+    related.append(link('浏览专题与实页预览 ↗','../../'+(group==='sheet'?'answer-sheets':group)+'/'))
+  }
+  if (group === 'annual2027') {
+    for (const [name,path] of [['发布公告','discussions/126'],['数学勘误','issues/130'],['管综勘误','issues/125']]) related.append(link(name+' ↗',repo+'/'+path))
+  }
+  if (previews[group] && !detail) {
+    const gallery = document.createElement('div')
+    for (const [index,path] of previews[group].entries()) {
+      const a = link('','../../'+path)
+      a.target = '_blank'
+      const img = new Image()
+      img.alt = $('h1').textContent+'实页预览 '+(index+1)
+      img.src = a.href
+      img.loading = 'lazy'
+      a.append(img)
+      gallery.append(a)
+    }
+    related.insertAdjacentHTML('beforeend','<h2>实页预览</h2>')
+    related.append(gallery)
+  }
+  $('#tabs').replaceChildren()
+  const options = {math:['数学一','数学二','数学三'],english:['英语一','英语二','词汇']}[group]
+  if (!options?.includes(segment)) segment = ''
+  if (options) for (const label of ['全部',...options]) {
+    const tab = document.createElement('button')
+    tab.textContent = label
+    tab.onclick = () => {segment = label==='全部'?'':label; refresh()}
+    $('#tabs').append(tab)
+  }
+  if (!detail) viewSwitch($('#results').parentElement,$('#browse-bar'),'catalogMode')
+  refresh()
+function refresh() {
+  const url = new URL(location.href)
+  for (const [key,value] of [['tab',segment],['q',filter.value],...filters.params()]) {
+    if (value) url.searchParams.set(key,value)
+    else url.searchParams.delete(key)
+  }
+  if (url.href !== location.href) history.replaceState(history.state,'',url)
+  for (const tab of $('#tabs').children) tab.setAttribute('aria-pressed',tab.textContent===(segment||'全部'))
+  const rows = detail ? items : filters.select(filter.value,segment)
+  const list = $('#results')
+  list.replaceChildren()
+  if (!rows.length) list.textContent = '没有匹配的资料，请尝试其他关键词。'
+  for (const row of rows) {
+    const div = document.createElement('div')
+    const title = document.createElement('div')
+    if (detail) title.textContent = 'GitHub Releases · '+row.url.split('.').pop().toUpperCase()
+    else title.append(link(row.label,'../../resources/'+row.id+'/'))
+    if (!row.pdf && row.url.endsWith('.zip')) {
+      const badge = detail ? document.createElement('span') : link('','../../resources/'+row.id+'/')
+      badge.className = 'zip-icon'
+      badge.setAttribute('aria-label',row.label+' ZIP')
+      badge.append($('#zip-icon').content.cloneNode(true))
+      div.classList.add('zip-row')
+      div.prepend(badge)
+      animateZip(div,badge.querySelector('svg'))
+    }
+    if (row.url.endsWith('.apkg')) {
+      const deck = detail ? document.createElement('span') : link('','../../resources/'+row.id+'/')
+      deck.className = 'deck-icon'
+      deck.setAttribute('aria-label',row.label)
+      deck.append($('#deck-art').content.cloneNode(true))
+      div.classList.add('deck-row')
+      div.prepend(deck)
+    }
+    const count = document.createElement('small')
+    count.textContent = Number.isFinite(row.count) ? format(row.count)+' 次下载' : '暂无下载统计'
+    if (row.pdf) {
+      const cover = link('',detail ? sampleURL(row,'cover') : '../../resources/'+row.id+'/')
+      cover.className = 'book-cover'
+      const img = new Image()
+      img.src = sampleURL(row,'cover')
+      img.alt = row.label+' 封面'
+      img.loading = 'lazy'
+      cover.append(img)
+      div.prepend(cover)
+      const metadata = document.createElement('span')
+      metadata.className = 'book-period'
+      metadata.textContent = row.pdf.years+' · '+row.pdf.total+' 页'
+      title.append(metadata)
+    }
+    if (row.parent) count.prepend('整包 · ')
+    library.metadata(row,title)
+    title.append(count)
+    title.append(library.favorite(row,()=>{if(filters.shelf.value==='saved')refresh()}))
+    const a = link(row.parent ? '下载整包 ZIP' : '下载 '+row.url.split('.').pop().toUpperCase(),row.url)
+    a.dataset.downloadSlot = row.parent || row.id
+    a.insertAdjacentHTML('afterbegin',download)
+    div.append(title,a)
+    list.append(div)
+    if (detail) {
+      library.showDetails(row,a)
+      if (row.pdf) list.append(reader(row))
+    }
+  }
+  if (group === 'annual2027') {
+    for (const row of rows) {
+      if (!row.members) continue
+      const section = document.createElement('section')
+      section.className = 'package'
+      const heading = document.createElement('h2')
+      heading.textContent = (row.id === 'annual2027.core' ? '数政英' : '199 管综')+' · '+row.members.length+' 份 PDF 预览'
+      const bar = document.createElement('div')
+      bar.className = 'package-bar'
+      bar.append(heading)
+      viewSwitch(section,bar,row.id)
+      section.append(bar)
+      const grid = document.createElement('div')
+      grid.className = 'members'
+      for (const member of row.members) {
+        const card = link('','../../resources/'+member.id+'/')
+        const image = new Image()
+        image.src = sampleURL(member,'cover')
+        image.alt = member.label+' 封面'
+        image.loading = 'lazy'
+        const pages = document.createElement('small')
+        const info = document.createElement('span')
+        pages.textContent = '2027 · '+member.pdf.total+' 页'
+        info.append(member.label.replace(/^2027年/,''),pages)
+        const action = document.createElement('span')
+        action.className = 'preview-action'
+        action.textContent = '查看预览 →'
+        card.append(image,info,action)
+        grid.append(card)
+      }
+      section.append(grid)
+      list.append(section)
+    }
+  }
+}
+filter.oninput = refresh
+}
+
+function sampleURL(row, page) {
+  return '../../samples/'+row.pdf.key+'/'+page+'.webp'
+}
+
+function reader(row) {
+  const pdf = row.pdf
+  const area = document.createElement('section')
+  area.className = 'reader'
+  area.innerHTML = '<div class="heading"><h2>正文预览</h2><button>换一组 ↻</button></div><p></p><div class="leaves"></div>'
+  const redraw = area.querySelector('button')
+  redraw.hidden = pdf.pages.length <= 10
+  let previous = ''
+  function shuffle() {
+    const pool = [...pdf.pages]
+    for (let i=pool.length-1; i>0; i--) {
+      const j = Math.floor(Math.random()*(i+1))
+      ;[pool[i],pool[j]] = [pool[j],pool[i]]
+    }
+    const pages = pool.slice(0,10).sort((a,b)=>a-b)
+    if (pages.join() === previous && pool.length>10) {
+      pages[0] = pool[10]
+      pages.sort((a,b)=>a-b)
+    }
+    previous = pages.join()
+    area.querySelector('p').textContent = (pool.length>10 ? '随机选取 10 页' : '共 '+pages.length+' 页可预览')+' · 点击原页可放大'
+    const leaves = area.querySelector('.leaves')
+    leaves.replaceChildren()
+    for (const page of pages) {
+      const a = document.createElement('a')
+      a.href = sampleURL(row,page)
+      a.onclick = event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey) return
+        event.preventDefault()
+        library.viewer(row,pages,pages.indexOf(page))
+      }
+      const image = new Image()
+      image.src = a.href
+      image.alt = row.label+' 第 '+page+' 页'
+      image.loading = 'lazy'
+      a.append(image,'第 '+page+' 页')
+      leaves.append(a)
+    }
+  }
+  redraw.onclick = shuffle
+  shuffle()
+  return area
+}

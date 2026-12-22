@@ -1,0 +1,5 @@
+name = "anki-pipeline-kaoyan"
+main = "worker.mjs"
+compatibility_date = "2025-05-01"
+workers_dev = false
+routes = [{ pattern = "kaoyan.dad.ac.cn", custom_domain = true }]
