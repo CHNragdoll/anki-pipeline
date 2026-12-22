@@ -10,21 +10,27 @@ const subjects = {
   management199: ['管理类综合能力', '管综', '199', '#c87713', '<path d="M4 20V11h4v9m2 0V4h4v16m2 0V8h4v12M2 20h20"/>'],
   economics396: ['经济类综合能力', '经综', '396', '#147f9c', '<path d="M3 4v16h18M6 15l5-6 4 3 6-8m-6 0h6v6"/>']
 }
+const annualNames = {
+  'annual2027.core':'数政英', 'annual2027.management199':'199 管综',
+  'annual2027.cs408':'408 计算机', 'annual2027.economics396':'396 经综'
+}
 const aliases = {
+  'annual2027.cs408':'408 计算机学科专业基础综合 4份PDF',
+  'annual2027.economics396':'396 经济类综合能力 4份PDF',
   math1:'301 数一 数学一', math2:'302 数二 数学二', math3:'303 数三 数学三',
   english1:'201 英一 英语一', english2:'204 英二 英语二', politics:'101 政治',
   'annual2027.core':'数政英 数学一 数学二 数学三 数一 数二 数三 英语一 英语二 英一 英二 政治 301 302 303 201 204 101 25份PDF',
   'annual2027.management199':'199 管理类综合能力 5份PDF', 'annual2027.management199Errata':'199 管理类综合能力'
 }
-const types = ['questions','answers','answer-details','solutions','hand-translation','study-notes-2027','a4-adaptive','a4-2','a4-3','a5-1','anki','syllabus']
+const types = [...Object.keys(annualNames).map(id => id.split('.')[1]),'management199Errata','mathErrata','questions','answers','answer-details','solutions','hand-translation','study-notes-2027','a4-adaptive','a4-2','a4-3','a5-1','anki','syllabus']
 const compact = s => s.normalize('NFKC').toLowerCase().replace(/[\s·、（）()_-]/g,'')
 for (const item of items) {
   const [prefix,type] = item.id.split('.')
   item.subject = prefix.replace(/^(english|math)\d$/, '$1')
   item.type = type
   item.prefix = prefix
-  const names = {core:'数政英 · '+item.members?.length+' 份 PDF',management199:'199 管综 · '+item.members?.length+' 份 PDF'}
-  if (item.group === 'annual2027' && !item.parent) item.label = '2027 真题与详解 · ' + (names[type] || item.label.replace('2027 ', ''))
+  const name = annualNames[item.id]
+  if (item.group === 'annual2027' && !item.parent) item.label = '2027 真题与详解 · ' + (name ? name+' · '+item.members.length+' 份 PDF' : item.label.replace('2027 ', ''))
   item.key = compact([item.label,item.pdf?.years,aliases[prefix],aliases[item.id],subjects[item.subject]?.[0],subjects[item.subject]?.[1],
     /^(redbook|liux)/.test(prefix) ? '英语词汇' : '',type === 'anki' ? '卡包' : '',type === 'syllabus' ? '考纲' : '',item.id].join(' '))
 }
@@ -211,7 +217,9 @@ function quickFilters(group, rows) {
   }
   if (group === 'annual2027') {
     add('数政英', row => row.id.startsWith('annual2027.core') || row.id === 'annual2027.mathErrata')
-    add('199 管综', row => row.id.startsWith('annual2027.management199'))
+    for (const [id,name] of Object.entries(annualNames)) {
+      if (id !== 'annual2027.core') add(name, row => row.id.startsWith(id))
+    }
     add('勘误', row => row.id.endsWith('Errata'))
   }
   return options
@@ -236,7 +244,7 @@ const descriptions = {
 if (!detail && descriptions[group]) $('#description').textContent = descriptions[group]
 if (detail && rows[0].parent) {
   const parent = rows[0].parent
-  const name = parent === 'annual2027.core' ? '数政英' : '199 管综'
+  const name = annualNames[parent]
   $('#description').textContent = '收录于 2027 '+name+' ZIP，下载包含整包资料。'
   $('.crumb').lastChild.remove()
   $('.crumb').append(' / ',link(name+'整包','../../resources/'+parent+'/'),' / 资料详情')
@@ -250,6 +258,7 @@ const filters = library.filters(rows,params,refresh)
     related.append(link('GitHub 发行页 ↗',rows[0].url.split('/download/')[0]+'/tag/'+rows[0].url.split('/download/')[1].split('/')[0]))
   }
   if (group === 'notes' || group === 'translation') related.append(link('发布公告 ↗',repo+'/discussions/'+(group==='notes'?80:95)))
+  if (['cs408','economics396'].includes(group)) related.append(link('2027 真题与详解 · 回忆版 →','../../resources/annual2027.'+group+'/'))
   if (group === 'politics') related.append(link('政治背诵笔记 →','../../catalog/notes/'))
   if (group === 'english') related.append(link('英语手译本 →','../../catalog/translation/'))
   if (!detail && !subjects[group] && !previews[group]) related.append(link('浏览全部科目 →','../../'))
@@ -258,7 +267,7 @@ const filters = library.filters(rows,params,refresh)
     related.append(link('浏览专题与实页预览 ↗','../../'+(group==='sheet'?'answer-sheets':group)+'/'))
   }
   if (group === 'annual2027') {
-    for (const [name,path] of [['发布公告','discussions/126'],['数学勘误','issues/130'],['管综勘误','issues/125']]) related.append(link(name+' ↗',repo+'/'+path))
+    for (const [name,path] of [['发布公告','discussions/126'],['数学勘误','issues/130'],['199、408、396 题面核对','issues/125']]) related.append(link(name+' ↗',repo+'/'+path))
   }
   if (previews[group] && !detail) {
     const gallery = document.createElement('div')
@@ -306,7 +315,12 @@ function refresh() {
     const div = document.createElement('div')
     const title = document.createElement('div')
     if (detail) title.textContent = 'GitHub Releases · '+row.url.split('.').pop().toUpperCase()
-    else title.append(link(row.label,'../../resources/'+row.id+'/'))
+    else {
+      const entry = link(row.label,'../../resources/'+row.id+'/')
+      entry.className = 'resource-link'
+      div.classList.add('resource-row')
+      title.append(entry)
+    }
     if (!row.pdf && row.url.endsWith('.zip')) {
       const badge = detail ? document.createElement('span') : link('','../../resources/'+row.id+'/')
       badge.className = 'zip-icon'
@@ -361,7 +375,7 @@ function refresh() {
       const section = document.createElement('section')
       section.className = 'package'
       const heading = document.createElement('h2')
-      heading.textContent = (row.id === 'annual2027.core' ? '数政英' : '199 管综')+' · '+row.members.length+' 份 PDF 预览'
+      heading.textContent = annualNames[row.id]+' · '+row.members.length+' 份 PDF 预览'
       const bar = document.createElement('div')
       bar.className = 'package-bar'
       bar.append(heading)

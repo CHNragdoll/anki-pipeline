@@ -14,6 +14,8 @@ AUDITED_SLOT = "audited-exam-pdfs.round1"
 TRACKED_ZIPS = {
     (AUDITED_RELEASE, AUDITED_ZIP): (AUDITED_SLOT, "首轮核查版 PDF · ZIP"),
     ("exams-2027", "2027-math-politics-english.zip"): ("annual2027.core", "2027 数政英 · ZIP"),
+    ("exams-2027", "2027-408.zip"): ("annual2027.cs408", "2027 计算机 408 · ZIP"),
+    ("exams-2027", "2027-396.zip"): ("annual2027.economics396", "2027 经综 396 · ZIP"),
     ("exams-2027", "2027-199.zip"): ("annual2027.management199", "2027 管综 199 · ZIP"),
 }
 TRACKED_FILES = {

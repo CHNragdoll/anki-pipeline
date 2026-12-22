@@ -4,14 +4,14 @@ body{margin:0;color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"P
 button,a,input{font:inherit;color:inherit}
 button,a{cursor:pointer;text-decoration:none;transition:color .15s,box-shadow .2s,border-color .2s}
 button{border:0;background:none;padding:0}
-button:hover,a:hover,.active{color:var(--blue)}
+button:hover,a:hover,nav a[aria-current]{color:var(--blue)}
 .wrap{width:min(1120px,90%);margin:auto}
 .bar,.brand,nav,.github,.intro,form,.hot,.heading,.meta,.meta span,footer,#results>div,#results a[data-download-slot],#extras a,.tile{display:flex;align-items:center}
 .bar,.intro,.heading,.meta,footer,#results>div,#extras a{justify-content:space-between}
 .brand{font-size:22px;font-weight:750;letter-spacing:-.7px;gap:10px}
 .bar{height:74px}
 nav{height:100%;gap:38px;font-weight:500}
-.active{border-bottom:3px solid;padding:3px 2px 0;line-height:71px}
+nav a[aria-current]{border-bottom:3px solid;padding:3px 2px 0;line-height:71px}
 .github{gap:8px;border:1px solid #d3dce9;border-radius:9px;padding:7px 15px;font-weight:600;font-size:14px}
 .hero{background:linear-gradient(110deg,#f4f8ff,#e9f2ff);position:relative;border-block:1px solid #dfe9f9}
 .hero:before{content:'';position:absolute;inset:0;background-image:linear-gradient(#7198db1a 1px,transparent 1px),linear-gradient(90deg,#7198db1a 1px,transparent 1px);background-size:32px 32px;mask-image:linear-gradient(90deg,transparent 15%,black)}
@@ -221,10 +221,10 @@ footer{gap:12px}
   42%{transform:translate(0,-1px) scale(1.15)}
   100%{transform:translate(2px,-6px) scale(0) rotate(32deg)}
 }
-.trial{margin-top:24px;min-width:0}
+.trial{position:relative;margin-top:24px;min-width:0}
 .trial .heading{position:sticky;top:74px;background:var(--paper,white);padding:10px 0;z-index:2}
 .trial button{background:#205ce3;color:white;padding:8px 18px;border-radius:9px;font-weight:600}
-.trial iframe{display:block;width:100%;height:260px;border-radius:14px;border:1px solid var(--line);background:white}
+.trial iframe{display:block;width:100%;height:260px;border-radius:14px;border:1px solid var(--line);background:var(--tint)}
 .trial p{color:var(--muted);font-size:14px}
 @media(max-width:760px){.trial .heading{top:104px}}
 

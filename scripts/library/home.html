@@ -2,13 +2,22 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<style>html[data-theme=dark]{color-scheme:dark;background:#101827}</style>
+<script>
+(() => {
+  let preference
+  try { preference = JSON.parse(localStorage.getItem('library.theme')) } catch {}
+  const dark = preference === '深色' || (preference !== '浅色' && matchMedia('(prefers-color-scheme:dark)').matches)
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+})()
+</script>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Anki Pipeline · 考研资料库</title>
 <meta name="description" content="免费下载考研数学历年真题、政治、英语、408、199、396 试卷与答案详解，查找做题本、答题卡和 Anki 卡包。">
 <link rel="canonical" href="__SITE__/">
-<link rel="stylesheet" href="./library/home.css?v=6">
+<link rel="stylesheet" href="./library/home.css?v=8">
 <script>
 function routeStats() {
   if (/^#(project-summary|star-impact|overview|download-history|download-comparison|download-files|traffic|maintenance|download-slots|download-slot-versions|popular-traffic|activity|stars|star-roster|trend-models)$/.test(location.hash)) location.replace('./analystic/'+location.search+location.hash)
@@ -16,9 +25,9 @@ function routeStats() {
 routeStats()
 addEventListener("hashchange", routeStats)
 </script>
-<link rel="stylesheet" href="./library/features.css?v=6">
-<script defer src="./library/features.js?v=3" id="library-features"></script>
-<script defer src="./library/home.js?v=6"></script>
+<link rel="stylesheet" href="./library/features.css?v=9">
+<script defer src="./library/features.js?v=6" id="library-features"></script>
+<script defer src="./library/home.js?v=8"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -44,6 +53,11 @@ addEventListener("hashchange", routeStats)
 </div></section>
 <div class="wrap">
 <div class="shortcuts"><a href="./catalog/all/?shelf=saved">☆ 我的收藏</a><a href="./catalog/all/?shelf=recent">最近浏览</a><a href="#news">公告与更新</a><a href="#guide">使用指南</a></div>
+<a class="annual-notice" href="./catalog/annual2027/">
+  <strong><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h5l12-5v16L8 15H3zM8 9v6l2 5H6l-2-5"/></svg>资料更新</strong>
+  <span>2027 年 408 计算机、396 经综真题与详解已更新（回忆整理版）</span>
+  <b>查看真题 →</b>
+</a>
 <section class="picks" id="picks"><div class="heading"><h2>精选推荐</h2><a href="./catalog/featured/">查看全部 →</a></div>
 __FEATURED__
 </section>
@@ -58,7 +72,7 @@ __FEATURED__
 <div id="feed" aria-live="polite"></div>
 </section>
 <section id="guide" class="shelf"><h2>使用指南</h2>
-<details><summary>2027 考研真题有哪些科目？</summary><a href="./catalog/annual2027/">2027 考研真题与答案详解</a>为考后回忆整理版。数学一、二、三，政治和英语一、二收录在数政英包，199 管综单独打包。可逐份预览，也可从 <a href="__REPO__/releases/tag/exams-2027">GitHub Releases</a> 下载整包和勘误。</details>
+<details><summary>2027 考研真题有哪些科目？</summary><a href="./catalog/annual2027/">2027 考研真题与答案详解</a>为考后回忆整理版。数学一、二、三，政治和英语一、二收录在数政英包，199 管综、408 计算机、396 经综各自单独打包。396 缺第 54、55 题。可逐份预览，也可从 <a href="__REPO__/releases/tag/exams-2027">GitHub Releases</a> 下载整包和勘误。</details>
 <details><summary>如何导入 Anki 卡包？</summary>下载 .apkg 文件后，先同步并备份已有牌组。桌面端在 Anki 的「文件」中选择「导入」，手机端从文件管理器选择用 AnkiMobile 或 AnkiDroid 打开。确认牌组名称和卡片后再同步。</details>
 <details><summary>如何预览和打印 PDF？</summary>点击标题进入详情，点击正文即可翻页和缩放。2027 单年卷需要先下载对应 ZIP 并解压。打印时按版式选 A4 或 A5、横向或纵向，先试印一页检查边距。答题卡需要保持尺寸时选实际大小。</details>
 <details><summary>如何校验下载文件？</summary>在资料详情展开 SHA-256，复制校验值。macOS 终端输入 <code>shasum -a 256 </code> 后拖入文件并回车。Windows PowerShell 使用 <code>Get-FileHash -Algorithm SHA256 文件路径</code>。核对完整的 64 位结果。整包请在解压前校验 ZIP。</details>

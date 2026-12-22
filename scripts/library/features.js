@@ -200,7 +200,7 @@ library.news = async (items,group,detail,repo) => {
   }
   if (detail) {
     const id=items[0].parent || detail
-    const tags=id.startsWith('annual2027') ? (id.includes('management199') ? [125] : (!items[0].parent || items[0].label.includes('数学')) ? [130] : []) :
+    const tags=id.startsWith('annual2027') ? (/management199|cs408|economics396/.test(id) ? [125] : (!items[0].parent || items[0].label.includes('数学')) ? [130] : []) :
       id.startsWith('politics.') ? [87,98] : id.startsWith('economics396.') ? [57,59,62] : []
     const notices=(data.issues||[]).filter(r=>tags.includes(r.number))
     const box=document.getElementById('related')
@@ -224,7 +224,7 @@ library.news = async (items,group,detail,repo) => {
       history.append(list)
     }
     for(const notice of notices) history.append(entry(notice,'issues'))
-    if(tags.includes(130)||tags.includes(125)){
+    if(tags.includes(130)||id.includes('management199')){
       const pdf=document.createElement('a')
       pdf.href='../../resources/annual2027.'+(tags.includes(130)?'mathErrata':'management199Errata')+'/'
       pdf.textContent='查看勘误记录 PDF →'
