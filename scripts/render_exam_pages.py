@@ -466,6 +466,18 @@ LIBRARY_PAGES = {
 }
 
 
+CATALOG_TITLES = {
+    "annual2027": "2027 考研真题与答案详解 PDF（考后回忆整理版）",
+    "math": "考研数学一、二、三历年真题与答案详解 PDF",
+    "english": "考研英语一、二历年真题与答案、手译本 PDF",
+    "politics": "考研政治历年真题与答案详解、背诵笔记",
+    "cs408": "考研 408 计算机专业基础历年真题与答案详解",
+    "management199": "199 管理类综合能力历年真题与答案详解",
+    "economics396": "396 经济类综合能力历年真题与答案详解",
+    "all": "考研资料下载目录｜历年真题、做题本与 Anki 卡包",
+}
+
+
 def resource_group(slot):
     prefix, suffix = slot.split(".", 1)
     if suffix == "hand-translation":
@@ -487,6 +499,57 @@ def social(html, title, url, description, image):
     return html.replace("</head>", meta + '<meta name="twitter:card" content="summary_large_image"></head>')
 
 
+def resource_groups(item):
+    prefix, kind, *_ = item["id"].split(".")
+    groups = {item["group"], re.sub(r"^(math|english)\d$", r"\1", prefix), "all"}
+    if prefix.startswith(("redbook", "liux")):
+        groups.add("english")
+    if kind.startswith(("a4-", "a5-")):
+        groups.add("workbooks")
+    if kind in ("anki", "syllabus"):
+        groups.add(kind)
+    return sorted(groups.intersection(LIBRARY_PAGES))
+
+
+def resource_summary(item):
+    pdf = item.get("pdf")
+    if pdf:
+        method = "下载所在 ZIP 后解压。" if item.get("parent") else "可预览正文并下载 PDF。"
+        return f"{item['label']}，{pdf['years']}，共 {pdf['total']} 页。{method}"
+    if item.get("members"):
+        return f"{item['label']}，共 {len(item['members'])} 份 PDF，可逐份预览，下载为 ZIP 整包。"
+    return item["label"] + "。通过 GitHub Releases 免费下载。"
+
+
+def catalog_summary(group, title, rows):
+    if group == "annual2027":
+        return ("2027 考研真题与答案详解（考后回忆整理版），含数学一、二、三，英语一、二，政治和 199 管综。"
+                "可逐份预览 PDF，按数政英和 199 管综分两个 ZIP 下载，包内附勘误。")
+    papers = [row for row in rows if row["id"].endswith(".questions")]
+    if group in PAGES and papers:
+        subjects = "、".join(row["label"].split(" · ")[0] for row in papers)
+        years = "、".join(dict.fromkeys(row["pdf"]["years"] for row in papers))
+        answer_years = "、".join(dict.fromkeys(row["pdf"]["years"] for row in rows
+                                              if row["id"].endswith(".answer-details")))
+        answers = f"答案详解收录 {answer_years} 年。" if answer_years and years != answer_years else ""
+        if group == "english":
+            answers += "早期试卷为分科前统考卷。"
+        return f"{subjects} · 历年真题收录 {years} 年。{answers}共 {len(rows)} 份资料，可预览试卷、核对答案或下载 PDF。"
+    return f"{title}共 {len(rows)} 份资料，含" + "、".join(row["label"] for row in rows[:3]) + "。查看收录年份、预览和下载方式。"
+
+
+def structured(html, data):
+    payload = json.dumps({"@context": "https://schema.org", "inLanguage": "zh-CN", **data},
+                         ensure_ascii=False).replace("<", r"\u003c")
+    return html.replace("</head>", f'<script type="application/ld+json">{payload}</script>\n</head>')
+
+
+def readable_catalog(items):
+    links = "".join(f'<li><a href="../../resources/{row["id"]}/">{escape(row["label"])}</a></li>'
+                    for row in items)
+    return f"<ul>{links}</ul>" if links else ""
+
+
 def library_pages(output, html, catalog):
     template = (ROOT / "scripts/library/page.html").read_text()
     template = template.replace("__ZIP_ICON__", (ROOT / "scripts/library/zip.svg").read_text())
@@ -502,20 +565,54 @@ def library_pages(output, html, catalog):
         content = shell.replace(f'href="{SITE}/"', f'href="{SITE}/{route}/"')
         current = "../../catalog/annual2027/" if group == "annual2027" else "../../"
         content = content.replace(f'<a href="{current}">', f'<a aria-current="location" href="{current}">', 1)
-        content = content.replace("Anki Pipeline · 考研资料库", escape(title) + " · Anki Pipeline")
+        page_title = title if detail else CATALOG_TITLES.get(group, "考研" + title + "下载")
         content = content.replace("__TITLE__", escape(title)).replace("__BACK__", (
             f'<a href="../../catalog/{group}/">{LIBRARY_PAGES[group]}</a> / 资料详情'
             if detail else escape(title)))
         pdf = items[0].get("pdf") if detail else None
         image = f"samples/{pdf['key']}/cover.webp" if pdf else "library/math-politics-english.png"
-        description = title + (f" · {pdf['years']} · {pdf['total']} 页。在线查看正文预览，" if pdf else "。浏览考研资料，")
-        content = social(content, title, f"{SITE}/{route}/", description + "通过 GitHub Releases 免费下载。", image)
+        url = f"{SITE}/{route}/"
+        rows = items[0].get("members", []) if detail else items
+        description = resource_summary(items[0]) if detail else catalog_summary(group, title, rows)
+        if pdf and not items[0].get("parent") and pdf["years"] not in title:
+            page_title = f"{title}（{pdf['years']}）"
+        content = content.replace("Anki Pipeline · 考研资料库", escape(page_title) + " · Anki Pipeline")
+        content = social(content, page_title, url, description, image)
+        fallback = readable_catalog(rows)
+        schema = {"@type": "WebPage" if detail else "CollectionPage", "name": title,
+                  "url": url, "description": description, "isPartOf": {"@id": SITE + "/#website"}}
+        crumbs = [("考研资料库", SITE + "/")]
+        if detail:
+            crumbs.append((LIBRARY_PAGES[group], f"{SITE}/catalog/{group}/"))
+            asset = items[0]
+            label = "下载整包 ZIP" if asset.get("parent") else "下载资料"
+            fallback = f'<a href="{escape(asset["url"])}">{label} · GitHub Releases</a>' + fallback
+            release = asset["url"].split("/download/")[1].split("/")[0]
+            source = f"{RELEASES}/tag/{release}"
+            fallback += f' <a href="{escape(source)}">查看发布说明</a>'
+            schema["mainEntity"] = {"@type": "LearningResource", "isBasedOn": source, "name": title,
+                                    "description": description, "url": url, "isAccessibleForFree": True,
+                                    "learningResourceType": LIBRARY_PAGES[group]}
+            if pdf:
+                schema["mainEntity"]["numberOfPages"] = pdf["total"]
+                schema["mainEntity"]["image"] = f"{SITE}/{image}"
+        else:
+            schema["mainEntity"] = {"@type": "ItemList", "itemListElement": [
+                {"@type": "ListItem", "position": n, "name": item["label"],
+                 "url": f"{SITE}/resources/{item['id']}/"} for n, item in enumerate(rows, 1)]}
+        crumbs.append((title, url))
+        schema["breadcrumb"] = {"@type": "BreadcrumbList", "itemListElement": [
+            {"@type": "ListItem", "position": n, "name": name, "item": link}
+            for n, (name, link) in enumerate(crumbs, 1)]}
+        content = structured(content, schema)
+        content = content.replace('<p id="description"></p>', f'<p id="description">{escape(description)}</p>')
+        content = content.replace('<div id="results"></div>', f'<div id="results">{fallback}</div>')
         payload = dict(catalog, items=items, group=group, detail=detail)
         content = content.replace("__CATALOG__", json.dumps(payload, ensure_ascii=False).replace("<", r"\u003c"))
         (directory / "index.html").write_text(content)
 
     for key, title in LIBRARY_PAGES.items():
-        write(f"catalog/{key}", title, key, catalog["items"])
+        write(f"catalog/{key}", title, key, [r for r in catalog["items"] if key in r["groups"]])
     for item in catalog["items"]:
         write("resources/" + item["id"], item["label"], item["group"], [item], item["id"])
         for member in item.get("members", []):
@@ -640,6 +737,7 @@ def render_library(output, readme, measurement_id):
         previews.setdefault("translation", []).append(f"./english/english-hand-translation-{kind}.jpg")
     for item in items:
         item["group"] = resource_group(item["id"])
+        item["groups"] = resource_groups(item)
         if item["group"] not in LIBRARY_PAGES or not re.fullmatch(r"[\w.-]+", item["id"]):
             raise ValueError(f"Missing library route for {item['id']}")
     add_samples(output, items, files)
@@ -649,7 +747,16 @@ def render_library(output, readme, measurement_id):
     if measurement_id:
         html = html.replace("</footer>", analytics_disclosure() + "</footer>")
         html = html.replace("</head>", f'<script defer src="./download-analytics.js" data-measurement-id="{measurement_id}"></script></head>')
-    landing = social(html, "考研资料库", SITE + "/", "历年真题、详解、做题本与 Anki 卡包，在线预览与下载。", "library/math-politics-english.png")
+    title = "2028 考研资料合集｜历年真题与答案详解、PDF 和 Anki 卡包下载"
+    description = ("2028 考研备考资料，含 2027 考研真题（考后回忆整理版）及数学、政治、英语、408、199、396 历年真题与答案详解。"
+                   "在线预览 PDF，免费下载做题本、政治背诵笔记、英语手译本和 Anki 卡包。")
+    landing = social(html, title, SITE + "/", description, "library/math-politics-english.png")
+    landing = landing.replace("Anki Pipeline · 考研资料库", title + " · Anki Pipeline")
+    landing = structured(landing, {"@type": "WebSite", "@id": SITE + "/#website", "url": SITE + "/",
+                                   "name": "Anki Pipeline 考研资料库", "description": description,
+                                   "sameAs": [REPO, "https://kaoyan.dad.ac.cn/"]})
+    links = "".join(f'<a href="./catalog/{key}/">{escape(name)}</a>' for key, name in LIBRARY_PAGES.items())
+    landing = landing.replace('<div id="subjects" class="grid"></div>', f'<div id="subjects" class="grid">{links}</div>')
     home.write_text(landing.replace("__CATALOG__", json.dumps(catalog, ensure_ascii=False).replace("<", r"\u003c")))
 
     return library_pages(output, html, catalog)

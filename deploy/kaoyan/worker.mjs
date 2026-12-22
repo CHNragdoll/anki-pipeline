@@ -7,6 +7,13 @@ export default {
     if (!["HEAD", "GET"].includes(request.method))
       return new Response(null, {status: 405, headers: {Allow: "GET, HEAD"}});
     const url = new URL(request.url);
+    // Both hosts publish the same canonical URLs in the XML sitemap.
+    if (url.pathname === "/robots.txt") {
+      return new Response(request.method === "HEAD" ? null :
+        "Sitemap: " + origin + prefix + "sitemap.xml\n", {
+        headers: {"Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=600"}
+      });
+    }
     const upstream = new URL(origin);
     upstream.pathname = prefix + url.pathname.slice(1);
     upstream.search = url.search;

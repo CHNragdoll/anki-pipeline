@@ -18,7 +18,7 @@ addEventListener("hashchange", routeStats)
 </script>
 <link rel="stylesheet" href="./library/features.css">
 <script defer src="./library/features.js"></script>
-<script defer src="./library/home.js"></script>
+<script defer src="./library/home.js?v=2"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -31,7 +31,7 @@ addEventListener("hashchange", routeStats)
 <div class="copy">
 <div class="eyebrow">OPEN STUDY LIBRARY</div>
 <h1>考研资料库</h1>
-<p>历年真题、答案详解、做题本与 Anki 卡包，免费下载。</p>
+<p>2028 考研备考 · 历年真题、答案详解与 Anki 卡包免费下载。</p>
 <form role="search" action="./catalog/all/"><svg class="icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input name="q" type="search" aria-label="搜索资料" placeholder="搜索科目、年份、拼音或代码"><button>搜索</button></form>
 <div class="hot">热门搜索<a href="./catalog/annual2027/">2027 真题</a><a href="./catalog/math/?tab=数学一">数学一</a><a href="./catalog/cs408/">408</a><a href="./catalog/translation/">英语手译本</a></div>
 <div class="exam-clock">
@@ -61,6 +61,7 @@ addEventListener("hashchange", routeStats)
 <div id="feed" aria-live="polite"></div>
 </section>
 <section id="guide" class="shelf"><h2>使用指南</h2>
+<details><summary>2027 考研真题有哪些科目？</summary><a href="./catalog/annual2027/">2027 考研真题与答案详解</a>为考后回忆整理版。数学一、二、三，政治和英语一、二收录在数政英包，199 管综单独打包。可逐份预览，也可从 <a href="__REPO__/releases/tag/exams-2027">GitHub Releases</a> 下载整包和勘误。</details>
 <details><summary>如何导入 Anki 卡包？</summary>下载 .apkg 文件后，先同步并备份已有牌组。桌面端在 Anki 的「文件」中选择「导入」，手机端从文件管理器选择用 AnkiMobile 或 AnkiDroid 打开。确认牌组名称和卡片后再同步。</details>
 <details><summary>如何预览和打印 PDF？</summary>点击标题进入详情，点击正文即可翻页和缩放。2027 单年卷需要先下载对应 ZIP 并解压。打印时按版式选 A4 或 A5、横向或纵向，先试印一页检查边距。答题卡需要保持尺寸时选实际大小。</details>
 <details><summary>如何校验下载文件？</summary>在资料详情展开 SHA-256，复制校验值。macOS 终端输入 <code>shasum -a 256 </code> 后拖入文件并回车。Windows PowerShell 使用 <code>Get-FileHash -Algorithm SHA256 文件路径</code>。核对完整的 64 位结果。整包请在解压前校验 ZIP。</details>
