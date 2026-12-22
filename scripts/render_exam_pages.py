@@ -11,9 +11,9 @@ import sys
 import xml.etree.ElementTree as ET
 
 if __package__:
-    from .project_download_slots import AUDITED_RELEASE, AUDITED_ZIP, asset_links, exam_download_table, readme_slots
+    from .project_download_slots import AUDITED_RELEASE, AUDITED_ZIP, asset_links, exam_download_table, readme_slots, slot_details
 else:
-    from project_download_slots import AUDITED_RELEASE, AUDITED_ZIP, asset_links, exam_download_table, readme_slots
+    from project_download_slots import AUDITED_RELEASE, AUDITED_ZIP, asset_links, exam_download_table, readme_slots, slot_details
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = "https://chnragdoll.github.io/anki-pipeline"
@@ -358,6 +358,15 @@ def render_answer_sheets(output, readme, template):
     )
 
 
+def analytics_disclosure():
+    return (
+        '<p class="note"><label><input type="checkbox" id="download-analytics-enabled"> '
+        '允许 Google Analytics 使用 Cookie 统计本站浏览量、访客数、来源和下载点击</label>。'
+        '可在此关闭，下载功能照常使用。'
+        '<a href="https://policies.google.com/technologies/partner-sites">Google 如何处理数据</a></p>'
+    )
+
+
 def instrument_downloads(output, readme, measurement_id):
     if not measurement_id:
         return
@@ -372,12 +381,7 @@ def instrument_downloads(output, readme, measurement_id):
         return match[0] + (f' data-download-slot="{escape(slot)}"' if slot else "")
 
     script = f'<script defer src="../download-analytics.js" data-measurement-id="{measurement_id}"></script>'
-    disclosure = (
-        '<p class="note"><label><input type="checkbox" id="download-analytics-enabled"> '
-        '允许 Google Analytics 统计本页下载按钮点击</label>。用于了解下载需求，'
-        '可在此关闭，下载功能照常使用。'
-        '<a href="https://policies.google.com/technologies/partner-sites">Google 如何处理数据</a></p>'
-    )
+    disclosure = analytics_disclosure()
     for subject in (*PAGES, "answer-sheets", "workbooks"):
         page = output / subject / "index.html"
         html = re.sub(r"""<a href=(["'])([^"']+)\1""", tag_link, page.read_text())
@@ -400,9 +404,9 @@ class SitemapPageMetadata(HTMLParser):
             self.noindex |= "noindex" in directives or "none" in directives
 
 
-def render_sitemaps(output):
-    urls = []
-    for route in (*PAGES, "answer-sheets", "workbooks"):
+def render_sitemaps(output, library_routes):
+    urls = [SITE + "/"]
+    for route in (*PAGES, "answer-sheets", "workbooks", *library_routes):
         page = output / route / "index.html"
         expected = f"{SITE}/{route}/"
         metadata = SitemapPageMetadata()
@@ -452,6 +456,203 @@ def audited_download_link():
         f'<a href="{RELEASES}/tag/{AUDITED_RELEASE}">查看 Release</a></p>'
     )
 
+
+LIBRARY_PAGES = {
+    "math": "考研数学", "politics": "思想政治理论", "english": "考研英语",
+    "cs408": "计算机专业基础", "management199": "管理类综合能力", "economics396": "经济类综合能力",
+    "annual2027": "2027 考研真题", "notes": "政治背诵笔记", "translation": "英语手译本",
+    "workbooks": "做题本", "sheet": "答题卡", "anki": "Anki 卡包",
+    "review": "首轮核查版", "syllabus": "考试大纲", "all": "全部资料",
+}
+
+
+def resource_group(slot):
+    prefix, suffix = slot.split(".", 1)
+    if suffix == "hand-translation":
+        return "translation"
+    if suffix == "study-notes-2027":
+        return "notes"
+    if prefix.startswith(("redbook", "liuxiaoyan")):
+        return "anki"
+    if prefix == "audited-exam-pdfs":
+        return "review"
+    return re.sub(r"^(math|english)\d$", r"\1", prefix)
+
+
+def social(html, title, url, description, image):
+    tags = {"og:title": title + " · Anki Pipeline", "og:url": url, "og:description": description,
+            "og:image": SITE + "/" + image, "og:type": "website", "og:locale": "zh_CN"}
+    meta = "".join(f'<meta property="{key}" content="{escape(value)}">\n' for key, value in tags.items())
+    html = re.sub(r'<meta name="description"[^>]*>', lambda _: f'<meta name="description" content="{escape(description)}">', html)
+    return html.replace("</head>", meta + '<meta name="twitter:card" content="summary_large_image"></head>')
+
+
+def library_pages(output, html, catalog):
+    template = (ROOT / "scripts/library/page.html").read_text()
+    template = template.replace("__ZIP_ICON__", (ROOT / "scripts/library/zip.svg").read_text())
+    shell = html.split("<main>", 1)[0].replace(' class="active" aria-current="page"', '') + template + html[html.index("<footer"):]
+    shell = shell.replace('href="./', 'href="../../').replace('src="./', 'src="../../')
+    shell = shell.replace("'./analystic/'", "'../../analystic/'")
+    paths = []
+
+    def write(route, title, group, items, detail=""):
+        directory = output / route
+        directory.mkdir(parents=True, exist_ok=True)
+        paths.append(route)
+        content = shell.replace(f'href="{SITE}/"', f'href="{SITE}/{route}/"')
+        current = "../../catalog/annual2027/" if group == "annual2027" else "../../"
+        content = content.replace(f'<a href="{current}">', f'<a aria-current="location" href="{current}">', 1)
+        content = content.replace("Anki Pipeline · 考研资料库", escape(title) + " · Anki Pipeline")
+        content = content.replace("__TITLE__", escape(title)).replace("__BACK__", (
+            f'<a href="../../catalog/{group}/">{LIBRARY_PAGES[group]}</a> / 资料详情'
+            if detail else escape(title)))
+        pdf = items[0].get("pdf") if detail else None
+        image = f"samples/{pdf['key']}/cover.webp" if pdf else "library/math-politics-english.png"
+        description = title + (f" · {pdf['years']} · {pdf['total']} 页。在线查看正文预览，" if pdf else "。浏览考研资料，")
+        content = social(content, title, f"{SITE}/{route}/", description + "通过 GitHub Releases 免费下载。", image)
+        payload = dict(catalog, items=items, group=group, detail=detail)
+        content = content.replace("__CATALOG__", json.dumps(payload, ensure_ascii=False).replace("<", r"\u003c"))
+        (directory / "index.html").write_text(content)
+
+    for key, title in LIBRARY_PAGES.items():
+        write(f"catalog/{key}", title, key, catalog["items"])
+    for item in catalog["items"]:
+        write("resources/" + item["id"], item["label"], item["group"], [item], item["id"])
+        for member in item.get("members", []):
+            write("resources/" + member["id"], member["label"], item["group"], [member], member["id"])
+    return paths
+
+
+def pdf_years(slot):
+    subject, kind = slot.split(".", 1)
+    if subject == "sheet":
+        return "2023 版" if kind.endswith(".old") else "2026 发布"
+    if subject == "annual2027" or kind in ("syllabus", "study-notes-2027"):
+        return "2027"
+    if subject.startswith("english") and kind == "answer-details":
+        return "2000—2001"
+    first = {"math1": 1987, "math2": 1987, "math3": 1987, "english1": 2000,
+             "english2": 2000, "politics": 2003, "cs408": 2009,
+             "economics396": 2011, "management199": 2010}
+    return f"{first[subject]}—2026"
+
+
+def add_samples(output, items, files):
+    source = ROOT / "assets/library-samples"
+    samples = json.loads((source / "index.json").read_text())
+    archives = json.loads((source / "archives.json").read_text())
+    checksums = dict(re.findall(r'\[([^\]]+\.(?:pdf|zip))\]\(.*?\| \d+ \| `(\w+)`',
+                               (ROOT / "docs/EXAM_DOWNLOAD_CHECKSUMS.md").read_text()))
+
+    def copy_sample(sample, years):
+        key = sample["digest"][:16]
+        target = output / "samples" / key
+        target.mkdir(parents=True, exist_ok=True)
+        for filename in ["cover.webp", *(f"{page}.webp" for page in sample["pages"])]:
+            shutil.copyfile(directory / key / filename, target / filename)
+        return dict(key=key, years=years, total=sample["total"], pages=sample["pages"])
+
+    for item in items:
+        live = files.get(item["id"], {})
+        name = live.get("name") or item["url"].rsplit("/", 1)[-1]
+        directory = output.parent / "preview-cache" / live["digest"] if live.get("sample") else source
+        digest = live.get("digest", checksums.get(name))
+        if name.endswith(".pdf"):
+            sample = live.get("sample") or samples.get(name)
+            if not sample or sample["digest"] != digest:
+                raise ValueError(f"Rebuild PDF samples for {name}")
+            item["pdf"] = copy_sample(sample, sample.get("years") or pdf_years(item["id"]))
+        elif item["group"] == "annual2027" and name.endswith(".zip"):
+            archive = live.get("sample") or archives.get(name)
+            if not archive or archive["digest"] != digest:
+                raise ValueError(f"Rebuild ZIP samples for {name}")
+            item["members"] = [
+                dict(id=f"{item['id']}-{index:02}", parent=item["id"], label=sample["label"],
+                     group=item["group"], url=item["url"], count=item["count"], file=item["file"],
+                     pdf=copy_sample(sample, "2027"))
+                for index, sample in enumerate(archive["members"], 1)
+            ]
+
+
+def render_library(output, readme, measurement_id):
+    """Build the public catalog from the same asset identities as the dashboard."""
+    from urllib.parse import quote
+
+    home = output / "index.html"
+    if home.exists():
+        dashboard = home.read_text()
+        if 'id="metrics-data"' in dashboard:
+            stats = output / "analystic"
+            stats.mkdir(exist_ok=True)
+            # The public JSON files stay at the project root for existing clients.
+            dashboard = dashboard.replace('href="./', 'href="../').replace(
+                'href="history.json"', 'href="../history.json"'
+            ).replace("fetch('snapshot.json?", "fetch('../snapshot.json?")
+            (stats / "index.html").write_text(
+                dashboard.replace("<nav>", '<nav><a href="../">资料首页</a>', 1)
+            )
+            (output / "stats.html").write_text(
+                '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>项目数据</title>'
+                '<script>location.replace("./analystic/"+location.search+location.hash)</script>'
+                '<a href="./analystic/">打开项目数据</a></html>'
+            )
+    snapshot = output / "snapshot.json"
+    data = json.loads(snapshot.read_text()) if snapshot.exists() else {}
+    metrics = {row["id"]: row for row in data.get("download_slots", [])}
+    assets = {(row["tag"], row["name"]): row["downloads"]
+              for row in data.get("current_assets", []) if row.get("published", True)}
+    public_path = output.parent / "public.json"
+    public = json.loads(public_path.read_text()) if public_path.exists() else {}
+    files = public.get("files", {})
+    archive = data.get("history", {}).get("downloads", {}).get("assets", {})
+    items = []
+    for (tag, name), slot in sorted(readme_slots(readme).items(), key=lambda pair: pair[1]):
+        live = files.get(slot, {})
+        name = live.get("name", name)
+        row = metrics.get(slot, {})
+        points = row.get("points") or [{}]
+        metadata = {k: live[k] for k in ("date", "size", "digest") if k in live}
+        if live.get("assetId"):
+            versions = [dict(date=x[2][:10], name=x[1]) for key in row.get("asset_ids", [])
+                        if str(key) != str(live["assetId"]) and (x := archive.get(str(key)))
+                        and len(x) > 2 and x[2]]
+            metadata["versions"] = sorted(versions, key=lambda x: x["date"], reverse=True)[:6]
+        items.append(dict(id=slot, file=metadata, label=row.get("label") or slot_details(slot)[0],
+                          count=points[-1].get("total", assets.get((tag, name))),
+                          url=f"{RELEASES}/download/{quote(tag, safe='')}/{quote(name, safe='')}"))
+    source = ROOT / "scripts/library"
+    target = output / "library"
+    target.mkdir(exist_ok=True)
+    shutil.copyfile(source / "favicon.ico", output / "favicon.ico")
+    shutil.copyfile(source / "favicon-32.png", output / "favicon.png")
+    shutil.copyfile(source / "touch.png", output / "apple-touch-icon.png")
+    for filename in ("features.js", "features.css", "favicon-32.png", "books.svg", "home.js", "home.css", "brand.svg", "brand.png", "touch.png", "zip.svg"):
+        shutil.copyfile(source / filename, target / filename)
+    previews = {key: [f"./{key}/{name}" for name in config["previews"]][:4]
+                for key, config in PAGES.items()}
+    for image in ("199.png", "math-politics-english.png"):
+        shutil.copyfile(ROOT / "assets/exams-2027" / image, target / image)
+    previews["annual2027"] = ["./library/math-politics-english.png", "./library/199.png"]
+    for kind in ("cover-toc", "spread"):
+        filename = f"politics-study-notes-2027-{kind}.jpg"
+        shutil.copyfile(ROOT / "assets/politics-pdf" / filename, target / filename)
+        previews.setdefault("notes", []).append("./library/" + filename)
+        previews.setdefault("translation", []).append(f"./english/english-hand-translation-{kind}.jpg")
+    for item in items:
+        item["group"] = resource_group(item["id"])
+        if item["group"] not in LIBRARY_PAGES or not re.fullmatch(r"[\w.-]+", item["id"]):
+            raise ValueError(f"Missing library route for {item['id']}")
+    add_samples(output, items, files)
+    (target / "news.json").write_text(json.dumps({k: public.get(k, []) for k in ("issues", "discussions")}, ensure_ascii=False))
+    catalog = dict(items=items, previews=previews, updated=data.get("collected_at"), titles=LIBRARY_PAGES)
+    html = (source / "home.html").read_text().replace("__SITE__", SITE).replace("__REPO__", REPO)
+    if measurement_id:
+        html = html.replace("</footer>", analytics_disclosure() + "</footer>")
+        html = html.replace("</head>", f'<script defer src="./download-analytics.js" data-measurement-id="{measurement_id}"></script></head>')
+    landing = social(html, "考研资料库", SITE + "/", "历年真题、详解、做题本与 Anki 卡包，在线预览与下载。", "library/math-politics-english.png")
+    home.write_text(landing.replace("__CATALOG__", json.dumps(catalog, ensure_ascii=False).replace("<", r"\u003c")))
+
+    return library_pages(output, html, catalog)
 
 def render(output, measurement_id=""):
     readme = (ROOT / "README.md").read_text()
@@ -510,7 +711,8 @@ def render(output, measurement_id=""):
     render_answer_sheets(output, readme, template)
     render_workbook_hub(output, books, template)
     instrument_downloads(output, readme, measurement_id)
-    render_sitemaps(output)
+    routes = render_library(output, readme, measurement_id)
+    render_sitemaps(output, routes)
     for verification in (ROOT / "assets/pages-verification").glob("google*.html"):
         shutil.copyfile(verification, output / verification.name)
 

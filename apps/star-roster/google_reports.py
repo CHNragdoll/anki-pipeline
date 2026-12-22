@@ -215,6 +215,49 @@ def analytics_report(token, property_id, days, bounds=None):
             return {"rows": output, "timezone": response.get("metadata", {}).get("timeZone")}
 
 
+def website_report(token, property_id, days, site, bounds=None):
+    start, end = bounds or (f"{days-1}daysAgo", "today")
+    view = "site_page_view"
+    events = [view, "site_download_page", "release_download_click"]
+
+    def query(dimensions, names):
+        filters = [{"filter": {"fieldName": field, "stringFilter": {"value": value, "matchType": match}}}
+                   for field, value, match in [("hostName", "chnragdoll.github.io", "EXACT"),
+                                               ("pagePath", f"/{site}/", "BEGINS_WITH")]]
+        location = {"andGroup": {"expressions": filters}}
+        if site == "anki-pipeline":
+            location = {"orGroup": {"expressions": [location, {"filter": {
+                "fieldName": "hostName", "stringFilter": {"value": "kaoyan.dad.ac.cn", "matchType": "EXACT"}}}]}}
+        return {
+            "dateRanges": [{"startDate": start, "endDate": end}],
+            "dimensions": [{"name": name} for name in dimensions],
+            "metrics": [{"name": name} for name in ("eventCount", "totalUsers")],
+            "dimensionFilter": {"andGroup": {"expressions": [location, {"filter": {
+                "fieldName": "eventName", "inListFilter": {"values": names}}}]}},
+            "orderBys": [{"metric": {"metricName": "eventCount"}, "desc": True}],
+            "limit": 1000 if dimensions == ["date"] else 10,
+        }
+
+    endpoint = f"https://analyticsdata.googleapis.com/v1beta/properties/{property_id}:batchRunReports"
+    totals, daily, pages, sources, hosts = request(endpoint, token=token, body={"requests": [
+        query(["eventName"], events), query(["date"], [view]),
+        query(["pagePath"], [view]), query(["sessionSource"], [view]), query(["hostName"], [view]),
+    ]})["reports"]
+
+    def rows(report):
+        for row in report.get("rows", []):
+            count, users = (int(item["value"]) for item in row["metricValues"])
+            yield {"label": row["dimensionValues"][0]["value"], "count": count, "users": users}
+
+    counts = {row["label"]: row for row in rows(totals)}
+    return {"timezone": totals.get("metadata", {}).get("timeZone"),
+            "views": counts.get(view, {}).get("count", 0), "users": counts.get(view, {}).get("users", 0),
+            "clicks": counts.get(events[2], {}).get("count", 0),
+            "converted": counts.get(events[1], {}).get("count", 0),
+            "daily": sorted(rows(daily), key=lambda item: item["label"]),
+            "hosts": list(rows(hosts)), "pages": list(rows(pages)), "sources": list(rows(sources))}
+
+
 def reports(property_id, days, bounds=None, sources=("search", "analytics")):
     if not STATE.is_file():
         return {"searchError": "Google 尚未连接。", "analyticsError": "Google 尚未连接。"}
@@ -243,6 +286,13 @@ def reports(property_id, days, bounds=None, sources=("search", "analytics")):
                                       lambda: analytics_report(token, property_id, days, bounds)))
             else:
                 result["analyticsError"] = "请输入 GA4 的数字 Property ID。"
+        for site in ("anki-pipeline", "yanxishi"):
+            if site in sources:
+                if property_id:
+                    result.update(collect("website", GA4_SCOPE,
+                                          lambda: website_report(token, property_id, days, site, bounds)))
+                else:
+                    result["websiteError"] = "请在搜索与下载中填写 GA4 Property ID。"
         if future is not None:
             result.update(future.result())
     return result
@@ -258,7 +308,7 @@ def main():
     report.add_argument("--days", type=int, choices=(7, 28, 90), default=28)
     report.add_argument("--start")
     report.add_argument("--end")
-    report.add_argument("--source", choices=("search", "analytics"), action="append")
+    report.add_argument("--source", choices=("search", "analytics", "anki-pipeline", "yanxishi"), action="append")
     arguments = parser.parse_args()
     try:
         if arguments.command in ("connect", "reconnect"):

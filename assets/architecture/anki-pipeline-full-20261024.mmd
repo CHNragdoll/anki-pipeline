@@ -152,12 +152,15 @@ flowchart LR
     MetricsHome["主 README<br/>反馈／真题与做题本／项目数据"]
     MetricsDashboard["可交互统计与维护热力图<br/>project_metrics_dashboard.html"]
     MetricsSlots["跨版本下载栏目与日增<br/>按科目、资料类型、版式归档"]
-    MetricsPages["GitHub Pages 统计与下载站<br/>同批 artifact / OIDC 部署"]
+    MetricsPages["GitHub Pages 官网与 /analystic/<br/>同批 artifact / OIDC 部署"]
     MetricsLocalGit["本地 Git 检出<br/>提交图、分支与差异"]
-    MetricsMac["Star 记录 macOS App<br/>项目数据／下载栏目／Star／Fork／Git 历史"]
+    MetricsMac["Star 记录 macOS App<br/>官网访问／项目数据／下载栏目／Star／Fork／Git 历史"]
     MetricsSearch["Google Search Console API<br/>日期／落地页／搜索词"]
-    MetricsAnalytics["GA4 与 Analytics Data API<br/>访客同意后的下载按钮点击"]
-    MetricsPages -->|同意后记录点击| MetricsAnalytics
+    MetricsAnalytics["GA4 与 Analytics Data API<br/>浏览、访客、来源及下载点击"]
+    MetricsPages -->|访客同意后统计| MetricsAnalytics
+    MetricsPages -->|可选反向代理| MetricsAlias["kaoyan.dad.ac.cn"]
+    MetricsAlias -->|访客同意后统计| MetricsAnalytics
+    StudySite["研习室官网 /yanxishi/"] -->|访客同意后统计| MetricsAnalytics
     MetricsSearch -->|本机只读 OAuth| MetricsMac
     MetricsAnalytics -->|本机只读 OAuth| MetricsMac
     MetricsDashboard --> MetricsPages
@@ -280,7 +283,7 @@ click ExamDisplay "https://github.com/CHNragdoll/anki-pipeline/blob/f383aa1/anki
   class ExamAssets source;
 click ExamAssets "https://github.com/CHNragdoll/anki-pipeline/blob/f383aa1/anki_pipeline/study_exam_assets.py"
 
-click MetricsJob "https://github.com/CHNragdoll/anki-pipeline/blob/d19c18e/.github/workflows/project-metrics.yml"
+click MetricsJob "https://github.com/CHNragdoll/anki-pipeline/blob/6a1ec7c6/.github/workflows/project-metrics.yml"
 
 click MetricsCollect "https://github.com/CHNragdoll/anki-pipeline/blob/main/scripts/project_metrics.py"
 
@@ -288,11 +291,11 @@ click MetricsHistory "https://github.com/CHNragdoll/anki-pipeline/blob/main/scri
 
 click MetricsSVG "https://github.com/CHNragdoll/anki-pipeline/blob/main/scripts/project_metrics.py"
 
-click MetricsHome "https://github.com/CHNragdoll/anki-pipeline/blob/d19c18e/README.md"
+click MetricsHome "https://github.com/CHNragdoll/anki-pipeline/blob/6a1ec7c6/README.md"
 
 click MetricsDashboard "https://github.com/CHNragdoll/anki-pipeline/blob/main/scripts/project_metrics_dashboard.html"
 
-click MetricsPages "https://github.com/CHNragdoll/anki-pipeline/blob/d19c18e/.github/workflows/project-metrics.yml"
+click MetricsPages "https://github.com/CHNragdoll/anki-pipeline/blob/6a1ec7c6/.github/workflows/project-metrics.yml"
 click MetricsMac "https://github.com/CHNragdoll/anki-pipeline/tree/main/apps/star-roster"
 
   subgraph StudyRoom["研习室 · 独立私有项目"]

@@ -1,15 +1,55 @@
 # 考研历年真题、做题本 PDF 与 Anki 卡包：数学、政治、英语、408、管理类综合能力（199）、经济类综合能力（396）及英语词汇
 
+[资料官网](https://chnragdoll.github.io/anki-pipeline/) · [项目概述](#项目概述) · [考研资料](#考研资料) · [真题 PDF 与 Anki 下载](#math-downloads) · [做题本 PDF 下载](#workbook-downloads) · [做题本双页实图](#workbook-previews) · [反馈问题](#反馈问题) · [政治双端实拍](#政治双端功能实拍) · [真题词频统计](#frequency-guide) · [项目架构](#project-architecture)
+
+<p align="center">
+  <a href="https://chnragdoll.github.io/anki-pipeline/"><img src="scripts/library/brand.svg" width="84" height="84" alt="Anki Pipeline"></a>
+</p>
+
+<h2 align="center">考研资料库 · Anki Pipeline</h2>
+
+<p align="center"><strong>用历年真题练习，对照详解订正，把易错知识点放进 Anki 反复复习。</strong></p>
+
 <!-- project-metrics:badges:start -->
-[![GitHub Stars](https://img.shields.io/github/stars/CHNragdoll/anki-pipeline?style=flat&label=Stars)](https://github.com/CHNragdoll/anki-pipeline/stargazers)
-[![GitHub Forks](https://img.shields.io/github/forks/CHNragdoll/anki-pipeline?style=flat&label=Forks)](https://github.com/CHNragdoll/anki-pipeline/forks)
-[![开放 Issues](https://img.shields.io/github/issues/CHNragdoll/anki-pipeline?style=flat&label=Issues)](https://github.com/CHNragdoll/anki-pipeline/issues)
-[![Downloads](https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/downloads.svg)](#下载-anki-卡包)
-[![main 检查](https://github.com/CHNragdoll/anki-pipeline/actions/workflows/checks.yml/badge.svg?branch=main&event=push)](https://github.com/CHNragdoll/anki-pipeline/actions/workflows/checks.yml)
-[![原创代码许可证](https://img.shields.io/github/license/CHNragdoll/anki-pipeline?style=flat&label=Code%20license)](LICENSE)
+<p align="center">
+  <a href="https://github.com/CHNragdoll/anki-pipeline/stargazers"><img src="https://img.shields.io/github/stars/CHNragdoll/anki-pipeline?style=flat&amp;label=Stars" alt="GitHub Stars"></a>
+  <a href="https://github.com/CHNragdoll/anki-pipeline/forks"><img src="https://img.shields.io/github/forks/CHNragdoll/anki-pipeline?style=flat&amp;label=Forks" alt="GitHub Forks"></a>
+  <a href="https://github.com/CHNragdoll/anki-pipeline/issues"><img src="https://img.shields.io/github/issues/CHNragdoll/anki-pipeline?style=flat&amp;label=Issues" alt="开放 Issues"></a>
+  <a href="#项目数据"><img src="https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/downloads.svg" alt="Downloads"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/CHNragdoll/anki-pipeline/actions/workflows/checks.yml"><img src="https://github.com/CHNragdoll/anki-pipeline/actions/workflows/checks.yml/badge.svg?branch=main&amp;event=push" alt="main 检查"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/CHNragdoll/anki-pipeline?style=flat&amp;label=Code%20license" alt="原创代码许可证"></a>
+</p>
 <!-- project-metrics:badges:end -->
 
-[项目概述](#项目概述) · [考研资料](#考研资料) · [真题 PDF 与 Anki 下载](#math-downloads) · [做题本 PDF 下载](#workbook-downloads) · [做题本双页实图](#workbook-previews) · [反馈问题](#反馈问题) · [政治双端实拍](#政治双端功能实拍) · [真题词频统计](#frequency-guide) · [项目架构](#project-architecture)
+<p align="center">
+  <a href="https://chnragdoll.github.io/anki-pipeline/"><strong>资料官网</strong></a> ·
+  <a href="https://chnragdoll.github.io/anki-pipeline/catalog/annual2027/">2027 真题</a> ·
+  <a href="https://chnragdoll.github.io/anki-pipeline/catalog/all/">历年真题与详解</a> ·
+  <a href="https://chnragdoll.github.io/anki-pipeline/catalog/workbooks/">打印做题本</a> ·
+  <a href="https://chnragdoll.github.io/anki-pipeline/catalog/anki/">Anki 卡包</a> ·
+  <a href="https://github.com/CHNragdoll/anki-pipeline/discussions">讨论区</a> ·
+  <a href="#反馈问题">问题反馈</a>
+</p>
+
+<p align="center">按科目和年份查找历年真题，在线预览正文，免费下载 PDF 和 Anki 卡包。</p>
+
+<p align="center">
+  <a href="https://chnragdoll.github.io/anki-pipeline/"><img src="assets/open-library.svg" width="208" alt="进入考研资料官网 →"></a>
+</p>
+
+<p align="center">
+  <strong>在线练习 · <a href="https://chnragdoll.github.io/yanxishi/">研习室 Yanxishi</a></strong><br>
+  <a href="https://yanxishi.dad.ac.cn/">打开网页版</a> ·
+  <a href="https://chnragdoll.github.io/yanxishi/guide.html#guide/start">使用指南</a> ·
+  <a href="https://github.com/CHNragdoll/yanxishi/releases">下载客户端</a>
+</p>
+
+<p align="center">
+  如果这些资料帮到了你，欢迎点击右上角的 ⭐ Star 支持项目。
+</p>
 
 <!-- pinned-entrypoints:start: keep overview, downloads and feedback above feature updates -->
 
@@ -213,8 +253,6 @@ A4 打印版，含逐句手译、阅读真题与答题复盘、年度阅读分�
 
 ## 项目数据
 
-[下载量趋势、每日变化和附件版本历史](https://chnragdoll.github.io/anki-pipeline/#download-history)
-
 [Star 记录 macOS 源码与构建说明](apps/star-roster/README.md) · 在 Mac 上查看项目统计、Star／Fork 记录和本地 Git 历史。
 
 下图统计当前下载表中的正式卡包。卡数包含说明与查阅卡，跨书、跨年份可能重复；数学一、二、三分包统计；不将英语例句当作试题相加。
@@ -237,9 +275,7 @@ A4 打印版，含逐句手译、阅读真题与答题复盘、年度阅读分�
 
 ### 每日访客与克隆
 
-[打开完整交互统计页](https://chnragdoll.github.io/anki-pipeline/)
-
-README 图上直接标注数值；交互统计页支持悬停、点按固定、键盘查看、时间范围筛选和逐日数据表。GitHub README 以图片展示，无法直接运行交互脚本。
+下图展示每日访客与克隆数据。
 
 <picture>
   <source media="(max-width: 640px)" srcset="https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/traffic-mobile.svg">
@@ -260,7 +296,7 @@ README 图上直接标注数值；交互统计页支持悬停、点按固定、�
 
 ### 仓库维护热力图
 
-[![本仓库默认分支近一年的每日提交热力图](https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/maintenance.svg)](https://chnragdoll.github.io/anki-pipeline/#maintenance)
+![本仓库默认分支近一年的每日提交热力图](https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/maintenance.svg)
 
 按本仓库默认分支的提交者日期（UTC）统计，包含合并提交，不混入账号其他仓库的贡献。交互页可悬停、点按日期查看每日提交数，支持近一年／90天／30天切换。
 
@@ -565,11 +601,11 @@ Web 和 Anki 均由同一 PostgreSQL 内容投影生成。2024 年选择题来�
 
 macOS「Star 记录」读取公开统计站、GitHub API、运行快照和本地 Git 检出。加密归档有授权时在本机解密。图中的桌面端链路基于 `0e4b29d` 加本次新增的 [macOS 源码](apps/star-roster/README.md)。
 
-做题本按各科《真题与详解》核对作答空间，沿用各科固定 Release 分发。首页下载表由 [Pages 生成脚本](scripts/render_exam_pages.py) 读取，并生成各科及做题本下载专题。
+做题本按各科《真题与详解》核对作答空间，沿用各科固定 Release 分发。首页下载表由 [Pages 生成脚本](scripts/render_exam_pages.py) 读取，并生成资料官网、各科及做题本下载专题。
 
 私有真题库与 Anki Pipeline 是同一套交付系统，题库负责来源核验、离线阅读和成品生成，公开仓库负责分发与统计。下载栏目从历史附件计数生成跨版本累计和每日变化。GitHub Pages 与本地「Star 记录」使用同一份统计，发行页按维护中的标签查看。[统计口径](docs/PROJECT_METRICS.md)
 
-「Star 记录」的搜索与下载面板读取 Search Console、GA4 和 GitHub 数据。公开下载页仅在访客同意后记录 GA4 下载按钮点击。Google 报表由桌面 App 通过只读 OAuth 获取。架构图以 `e45c01cb` 为基线，已标明研习室独立维护后的交付边界。
+「Star 记录」的「官网访问」按站点展示考研资料库和研习室官网的浏览量、访客数、访问来源及下载点击。「搜索与下载」读取 Search Console、GA4 和 GitHub 数据。两站仅在访客同意后启用 GA4，下载点击与 Release 实际下载分开统计。Google 报表由桌面 App 通过只读 OAuth 获取。架构图以 `6a1ec7c6` 为基线，包含本次官网和统计页调整。
 
 [研习室独立仓库](https://github.com/CHNragdoll/yanxishi)提供部署说明与版本信息，应用源码在独立私有仓库维护。这里提供[产品介绍与截图](apps/kaoyan-platform/demo/README.md)、[研习室宣传片](apps/kaoyan-platform/demo/study.mp4)和[反馈入口](https://github.com/CHNragdoll/anki-pipeline/discussions/115)。
 

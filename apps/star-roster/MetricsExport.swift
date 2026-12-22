@@ -225,7 +225,7 @@ struct MetricsExport {
         if !publicSelected.isEmpty {
             await report("正在读取项目历史…")
             do {
-                let url = ProjectMetrics.pageURL.appendingPathComponent("snapshot.json")
+                let url = ProjectMetrics.siteURL.appendingPathComponent("snapshot.json")
                 let (data, response) = try await URLSession.shared.data(for: URLRequest(url: url,
                            cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30))
                 guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw RosterError.invalidResponse }

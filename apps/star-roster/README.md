@@ -1,6 +1,6 @@
 # Star 记录（macOS）
 
-用于查看 anki-pipeline 的项目数据、Star 增减与名单、Fork 记录，以及本地提交图和文件差异。公开统计来自 [GitHub Pages](https://chnragdoll.github.io/anki-pipeline/)，Git 记录读取本地检出。
+用于查看 anki-pipeline 的项目数据、Star 增减与名单、Fork 记录，以及本地提交图和文件差异。公开统计来自 [GitHub Pages](https://chnragdoll.github.io/anki-pipeline/analystic/)，Git 记录读取本地检出。
 
 ## 构建和打开
 
@@ -42,7 +42,7 @@ Star 名单及加密的 Fork 快照需要 GPG 和维护者已有的解密文件 
 1. 在 Google Cloud 项目中启用 Google Search Console API 和 Google Analytics Data API，创建桌面应用 OAuth 客户端。首次配置时为 OAuth 应用设置受众。若使用测试模式，把有 Search Console 和 GA4 读取权限的 Google 账号加到测试用户中。
 2. 在 App 点击「连接 Google」，选择桌面客户端 JSON，并在系统浏览器中授予只读权限。本机凭据保存在当前用户的 Application Support 目录，文件权限为 `0600`。在 Google 账号的第三方连接页面可撤销授权。
 3. 在 GA4 为 Pages 创建 Web 数据流。把数据流的 Measurement ID 配为仓库 Actions 变量 `GA4_MEASUREMENT_ID`，将数字 Property ID 填入 App。
-4. 在 GA4 创建事件范围的自定义维度，事件参数填写 `download_slot`。Pages 部署时识别 README 中的固定下载栏目，访客开启页面底部的点击统计后，在相关链接点击时发送 `release_download_click`。缺少 Measurement ID 或访客未开启统计时，页面不会加载 Google Analytics 标签。
+4. 在 GA4 创建事件范围的自定义维度，事件参数填写 `download_slot`。Pages 部署时识别 README 中的固定下载栏目，访客开启页面底部的访问与点击统计后，在相关链接点击时发送 `release_download_click`。缺少 Measurement ID 或访客未开启统计时，页面不会加载 Google Analytics 标签。
 5. 部署后使用 GA4 DebugView 核对点击事件，待 GA4 报表处理完成再在 App 中读取。Search Console 可读取已有搜索历史，GA4 点击从标签启用后开始积累。
 
 Google 报表和 OAuth 授权信息仅由本地 App 使用。公开 Pages 包含启用点击采集所需的公开 Measurement ID。
@@ -56,3 +56,9 @@ Google 报表和 OAuth 授权信息仅由本地 App 使用。公开 Pages 包含
 - Markdown 附有同样完整的 JSON。
 
 名单明细取自本机已授权解密的归档，包含 GitHub 用户名与采样时间。Google 报表取自已连接的只读来源。导出文件只写入选择的本机位置，OAuth 凭据和 GPG 密钥不进入报表。
+
+## 官网访问
+
+在「项目数据 → 官网访问」切换考研资料库和研习室官网。两站使用同一 GA4 属性，按域名和路径区分，分别征求同意。旧版点击授权不会自动启用浏览统计。选择近 7、28 或 90 天可查看浏览量、区间访客数、下载点击、域名、热门页面和会话来源。报表包含今天，以 GA4 属性时区为准。
+
+每次同意的页面加载发送一次 `site_page_view`。本次加载的首次下载点击发送 `site_download_page`，每次点击发送 `release_download_click`。点击率为发生下载点击的浏览次数除以浏览量。点击不代表下载完成。授权失效时请在「搜索与下载」重新连接 Google。
