@@ -1,6 +1,6 @@
 # 考研历年真题、做题本 PDF 与 Anki 卡包：数学、政治、英语、408、管理类综合能力（199）、经济类综合能力（396）及英语词汇
 
-[资料官网](https://chnragdoll.github.io/anki-pipeline/) · [项目概述](#项目概述) · [考研资料](#考研资料) · [真题 PDF 与 Anki 下载](#math-downloads) · [做题本 PDF 下载](#workbook-downloads) · [做题本双页实图](#workbook-previews) · [反馈问题](#反馈问题) · [政治双端实拍](#政治双端功能实拍) · [真题词频统计](#frequency-guide) · [项目架构](#project-architecture)
+[资料官网](https://kaoyan.dad.ac.cn/) · [GitHub Pages](https://chnragdoll.github.io/anki-pipeline/) · [项目概述](#项目概述) · [考研资料](#考研资料) · [真题 PDF 与 Anki 下载](#math-downloads) · [做题本 PDF 下载](#workbook-downloads) · [做题本双页实图](#workbook-previews) · [反馈问题](#反馈问题) · [政治双端实拍](#政治双端功能实拍) · [真题词频统计](#frequency-guide) · [项目架构](#project-architecture)
 
 <p align="center">
   <a href="https://chnragdoll.github.io/anki-pipeline/"><img src="scripts/library/brand.svg" width="84" height="84" alt="Anki Pipeline"></a>
@@ -37,7 +37,7 @@
 <p align="center">按科目和年份查找历年真题，在线预览正文，免费下载 PDF 和 Anki 卡包。</p>
 
 <p align="center">
-  <a href="https://chnragdoll.github.io/anki-pipeline/"><img src="assets/open-library.svg" width="208" alt="进入考研资料官网 →"></a>
+  <a href="https://kaoyan.dad.ac.cn/"><img src="assets/open-library.svg" width="208" alt="进入考研资料官网 →"></a>
 </p>
 
 <p align="center">

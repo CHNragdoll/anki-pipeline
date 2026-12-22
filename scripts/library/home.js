@@ -30,17 +30,13 @@ for (const item of items) {
 }
 items.sort((a,b) => a.prefix.localeCompare(b.prefix) || types.indexOf(a.type)-types.indexOf(b.type))
 function matches(row, group) {
-  if (group === 'all') return true
-  if (group === 'anki' || group === 'syllabus') return row.type === group
-  if (group === 'workbooks') return /^a[45]-/.test(row.type)
-  if (group === 'review') return row.prefix === 'audited-exam-pdfs'
-  if (group === 'english' && /^(redbook|liux)/.test(row.prefix)) return true
-  return row.group === group || row.subject === group
+  return row.groups ? row.groups.includes(group) : row.group === group
 }
 const arrow = '<svg class="icon" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>'
 const download = '<svg class="icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>'
 const format = n => n.toLocaleString('zh-CN')
 function homepage() {
+$('#subjects').replaceChildren()
 for (const [key,[name,desc,code,color,icon]] of Object.entries(subjects)) {
   const rows = items.filter(r => matches(r,key))
   const total = rows.every(r => Number.isFinite(r.count)) ? format(rows.reduce((sum,r)=>sum+r.count,0))+' 次下载' : ''
@@ -141,11 +137,10 @@ function link(label,url) {
 }
 const rows = items.filter(row => matches(row,group))
 const descriptions = {
-  annual2027:'数政英与 199 管综分包下载。两个压缩包均已收录勘误，也可单独下载勘误记录。',
   notes:'2027 版 · 715 页，按科目、章节和考点编排，附插图、总结与考试大纲。',
   translation:'2000—2026 年 · 英语一 957 页，英语二 900 页。含逐句手译、阅读复盘和英译汉专项，适合 A4 打印。'
 }
-$('#description').textContent = descriptions[group] || (detail ? titles[group] : rows.length+' 份资料 · 选择名称查看详情，或直接下载')
+if (!detail && descriptions[group]) $('#description').textContent = descriptions[group]
 if (detail && rows[0].parent) {
   const parent = rows[0].parent
   const name = parent === 'annual2027.core' ? '数政英' : '199 管综'
