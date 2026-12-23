@@ -302,8 +302,10 @@ def hourly_rows(payload: dict, start: dt.datetime, end: dt.datetime, stamp: str)
     return sorted(result.values(), key=lambda r:(r["date"],r["host"]))
 
 
-def collect_details(token: str, zone: str, previous: dict | None, now: dt.datetime, fetcher=fetch) -> dict:
+def collect_details(token: str, zone: str, previous: dict | None, now: dt.datetime, fetcher=fetch, selected_window: str | None = None) -> dict:
     windows = detail_windows(now)
+    if selected_window is not None:
+        windows = {k:v for k,v in windows.items() if k==selected_window}
     prior = {(x["kind"],x["window"]): x for x in (previous or {}).get("detail_sets", [])}
     stamp = iso(now)
     def collect_one(kind):
@@ -350,11 +352,19 @@ def collect_details(token: str, zone: str, previous: dict | None, now: dt.dateti
     # Bound concurrency and query count below the documented 300/5min rate.
     with ThreadPoolExecutor(max_workers=4) as pool:
         details = [x for items in pool.map(collect_one, DETAIL_FIELDS) for x in items]
-    hs, he = windows["24h"]
-    try:
-        hourly = hourly_rows(fetcher(token, hourly_query(zone, hs, he)),hs,he,stamp)
-        hourly_status = "available" if hourly else "no_data"
-    except Exception:
+    # Local manual refresh queries only the currently selected visitor window.
+    # Other valid encrypted/cloud values remain usable but explicitly stale.
+    if selected_window is not None:
+        details.extend({**item, "status": "stale"} for key,item in prior.items() if key[1] not in windows and item.get("rows"))
+    if "24h" in windows:
+        hs, he = windows["24h"]
+        try:
+            hourly = hourly_rows(fetcher(token, hourly_query(zone, hs, he)),hs,he,stamp)
+            hourly_status = "available" if hourly else "no_data"
+        except Exception:
+            hourly = (previous or {}).get("hourly",[])
+            hourly_status = "stale" if hourly else "unavailable"
+    else:
         hourly = (previous or {}).get("hourly",[])
         hourly_status = "stale" if hourly else "unavailable"
     print(f"Cloudflare hourly aggregate: {hourly_status}.",file=sys.stderr)
@@ -379,7 +389,7 @@ def merge(previous: dict | None, fresh: list[dict], collected_at: str) -> dict:
             "days": sorted(result.values(), key=lambda r: (r["date"], r["host"]))}
 
 
-def collect(token: str, zone: str, previous: dict | None, now: dt.datetime | None = None, fetcher=fetch) -> dict:
+def collect(token: str, zone: str, previous: dict | None, now: dt.datetime | None = None, fetcher=fetch, selected_window: str | None = None) -> dict:
     now = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc)
     collected_at = iso(now)
     # 30 UTC days, within 31-day retention. Small 7-day chunks reduce sampling;
@@ -398,7 +408,7 @@ def collect(token: str, zone: str, previous: dict | None, now: dt.datetime | Non
         report["uv_days"] = (previous or {}).get("uv_days", [])
         report["uv_status"] = {scope: "unavailable" for scope in (ZONE_SCOPE, *HOSTS)}
     try:
-        report.update(collect_details(token, zone, previous, now, fetcher))
+        report.update(collect_details(token, zone, previous, now, fetcher, selected_window))
     except Exception:
         # Rich detail must never block PV/Visits/Requests/UV archive.
         for key in ("detail_sets", "hourly", "hourly_status"):
@@ -407,7 +417,30 @@ def collect(token: str, zone: str, previous: dict | None, now: dt.datetime | Non
     return report
 
 
+def local_main() -> int:
+    """Authenticated host-only IPC. Token in stdin, report in stdout; no files."""
+    try:
+        request = json.loads(sys.stdin.read(20_000_000))
+        token, zone, window = request["token"], request["zone"], request["window"]
+        if not isinstance(token,str) or not re.fullmatch(r"[a-zA-Z0-9_-]{10,512}",token):
+            raise ValueError("invalid token")
+        if not re.fullmatch(r"[a-fA-F0-9]{32}",zone) or window not in ("24h","7","28","30","90"):
+            raise ValueError("invalid local request")
+        previous = request.get("previous")
+        if previous is not None and not isinstance(previous,dict):
+            raise ValueError("invalid previous report")
+        report = collect(token,zone,previous,selected_window=window)
+        json.dump(report,sys.stdout,ensure_ascii=False,separators=(",",":"))
+        return 0
+    except Exception:
+        # No raw errors or token in stdout/stderr. Caller keeps last good report.
+        print("Cloudflare live refresh unsuccessful.",file=sys.stderr)
+        return 1
+
+
 def main() -> int:
+    if sys.argv[1:] == ["--local-json"]:
+        return local_main()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--previous", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)

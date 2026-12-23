@@ -1,5 +1,6 @@
 import Charts
 import SwiftUI
+import Security
 private typealias WebsiteState<Value> = SwiftUI.State<Value>
 
 private struct SiteReport: Decodable {
@@ -29,6 +30,8 @@ struct WebsiteView: View {
     @WebsiteState private var report: SiteReport?
     @WebsiteState private var failure: String?
     @WebsiteState private var retry = 0
+    @StateObject private var cloudflareStore = CloudflareLiveStore()
+    @WebsiteState private var showingCloudflareConfig = false
 
     var body: some View {
         ScrollView {
@@ -43,7 +46,19 @@ struct WebsiteView: View {
                     Picker("范围", selection: $days) {
                         ForEach(reportMode == 0 ? [0, 7, 28, 30, 90] : [7, 28, 90], id: \.self) { n in Text(n == 0 ? "近 24 小时" : "近 \(n) 天").tag(n) }
                     }.labelsHidden().frame(width: 110)
-                    Button { retry += 1 } label: { Image(systemName: "arrow.clockwise") }.help("刷新官网数据")
+                    Button {
+                        if reportMode == 0 { Task { await cloudflareStore.refresh(window:days==0 ? "24h" : String(days)) } }
+                        else { retry += 1 }
+                    } label: {
+                        if reportMode == 0 && cloudflareStore.busy { ProgressView().controlSize(.small) }
+                        else { Image(systemName:"arrow.clockwise") }
+                    }.disabled(reportMode == 0 && cloudflareStore.busy)
+                        .help(reportMode == 0 && cloudflareStore.configured ? "直接读取 Cloudflare 最新聚合数据" : "刷新官网归档")
+                    if reportMode == 0 {
+                        Button { showingCloudflareConfig=true } label: { Image(systemName:"gearshape") }
+                            .help("本地实时配置")
+                            .accessibilityLabel("本地实时配置")
+                    }
                 }
                 HStack {
                     Picker("报表", selection: $reportMode) {
@@ -60,8 +75,8 @@ struct WebsiteView: View {
                     }
                 }
                 if reportMode == 0 {
-                    CloudflareSiteView(host: site == "anki-pipeline" ? "kaoyan.dad.ac.cn" : "yanxishi.dad.ac.cn", days: days, timeZone: timeZone)
-                        .id("\(site)-\(days)-\(refreshID)-\(retry)")
+                    CloudflareSiteView(host: site == "anki-pipeline" ? "kaoyan.dad.ac.cn" : "yanxishi.dad.ac.cn", days:days,timeZone:timeZone,store:cloudflareStore)
+                        .id("\(site)-\(days)-\(refreshID)")
                 } else if searchMode {
                     let source = site == "anki-pipeline" && customDomain ? "kaoyan" : site
                     SiteSearchView(source: source, days: days)
@@ -95,7 +110,8 @@ struct WebsiteView: View {
                     ProgressView("正在读取 GA4…").frame(maxWidth: .infinity)
                 }
             }.frame(maxWidth: 840, alignment: .leading).padding(28).frame(maxWidth: .infinity)
-        }.onChange(of: reportMode) { _, mode in
+        }.sheet(isPresented:$showingCloudflareConfig){CloudflareConfigSheet(store:cloudflareStore)}
+        .onChange(of: reportMode) { _, mode in
             if mode != 0 && ![7,28,90].contains(days) { days = 28 }
         }.task(id: "\(reportMode)-\(refreshID)-\(site)-\(days)-\(property)-\(retry)") {
             guard reportMode == 1 else { return }
@@ -165,6 +181,178 @@ private struct CloudflareReport: Decodable {
     let hourlyStatus: String?
 }
 
+// MARK: - Optional local Cloudflare analytics access
+private enum CloudflareLocalError: Error { case keychain, credentials, helper, response }
+
+private enum CloudflareKeychain {
+    static let service="local.anki-pipeline.star-roster.cloudflare"
+    static let account="zone-analytics-read"
+    static let zonePreference="cloudflare.live.zoneID"
+    static var query:[String:Any] {
+        [kSecClass as String:kSecClassGenericPassword,
+         kSecAttrService as String:service,
+         kSecAttrAccount as String:account,
+         kSecAttrSynchronizable as String:kCFBooleanFalse as Any]
+    }
+    static var zone:String {UserDefaults.standard.string(forKey:zonePreference) ?? ""}
+    static func validZone(_ value:String)->Bool {value.range(of:"^[A-Fa-f0-9]{32}$",options:.regularExpression) != nil}
+    static func validToken(_ value:String)->Bool {value.range(of:"^[A-Za-z0-9_-]{10,512}$",options:.regularExpression) != nil}
+    static var configured:Bool {
+        validZone(zone) && SecItemCopyMatching(query as CFDictionary,nil)==errSecSuccess
+    }
+    static func save(token:String,zone:String)throws {
+        guard validToken(token),validZone(zone) else{throw CloudflareLocalError.credentials}
+        let data=Data(token.utf8)
+        let update=[kSecValueData as String:data]
+        let status=SecItemUpdate(query as CFDictionary,update as CFDictionary)
+        if status==errSecItemNotFound {
+            var item=query;item[kSecValueData as String]=data
+            guard SecItemAdd(item as CFDictionary,nil)==errSecSuccess else{throw CloudflareLocalError.keychain}
+        } else if status != errSecSuccess {throw CloudflareLocalError.keychain}
+        UserDefaults.standard.set(zone,forKey:zonePreference)
+    }
+    static func token()throws->String {
+        var request=query;request[kSecReturnData as String]=true;request[kSecMatchLimit as String]=kSecMatchLimitOne
+        var result:CFTypeRef?
+        guard SecItemCopyMatching(request as CFDictionary,&result)==errSecSuccess,
+              let data=result as? Data,let value=String(data:data,encoding:.utf8),validToken(value)
+        else {throw CloudflareLocalError.keychain}
+        return value
+    }
+    static func remove()throws {
+        let status=SecItemDelete(query as CFDictionary)
+        guard status==errSecSuccess || status==errSecItemNotFound else{throw CloudflareLocalError.keychain}
+        UserDefaults.standard.removeObject(forKey:zonePreference)
+    }
+}
+
+private enum CloudflareLocalHelper {
+    static func collect(token:String,zone:String,window:String,previous:Data?) async throws->Data {
+        // The credential and previous private aggregate are transmitted solely
+        // through the child stdin pipe. No file, argv or environment secret.
+        let input=try JSONSerialization.data(withJSONObject:[
+            "token":token,"zone":zone,"window":window,
+            "previous":try previous.map{try JSONSerialization.jsonObject(with:$0)} ?? NSNull()
+        ])
+        return try await Task.detached(priority:.utility){
+            guard let helper=Bundle.main.url(forResource:"cloudflare_metrics",withExtension:"py"),
+                  FileManager.default.isExecutableFile(atPath:"/usr/bin/python3") else{throw CloudflareLocalError.helper}
+            let process=Process(),stdin=Pipe(),stdout=Pipe()
+            process.executableURL=URL(fileURLWithPath:"/usr/bin/python3")
+            process.arguments=[helper.path,"--local-json"]
+            process.standardInput=stdin;process.standardOutput=stdout;process.standardError=FileHandle.nullDevice
+            try process.run()
+            let timeout=DispatchWorkItem{if process.isRunning{process.terminate()}}
+            DispatchQueue.global(qos:.utility).asyncAfter(deadline:.now()+180,execute:timeout)
+            defer{timeout.cancel()}
+            DispatchQueue.global(qos:.utility).async {
+                do{try stdin.fileHandleForWriting.write(contentsOf:input)}catch{}
+                try? stdin.fileHandleForWriting.close()
+            }
+            let output=stdout.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            guard process.terminationStatus==0,!output.isEmpty else{throw CloudflareLocalError.response}
+            return output
+        }.value
+    }
+}
+
+@MainActor
+private final class CloudflareLiveStore:ObservableObject {
+    @Published private(set)var configured=CloudflareKeychain.configured
+    @Published private(set)var report:CloudflareReport?
+    @Published private(set)var busy=false
+    @Published private(set)var source="GitHub 加密归档"
+    @Published private(set)var failure:String?
+    @Published private(set)var status:String?
+    private var currentBytes:Data?
+    private var lastAttempt:Date?
+    private func decode(_ bytes:Data)throws->CloudflareReport {
+        let model=try Archive().decoder().decode(CloudflareReport.self,from:bytes)
+        guard model.schemaVersion==1,model.timezone=="UTC",!model.days.isEmpty else{throw CloudflareLocalError.response}
+        return model
+    }
+    func loadArchive(force:Bool=false) async {
+        guard !busy else{return}
+        busy=true;defer{busy=false}
+        do {
+            let bytes=try await Archive().encryptedExportRun(path:"latest-cloudflare.json.gpg")
+            let value=try decode(bytes)
+            if force || report==nil || value.collectedAt >= (report?.collectedAt ?? "") {
+                currentBytes=bytes;report=value;source="GitHub 加密归档"
+            }
+            failure=nil;status=nil
+        }catch{
+            if report==nil {failure="无法读取加密归档，请检查网络和本机名单解密文件。"}
+            else {status="云归档暂不可读，已保留已有数据。"}
+        }
+    }
+    func refresh(window:String) async {
+        guard !busy else{return}
+        configured=CloudflareKeychain.configured
+        guard configured else{await loadArchive(force:true);return}
+        if let lastAttempt,Date().timeIntervalSince(lastAttempt)<30 {
+            status="本地直连限频：两次请求间隔至少 30 秒，已保留最后成功数据。";return
+        }
+        if currentBytes==nil {await loadArchive()}
+        guard !busy else{return}
+        busy=true;lastAttempt=Date();status="正在直连 Cloudflare 读取最新聚合（所选时间范围）…"
+        defer{busy=false}
+        do {
+            let secret=try CloudflareKeychain.token()
+            let bytes=try await CloudflareLocalHelper.collect(token:secret,zone:CloudflareKeychain.zone,window:window,previous:currentBytes)
+            let value=try decode(bytes)
+            currentBytes=bytes;report=value;source="本地直连 Cloudflare"
+            failure=nil;status=nil
+        }catch{
+            status="本地直连失败或不可用；未覆盖最后成功数据，仍可读取 GitHub 加密归档。请检查只读令牌、网络及 Zone ID。"
+            if report==nil{failure="本地直连和云归档均不可用。"}
+        }
+    }
+    func save(token:String,zone:String)throws{
+        try CloudflareKeychain.save(token:token,zone:zone)
+        configured=CloudflareKeychain.configured;status=nil;lastAttempt=nil
+    }
+    func remove()throws{
+        try CloudflareKeychain.remove();configured=false;lastAttempt=nil;status=nil
+    }
+}
+
+private struct CloudflareConfigSheet:View {
+    @ObservedObject var store:CloudflareLiveStore
+    @Environment(\.dismiss) private var dismiss
+    @WebsiteState private var zone=CloudflareKeychain.zone
+    @WebsiteState private var token=""
+    @WebsiteState private var errorMessage:String?
+    @WebsiteState private var confirmRemoval=false
+    var body:some View {
+        VStack(alignment:.leading,spacing:13) {
+            Text("本地实时配置").font(.title2.bold())
+            Text("仅使用 dad.ac.cn 的 Zone Analytics: Read 只读令牌。保存到 macOS 系统钥匙串，不上传 GitHub、不会显示已保存令牌。").foregroundStyle(.secondary)
+            Label(store.configured ? "已保存本机直连配置" : "未配置：刷新仍读取 GitHub 加密归档",systemImage:store.configured ? "checkmark.shield.fill" : "lock")
+            TextField("Cloudflare Zone ID（32位）",text:$zone).textFieldStyle(.roundedBorder)
+            SecureField(store.configured ? "新令牌（仅替换时填写）" : "Cloudflare API Token",text:$token).textFieldStyle(.roundedBorder)
+            if let errorMessage{Text(errorMessage).foregroundStyle(.red)}
+            Text("直连仅在点击刷新时请求当前范围；不触发 GitHub Actions，不增加访客跟踪。Cloudflare 边缘聚合本身仍有延迟，失败保留已有报表。").font(.callout).foregroundStyle(.secondary)
+            HStack {
+                if store.configured {Button("移除本机配置",role:.destructive){confirmRemoval=true}}
+                Spacer()
+                Button("取消"){token="";dismiss()}
+                Button("保存到钥匙串"){
+                    do {try store.save(token:token.trimmingCharacters(in:.whitespacesAndNewlines),zone:zone.trimmingCharacters(in:.whitespacesAndNewlines));token="";dismiss()}
+                    catch{errorMessage="无法保存。请检查 Zone ID、令牌格式和系统钥匙串权限。"}
+                }.buttonStyle(.borderedProminent)
+                    .disabled(!CloudflareKeychain.validZone(zone.trimmingCharacters(in:.whitespacesAndNewlines)) || !CloudflareKeychain.validToken(token.trimmingCharacters(in:.whitespacesAndNewlines)))
+            }
+        }.padding(24).frame(width:470)
+        .confirmationDialog("移除本机 Cloudflare 令牌？",isPresented:$confirmRemoval){
+            Button("移除本机配置",role:.destructive){
+                do{try store.remove();token="";dismiss()}catch{errorMessage="无法移除本机钥匙串配置。"}
+            }
+        }message:{Text("仅删除本机保存的凭据，保留 GitHub Actions 的令牌和已采集归档。")}
+    }
+}
+
 // Cloudflare maintains calendar-day buckets in UTC. Display the bucket's
 // actual UTC boundaries converted to the user's chosen zone, never relabel
 // an UTC total as a local-midnight daily total.
@@ -195,8 +383,7 @@ private struct CloudflareSiteView: View {
     let host: String
     let days: Int
     let timeZone: MetricsTimeZone
-    @WebsiteState private var report: CloudflareReport?
-    @WebsiteState private var failure: String?
+    @ObservedObject var store:CloudflareLiveStore
     @WebsiteState private var trendMetric: VisitorMetric = .views
     @WebsiteState private var compare = false
     private var labels:VisitorTimeLabels { .init(zone:timeZone) }
@@ -212,7 +399,7 @@ private struct CloudflareSiteView: View {
 
     var body: some View {
         VStack(alignment:.leading,spacing:14) {
-            if let report {
+            if let report=store.report {
                 let allRows=days == 0 ? (report.hourly ?? []) : report.days.filter{$0.date >= cutoff(for:days)}
                 let rows=allRows.filter{$0.host==host}.sorted{$0.date<$1.date}
                 let uvRows=(report.uvDays ?? []).filter{$0.scope=="dad.ac.cn" && $0.date>=cutoff(for:days == 0 ? 8 : days)}
@@ -222,7 +409,15 @@ private struct CloudflareSiteView: View {
                     Spacer()
                     Text(host).textSelection(.enabled).foregroundStyle(.secondary)
                 }
-                Text("\(timeZone.label) · 最近成功采集：\(labels.instant(report.collectedAt)) · 含未结束数据，最近时段可能延迟或下修。").font(.callout).foregroundStyle(.secondary)
+                HStack {
+                    Label(store.source,systemImage:store.source=="本地直连 Cloudflare" ? "bolt.horizontal" : "lock.shield")
+                        .font(.caption.bold()).foregroundStyle(store.source=="本地直连 Cloudflare" ? Color.green : Color.secondary)
+                    Text("\(timeZone.label) · 最近成功采集：\(labels.instant(report.collectedAt))").font(.callout).foregroundStyle(.secondary)
+                    Spacer()
+                    if store.configured { Button("读取云归档"){Task{await store.loadArchive(force:true)}}.buttonStyle(.link).disabled(store.busy) }
+                }
+                if let status=store.status { Text(status).font(.callout).foregroundStyle(store.busy ? Color.secondary : Color.orange) }
+                Text("Cloudflare 聚合数据可能延迟、采样或修订；本地直连不等于逐个访客的即时事件。").font(.caption).foregroundStyle(.secondary)
                 HStack {
                     metric("页面浏览 PV",rows.compactMap(\.views))
                     metric("访问次数 Visits",rows.compactMap(\.visits))
@@ -244,19 +439,10 @@ private struct CloudflareSiteView: View {
                 HostComparison(rows:allRows)
                 VisitorDetailTable(rows:allRows.filter{compare || $0.host==host}, uvRows:uvRows, labels:labels, hourly:days==0)
                 VisitorDetails(report:report,host:host,window:days==0 ? "24h" : String(days),labels:labels)
-            } else if let failure {
+            } else if let failure=store.failure {
                 ContentUnavailableView("无法读取 Cloudflare 私密统计",systemImage:"exclamationmark.triangle",description:Text(failure+"\n请确认工作流已成功采集及本机名单解密文件可用。"))
-            } else { ProgressView("正在读取加密的 Cloudflare 报表…").frame(maxWidth:.infinity) }
-        }.task {
-            do {
-                let archive=Archive()
-                let bytes=try await archive.encryptedExportRun(path:"latest-cloudflare.json.gpg")
-                let data=try archive.decoder().decode(CloudflareReport.self,from:bytes)
-                guard !Task.isCancelled else {return}
-                guard data.schemaVersion==1,data.timezone=="UTC" else {failure="报表版本不受支持。";return}
-                report=data
-            } catch { if !Task.isCancelled {failure=error.localizedDescription} }
-        }
+            } else { ProgressView("正在读取 Cloudflare 报表…").frame(maxWidth:.infinity) }
+        }.task { await store.loadArchive() }
     }
 
     private func metric(_ title:String,_ values:[Int])->some View {

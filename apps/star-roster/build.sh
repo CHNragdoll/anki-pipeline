@@ -9,6 +9,8 @@ cp "$source_dir/Info.plist" "$app/Contents/Info.plist"
 cp "$source_dir/google_reports.py" "$app/Contents/Resources/google_reports.py"
 cp "$source_dir/MetricsCharts.js" "$app/Contents/Resources/MetricsCharts.js"
 cp "$source_dir/TrafficMap.json" "$app/Contents/Resources/TrafficMap.json"
+cp "$source_dir/../../scripts/cloudflare_metrics.py" "$app/Contents/Resources/cloudflare_metrics.py"
+cp "$source_dir/../../scripts/cloudflare_public_paths.json" "$app/Contents/Resources/cloudflare_public_paths.json"
 if [[ -n "${STAR_METRICS_PREVIEW_HTML:-}" ]]; then
     cp "$STAR_METRICS_PREVIEW_HTML" "$app/Contents/Resources/ProjectMetricsPreview.html"
 fi
