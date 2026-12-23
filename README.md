@@ -3,7 +3,7 @@
 [资料官网](https://kaoyan.dad.ac.cn/) · [GitHub Pages](https://chnragdoll.github.io/anki-pipeline/) · [项目概述](#项目概述) · [考研资料](#考研资料) · [真题 PDF 与 Anki 下载](#math-downloads) · [做题本 PDF 下载](#workbook-downloads) · [做题本双页实图](#workbook-previews) · [反馈问题](#反馈问题) · [政治双端实拍](#政治双端功能实拍) · [真题词频统计](#frequency-guide) · [项目架构](#project-architecture)
 
 <p align="center">
-  <a href="https://chnragdoll.github.io/anki-pipeline/"><img src="scripts/library/brand.svg" width="84" height="84" alt="Anki Pipeline"></a>
+  <a href="https://kaoyan.dad.ac.cn/"><img src="scripts/library/brand.svg" width="84" height="84" alt="Anki Pipeline"></a>
 </p>
 
 <h2 align="center">考研资料库 · Anki Pipeline</h2>
@@ -25,11 +25,11 @@
 <!-- project-metrics:badges:end -->
 
 <p align="center">
-  <a href="https://chnragdoll.github.io/anki-pipeline/"><strong>资料官网</strong></a> ·
-  <a href="https://chnragdoll.github.io/anki-pipeline/catalog/annual2027/">2027 真题</a> ·
-  <a href="https://chnragdoll.github.io/anki-pipeline/catalog/all/">历年真题与详解</a> ·
-  <a href="https://chnragdoll.github.io/anki-pipeline/catalog/workbooks/">打印做题本</a> ·
-  <a href="https://chnragdoll.github.io/anki-pipeline/catalog/anki/">Anki 卡包</a> ·
+  <a href="https://kaoyan.dad.ac.cn/"><strong>资料官网</strong></a> ·
+  <a href="https://kaoyan.dad.ac.cn/catalog/annual2027/">2027 真题</a> ·
+  <a href="https://kaoyan.dad.ac.cn/catalog/all/">历年真题与详解</a> ·
+  <a href="https://kaoyan.dad.ac.cn/catalog/workbooks/">打印做题本</a> ·
+  <a href="https://kaoyan.dad.ac.cn/catalog/anki/">Anki 卡包</a> ·
   <a href="https://github.com/CHNragdoll/anki-pipeline/discussions">讨论区</a> ·
   <a href="#反馈问题">问题反馈</a>
 </p>
@@ -115,7 +115,7 @@ https://github.com/user-attachments/assets/0796e004-f462-4124-ae78-55fa0f0b5372
 
 按科目下载试卷、答案、详解、A4 动态留白做题本和 Anki 完整包。其他三种做题本版式见[专项下载表](#workbook-downloads)。
 
-[考研数学历年真题 PDF 下载专题](https://chnragdoll.github.io/anki-pipeline/math/) · [考研政治历年真题 PDF 下载专题](https://chnragdoll.github.io/anki-pipeline/politics/) · [考研英语历年真题（带答题卡）PDF 下载专题](https://chnragdoll.github.io/anki-pipeline/english/) · [考研 408 历年真题 PDF 下载专题](https://chnragdoll.github.io/anki-pipeline/cs408/) · [管综下载专题](https://chnragdoll.github.io/anki-pipeline/management199/) · [经综下载专题](https://chnragdoll.github.io/anki-pipeline/economics396/)
+[考研数学历年真题 PDF 下载专题](https://kaoyan.dad.ac.cn/math/) · [考研政治历年真题 PDF 下载专题](https://kaoyan.dad.ac.cn/politics/) · [考研英语历年真题（带答题卡）PDF 下载专题](https://kaoyan.dad.ac.cn/english/) · [考研 408 历年真题 PDF 下载专题](https://kaoyan.dad.ac.cn/cs408/) · [管综下载专题](https://kaoyan.dad.ac.cn/management199/) · [经综下载专题](https://kaoyan.dad.ac.cn/economics396/)
 
 <!-- exam-download-table:start -->
 <table>
@@ -142,7 +142,7 @@ https://github.com/user-attachments/assets/0796e004-f462-4124-ae78-55fa0f0b5372
 
 **初次下载可选 A4 动态留白版**，紧凑版依据整本《真题与详解》分配作答空间，优先把能写得下的相邻题目排在同一页。另有 A4 每页最多两题、A4 每页最多三题和 A5 横向一页一题。页内空间不足时会减少同页题数或加作答续页。199 和 396 写作保留原尺寸作文格。四版均有可点击目录和前言。
 
-[打开做题本下载专题与双页实图](https://chnragdoll.github.io/anki-pipeline/workbooks/)
+[打开做题本下载专题与双页实图](https://kaoyan.dad.ac.cn/workbooks/)
 
 | 科目 | A&#8288;4&#8288;&nbsp;&#8288;动&#8288;态&#8288;留&#8288;白 | A&#8288;4&#8288;&nbsp;&#8288;每&#8288;页&#8288;最&#8288;多&#8288;两&#8288;题 | A&#8288;4&#8288;&nbsp;&#8288;每&#8288;页&#8288;最&#8288;多&#8288;三&#8288;题 | A&#8288;5&#8288;&nbsp;&#8288;横&#8288;向&#8288;一&#8288;页&#8288;一&#8288;题 |
 | --- | --- | --- | --- | --- |
@@ -163,11 +163,11 @@ A4 打印版，含逐句手译、阅读真题与答题复盘、年度阅读分�
 - 英语一 · 201　[957 页](https://github.com/CHNragdoll/anki-pipeline/releases/download/english-exams/all-english1-hand-translation.pdf)<br/><a href="https://github.com/CHNragdoll/anki-pipeline/releases/download/english-exams/all-english1-hand-translation.pdf"><img src="https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/all-english1-hand-translation-downloads.svg" alt="Downloads" width="84" height="15"></a>
 - 英语二 · 204　[900 页](https://github.com/CHNragdoll/anki-pipeline/releases/download/english-exams/all-english2-hand-translation.pdf)<br/><a href="https://github.com/CHNragdoll/anki-pipeline/releases/download/english-exams/all-english2-hand-translation.pdf"><img src="https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/all-english2-hand-translation-downloads.svg" alt="Downloads" width="84" height="15"></a>
 
-[封面与正文双页实图](#english-hand-translation) · [英语下载专题](https://chnragdoll.github.io/anki-pipeline/english/#hand-translation)
+[封面与正文双页实图](#english-hand-translation) · [英语下载专题](https://kaoyan.dad.ac.cn/english/#hand-translation)
 
 #### 考研初试答题卡 PDF 下载
 
-[答题卡固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/answer-sheets) · [答题卡下载专题](https://chnragdoll.github.io/anki-pipeline/answer-sheets/)
+[答题卡固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/answer-sheets) · [答题卡下载专题](https://kaoyan.dad.ac.cn/answer-sheets/)
 
 按科目提供旧版和新版矢量答题卡，支持打印，已加密并嵌入隐水印。396、311、333 和 306 的新版文字均为纯矢量路径。斜线表示该版本暂无对应文件。 2026-11-15 修复 396 旧版答题卡及真题试卷内嵌答题卡的纸边黑线。
 
@@ -347,7 +347,7 @@ PDF 可直接打开，附编辑权限设置、数字签名和隐形来源水印�
 
 **2026-12-03 勘误更新** · 英语一、英语二带答题卡试卷已修复 5 套试卷中的 6 处跨页断句，包括 2011 年英语一 Text 3 的 Toyota Motor。 [更新公告](https://github.com/CHNragdoll/anki-pipeline/discussions/92)
 
-[英语固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/english-exams) · [英语下载专题](https://chnragdoll.github.io/anki-pipeline/english/)
+[英语固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/english-exams) · [英语下载专题](https://kaoyan.dad.ac.cn/english/)
 
 四款封面从左到右为英语一试卷（带答题卡）、英语一答案速查、英语二试卷（带答题卡）、英语二答案速查。双页截图展示目录、大纲、完形填空、答案表格，以及翻译和写作题面与答题卡。点击图片查看大图。
 
@@ -401,7 +401,7 @@ PDF 可直接打开，附编辑权限设置、数字签名和隐形来源水印�
 
 ### 4 款 408 PDF 封面总览
 
-从左到右依次为真题试卷、答案速查、答案详解、真题与详解。四版 PDF 和独立大纲可在 [408 下载专题](https://chnragdoll.github.io/anki-pipeline/cs408/)下载。
+从左到右依次为真题试卷、答案速查、答案详解、真题与详解。四版 PDF 和独立大纲可在 [408 下载专题](https://kaoyan.dad.ac.cn/cs408/)下载。
 
 [![考研 408 历年真题四版 PDF 封面](assets/cs408-pdf/cs408-covers.jpg)](assets/cs408-pdf/cs408-covers.jpg)
 
@@ -413,7 +413,7 @@ PDF 可直接打开，附编辑权限设置、数字签名和隐形来源水印�
 
 ## 考研管综历年真题：PDF 与 Anki
 
-[管综固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/management199-exams) · [管综下载专题](https://chnragdoll.github.io/anki-pipeline/management199/)
+[管综固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/management199-exams) · [管综下载专题](https://kaoyan.dad.ac.cn/management199/)
 
 收录 **2010—2027 年**历年真题，共 18 套。[2027 单年卷](#备考笔记) 的五处待核对题面见[公告 #126](https://github.com/CHNragdoll/anki-pipeline/discussions/126)。2010—2026 年提供四版 PDF、独立 2027 考试大纲和 Anki 卡包。
 
@@ -425,7 +425,7 @@ PDF 可直接打开，附编辑权限设置、数字签名和隐形来源水印�
 
 ## 考研经综历年真题：PDF 与 Anki
 
-[经综固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/economics396-exams) · [经综下载专题](https://chnragdoll.github.io/anki-pipeline/economics396/)
+[经综固定发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/economics396-exams) · [经综下载专题](https://kaoyan.dad.ac.cn/economics396/)
 
 收录 **2011—2027 年**历年真题。[2027 单年 ZIP](#备考笔记) 为回忆版，缺第 54、55 题。2011—2026 年合订本共 16 套，提供四版 PDF、独立 2027 考试大纲和 Anki 卡包。 四版 PDF 和 Anki 卡包已补齐 2026 年卷第 42–44 题，详解版和卡包提供解题步骤。 感谢 [@Caratacus](https://github.com/Caratacus) 提供题源。 [补题记录](https://github.com/CHNragdoll/anki-pipeline/issues/47)
 
@@ -466,7 +466,7 @@ PDF 可直接打开，附编辑权限设置、数字签名和隐形来源水印�
 
 ### 考研英语答案详解 · 双页实图
 
-英语一、英语二答案详解合订本各 354 页，均收录 2000—2001 年分科前统考卷。后续按年核查，持续更新到最新年份。两册可在[下载表](#math-downloads)分别下载，也可查看[英语 PDF 下载专题](https://chnragdoll.github.io/anki-pipeline/english/)和[发布公告](https://github.com/CHNragdoll/anki-pipeline/discussions/101)。
+英语一、英语二答案详解合订本各 354 页，均收录 2000—2001 年分科前统考卷。后续按年核查，持续更新到最新年份。两册可在[下载表](#math-downloads)分别下载，也可查看[英语 PDF 下载专题](https://kaoyan.dad.ac.cn/english/)和[发布公告](https://github.com/CHNragdoll/anki-pipeline/discussions/101)。
 
 <a href="assets/english-pdf/english-details-preface.jpg"><img src="assets/english-pdf/english-details-preface.jpg" alt="序言词汇卡读法及义项标记示例" width="48%"></a>
 <a href="assets/english-pdf/english-details-covers.jpg"><img src="assets/english-pdf/english-details-covers.jpg" alt="英语一与英语二答案详解封面" width="48%"></a>
@@ -609,7 +609,7 @@ macOS「Star 记录」读取公开统计站、GitHub API、运行快照和本地
 
 私有真题库与 Anki Pipeline 是同一套交付系统，题库负责来源核验、离线阅读和成品生成，公开仓库负责分发与统计。下载栏目从历史附件计数生成跨版本累计和每日变化。GitHub Pages 与本地「Star 记录」使用同一份统计，发行页按维护中的标签查看。[统计口径](docs/PROJECT_METRICS.md)
 
-「Star 记录」的「官网访问」按站点展示考研资料库和研习室官网的浏览量、访客数、访问来源及下载点击。「搜索与下载」读取 Search Console、GA4 和 GitHub 数据。两站仅在访客同意后启用 GA4，下载点击与 Release 实际下载分开统计。Google 报表由桌面 App 通过只读 OAuth 获取。架构图以 `6a1ec7c6` 为基线，包含本次官网和统计页调整。
+「Star 记录」的「官网访问」按站点展示考研资料库和研习室官网的浏览量、访客数、访问来源及下载点击。「搜索与下载」读取 Search Console、GA4 和 GitHub 数据。两站仅在访客同意后启用 GA4，下载点击与 Release 实际下载分开统计。Google 报表由桌面 App 通过只读 OAuth 获取。架构图以 `6a1ec7c6` 为基线，GitHub Pages 保留原访问地址，kaoyan.dad.ac.cn 为搜索主站。
 
 [研习室独立仓库](https://github.com/CHNragdoll/yanxishi)提供部署说明与版本信息，应用源码在独立私有仓库维护。这里提供[产品介绍与截图](apps/kaoyan-platform/demo/README.md)、[研习室宣传片](apps/kaoyan-platform/demo/study.mp4)和[反馈入口](https://github.com/CHNragdoll/anki-pipeline/discussions/115)。
 
