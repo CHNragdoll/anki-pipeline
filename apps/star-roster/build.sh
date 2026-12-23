@@ -8,6 +8,8 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$build_dir/AppIcon.ico
 cp "$source_dir/Info.plist" "$app/Contents/Info.plist"
 cp "$source_dir/google_reports.py" "$app/Contents/Resources/google_reports.py"
 cp "$source_dir/MetricsCharts.js" "$app/Contents/Resources/MetricsCharts.js"
+cp "$source_dir/MetricsForecast.js" "$app/Contents/Resources/MetricsForecast.js"
+cp "$source_dir/MetricsAtlasCharts.js" "$app/Contents/Resources/MetricsAtlasCharts.js"
 cp "$source_dir/TrafficMap.json" "$app/Contents/Resources/TrafficMap.json"
 cp "$source_dir/../../scripts/cloudflare_metrics.py" "$app/Contents/Resources/cloudflare_metrics.py"
 cp "$source_dir/../../scripts/cloudflare_public_paths.json" "$app/Contents/Resources/cloudflare_public_paths.json"
@@ -17,7 +19,7 @@ fi
 # The Swift 6.4 optimized build crashed in async task completion during full exports.
 swiftc -swift-version 5 -target "$(uname -m)-apple-macos14.0" -Onone \
     "$source_dir/Roster.swift" "$source_dir/AvatarView.swift" "$source_dir/StarApp.swift" "$source_dir/ActivityLog.swift" \
-    "$source_dir/WebsiteView.swift" "$source_dir/AcquisitionView.swift" "$source_dir/ProjectMetrics.swift" "$source_dir/MetricsWorkflow.swift" "$source_dir/ProjectDashboard.swift" "$source_dir/ForksView.swift" "$source_dir/main.swift" \
+    "$source_dir/WebsiteView.swift" "$source_dir/AcquisitionView.swift" "$source_dir/ProjectMetrics.swift" "$source_dir/MetricsWorkflow.swift" "$source_dir/ProjectDashboard.swift" "$source_dir/AtlasEngineering.swift" "$source_dir/ForksView.swift" "$source_dir/main.swift" \
     "$source_dir/MetricsExport.swift" "$source_dir/MetricsExportView.swift" \
     "$source_dir/GitHistory.swift" "$source_dir/GitAuthorAvatar.swift" "$source_dir/GitHistoryView.swift" \
     -o "$app/Contents/MacOS/StarRoster"

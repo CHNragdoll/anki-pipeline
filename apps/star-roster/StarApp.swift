@@ -1,4 +1,5 @@
 import SwiftUI
+import OSLog
 
 private let chinese = Locale(identifier: "zh_CN")
 private let accent = Color.accentColor
@@ -25,9 +26,11 @@ enum MetricsTimeZone: String, CaseIterable, Identifiable {
 }
 
 struct StarApp: App {
+    @StateObject private var model = RosterModel()
+
     var body: some Scene {
         Window("Star 记录", id: "star-roster") {
-            RosterView()
+            RosterView(model: model)
                 .frame(minWidth: 600, minHeight: 440)
         }
         .defaultSize(width: 760, height: 640)
@@ -57,8 +60,95 @@ private final class RosterModel: ObservableObject {
     @Published private(set) var workflowActive = false
     @Published private(set) var workflowSnapshot: MetricsWorkflow.Snapshot?
     @Published private(set) var workflowResult: MetricsWorkflow.ResultDetails?
+    @Published private(set) var nextCollection: Date?
     @Published var workflowDetailsOpen = false
     private let archive = Archive()
+    private var collectionTimer: DispatchSourceTimer?
+    private var collectionRetry: Task<Void, Never>?
+    private var hourlyEnabled = false
+    private var checkingHour = false
+    private static let dispatchHourKey = "metricsLastDispatchHour"
+    private let hourlyLog = Logger(subsystem: "local.anki-pipeline.star-roster", category: "Hourly collection")
+
+    private func collectionHour(at date: Date) -> DateInterval {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = MetricsTimeZone.beijing.value
+        return calendar.dateInterval(of: .hour, for: date)!
+    }
+
+    func scheduleHourlyCollection(enabled: Bool) {
+        hourlyEnabled = enabled
+        collectionRetry?.cancel()
+        collectionRetry = nil
+        armHourlyCollection()
+        if enabled { Task { await checkHourlyCollection(verifyExisting: true) } }
+    }
+
+    private func armHourlyCollection() {
+        collectionTimer?.cancel()
+        collectionTimer = nil
+        nextCollection = nil
+        guard hourlyEnabled else { return }
+
+        let hour = collectionHour(at: .now).end
+        nextCollection = hour
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(wallDeadline: .now() + max(0, hour.timeIntervalSinceNow), leeway: .milliseconds(0))
+        timer.setEventHandler { [weak self] in
+            Task { @MainActor in
+                guard let self, self.nextCollection == hour else { return }
+                self.armHourlyCollection()
+                await self.checkHourlyCollection(verifyExisting: Date.now.timeIntervalSince(hour) >= 5)
+            }
+        }
+        collectionTimer = timer
+        timer.activate()
+    }
+
+    private func checkHourlyCollection(verifyExisting: Bool) async {
+        guard hourlyEnabled else { return }
+        let hour = collectionHour(at: .now).start
+        guard UserDefaults.standard.object(forKey: Self.dispatchHourKey) as? Date != hour else { return }
+        guard !checkingHour, !workflowActive else {
+            retryHourlyCollection(in: hour)
+            return
+        }
+
+        if verifyExisting {
+            checkingHour = true
+            do {
+                let existing = try await MetricsWorkflow.latestManualRun(since: hour)
+                checkingHour = false
+                if existing != nil {
+                    UserDefaults.standard.set(hour, forKey: Self.dispatchHourKey)
+                    return
+                }
+            } catch {
+                checkingHour = false
+                hourlyLog.error("Could not verify current hour: \(error.localizedDescription, privacy: .public)")
+                retryHourlyCollection(in: hour)
+                return
+            }
+        }
+        guard hourlyEnabled, collectionHour(at: .now).start == hour else { return }
+        hourlyLog.notice("Starting hourly collection for \(hour.ISO8601Format(), privacy: .public)")
+        await runMetricsWorkflow(scheduledHour: hour)
+        if UserDefaults.standard.object(forKey: Self.dispatchHourKey) as? Date != hour {
+            retryHourlyCollection(in: hour)
+        }
+    }
+
+    private func retryHourlyCollection(in hour: Date) {
+        guard hourlyEnabled, collectionHour(at: .now).start == hour, collectionRetry == nil else { return }
+        collectionRetry = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(15)) }
+            catch { return }
+            guard let self else { return }
+            self.collectionRetry = nil
+            guard self.collectionHour(at: .now).start == hour else { return }
+            await self.checkHourlyCollection(verifyExisting: true)
+        }
+    }
 
     func refreshAll() async {
         ActivityLog.shared.record("刷新", "开始刷新项目数据和 Star 名单。")
@@ -67,8 +157,9 @@ private final class RosterModel: ObservableObject {
         await refresh()
     }
 
-    func runMetricsWorkflow() async {
+    func runMetricsWorkflow(scheduledHour: Date? = nil) async {
         guard !workflowActive else { return }
+        let hour = scheduledHour ?? collectionHour(at: .now).start
         workflowActive = true
         workflowRunID = nil
         workflowSnapshot = nil
@@ -79,21 +170,23 @@ private final class RosterModel: ObservableObject {
 
         let runID: Int64
         do {
-            runID = try await MetricsWorkflow.dispatch()
-        } catch MetricsWorkflow.RequestError.missingCLI {
-            ActivityLog.shared.record("采集", "未找到 GitHub CLI。")
-            workflowStatus = "未找到 GitHub CLI（gh）。"
+            runID = try await MetricsWorkflow.dispatch { [weak self] error in
+                self?.workflowStatus = "\(error.localizedDescription)正在核对运行记录…"
+            }
+        } catch is CancellationError {
             return
         } catch MetricsWorkflow.RequestError.noRunID {
+            UserDefaults.standard.set(hour, forKey: Self.dispatchHourKey)
             workflowStatus = "GitHub 已接受请求，但未返回运行编号。请在运行记录中查看。"
             ActivityLog.shared.record("采集", "GitHub 已接受请求，未返回运行编号。")
             return
         } catch {
             ActivityLog.shared.record("采集", "采集请求失败。错误代码 \((error as NSError).code)。")
-            workflowStatus = "无法确认采集请求。请先查看运行记录，并检查 GitHub 登录和权限。"
+            workflowStatus = "采集请求失败。\(error.localizedDescription)"
             return
         }
 
+        UserDefaults.standard.set(hour, forKey: Self.dispatchHourKey)
         ActivityLog.shared.record("采集", "GitHub 已接受请求。运行 ID \(runID)。")
         await followWorkflow(runID, refreshIfComplete: true)
     }
@@ -165,11 +258,18 @@ private final class RosterModel: ObservableObject {
     }
 }
 
-struct RosterView: View {
-    @StateObject private var model = RosterModel()
+private struct RosterView: View {
+    @ObservedObject var model: RosterModel
     @AppStorage("metricsTimeZone") private var timeZone = MetricsTimeZone.beijing
+    @AppStorage("metricsHourlyCollection") private var hourlyCollection = true
     @ExportState private var exporting = false
     @ExportState private var showingLog = false
+
+    private var hourlyCollectionHelp: String {
+        let requirement = "每小时整点发起采集。若错过整点，App 会在本小时内核对记录再补采。"
+        guard let next = model.nextCollection else { return requirement }
+        return "\(requirement)下次触发 \(next.formatted(MetricsTimeZone.beijing.clock))（北京时间）。"
+    }
 
     private var clock: Date.VerbatimFormatStyle { timeZone.clock }
     private var day: Date.VerbatimFormatStyle { timeZone.day }
@@ -211,6 +311,15 @@ struct RosterView: View {
         .sheet(isPresented: $exporting) { MetricsExportView(timeZone: timeZone) }
         .sheet(isPresented: $showingLog) { ActivityLogView(timeZone: timeZone) }
         .task { await model.refresh() }
+        .onChange(of: hourlyCollection, initial: true) { _, enabled in
+            model.scheduleHourlyCollection(enabled: enabled)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemClockDidChange)) { _ in
+            model.scheduleHourlyCollection(enabled: hourlyCollection)
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in
+            model.scheduleHourlyCollection(enabled: hourlyCollection)
+        }
         .onChange(of: model.tab) { _, tab in
             if tab == .project { Task { await model.restoreWorkflow() } }
         }
@@ -245,6 +354,11 @@ struct RosterView: View {
             .accessibilityIdentifier("metrics-timezone")
             .fixedSize()
             if model.tab == .project {
+                Toggle("整点采集", isOn: $hourlyCollection)
+                    .toggleStyle(.switch)
+                    .fixedSize()
+                    .help(hourlyCollectionHelp)
+                    .accessibilityIdentifier("metrics-hourly-collection")
                 Button {
                     ActivityLog.shared.record("采集", "点击立即采集。")
                     Task { await model.runMetricsWorkflow() }
@@ -271,7 +385,7 @@ struct RosterView: View {
                 Label("刷新", systemImage: "arrow.clockwise")
             }
             .keyboardShortcut("r", modifiers: .command)
-            .disabled(model.loading)
+            .disabled(model.loading && model.tab != .project)
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 16)

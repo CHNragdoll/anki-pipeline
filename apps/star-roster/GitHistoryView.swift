@@ -10,7 +10,11 @@ final class GitHistoryModel: ObservableObject {
     @Published var history: GitHistoryResult?
     @Published var error: String?
     @Published private(set) var syncing = false
-    @Published private(set) var syncFailed = false
+    @Published private(set) var syncMessage: String?
+    @Published private(set) var lastSync: Date?
+    @Published private(set) var tree: GitWorktree?
+    @Published private(set) var treeMessage: String?
+    private var checkingTree = false
     @Published var selection: GitCommit?
     @Published var showWorktree = false
     private let repository = GitRepository()
@@ -20,18 +24,21 @@ final class GitHistoryModel: ObservableObject {
     func load(refreshID: Int) async {
         do {
             try Task.checkCancellation()
-            if refreshID > 0 {
-                syncOrigin(refreshID: refreshID)
-                await sync?.task.value
+            syncOrigin(refreshID: refreshID)
+            if !query.isEmpty { try await Task.sleep(for: .milliseconds(220)) }
+            if history == nil && syncing {
+                let local = try? await repository.history(scope: scope, ref: selectedRef, query: query, limit: limit)
                 try Task.checkCancellation()
-                guard sync?.id == refreshID else { return }
+                history = local
             }
+            await sync?.task.value
+            try Task.checkCancellation()
+            guard sync?.id == refreshID else { return }
             if loadedRefsID != refreshID, let available = try? await repository.references() {
                 try Task.checkCancellation()
                 refs = available
                 loadedRefsID = refreshID
             }
-            if !query.isEmpty { try await Task.sleep(for: .milliseconds(220)) }
             let latest = try await repository.history(scope: scope, ref: selectedRef, query: query, limit: limit)
             guard !Task.isCancelled else { return }
             history = latest
@@ -43,25 +50,50 @@ final class GitHistoryModel: ObservableObject {
     }
 
     func syncOrigin(refreshID: Int) {
-        guard sync?.id != refreshID else { return }
-        let previous = sync?.task
+        if let active = sync {
+            guard refreshID > active.id else { return }
+            if syncing {
+                sync = (refreshID, active.task)
+                return
+            }
+        }
         syncing = true
-        syncFailed = false
+        syncMessage = nil
         let task = Task {
-            await previous?.value
-            let succeeded: Bool
+            defer { syncing = false }
             do {
                 try await repository.fetchOrigin()
-                succeeded = true
+                lastSync = Date()
+            } catch GitRepository.ReadFailure.timeout {
+                syncMessage = "远端同步超时，显示本机记录。"
             } catch {
-                succeeded = false
+                syncMessage = "远端同步失败，显示本机记录。请检查网络与 Git 访问权限。"
             }
-            guard sync?.id == refreshID else { return }
-            syncing = false
-            syncFailed = !succeeded
         }
         sync = (refreshID, task)
     }
+
+    func checkTree() async {
+        guard !checkingTree else { return }
+        checkingTree = true
+        defer { checkingTree = false }
+        treeMessage = "正在检查工作区…"
+        do {
+            tree = try await repository.workingTree()
+            treeMessage = tree?.indexedIgnore == true ? "iCloud 文件未下载，暂用 Git 索引中的 .gitignore 规则" : nil
+        } catch {
+            tree = nil
+            switch error {
+            case GitRepository.ReadFailure.placeholder:
+                treeMessage = "工作区暂不可用 · .gitignore 尚未下载到本机"
+            case GitRepository.ReadFailure.timeout:
+                treeMessage = "工作区检查超时 · 请确认项目文件已下载到本机"
+            default:
+                treeMessage = "工作区读取失败 · 请检查仓库路径和访问权限"
+            }
+        }
+    }
+
 }
 
 struct GitHistoryView: View {
@@ -83,12 +115,13 @@ struct GitHistoryView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .task(id: refreshID) { await model.checkTree() }
         .task(id: Request(scope: model.scope, ref: model.selectedRef, query: model.query, limit: model.limit, refreshID: refreshID)) {
             await model.load(refreshID: refreshID)
         }
         .sheet(item: $model.selection) { CommitInspector(commit: $0) }
         .sheet(isPresented: $model.showWorktree) {
-            if let tree = model.history?.worktree { GitWorktreeInspector(tree: tree) }
+            if let tree = model.tree { GitWorktreeInspector(tree: tree) }
         }
     }
 
@@ -111,13 +144,19 @@ struct GitHistoryView: View {
                     Text("\(history.rows.count) 条提交").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
-            Text("本地 anki-pipeline · 北京时间")
+            HStack {
+                Text("本地 anki-pipeline · 北京时间")
+                if let date = model.lastSync {
+                    Text("上次同步 " + date.formatted(Date.FormatStyle(timeZone: TimeZone(identifier: "Asia/Shanghai")!).month(.twoDigits).day(.twoDigits)
+                        .hour().minute().second().locale(Locale(identifier: "zh_CN"))))
+                }
+            }
                 .font(.caption).foregroundStyle(.secondary)
             if model.syncing {
                 Text("正在同步远端分支…")
                     .font(.caption).foregroundStyle(.secondary)
-            } else if model.syncFailed {
-                Text("远端分支同步失败，当前显示本机 Git 记录。")
+            } else if let message = model.syncMessage {
+                Text(message)
                     .font(.caption).foregroundStyle(.secondary)
             }
             scopeSelector
@@ -217,7 +256,12 @@ struct GitHistoryView: View {
         return AnyView(ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if model.query.isEmpty && model.selectedRef == nil && (model.scope == .overview || model.scope == .worktree) {
-                    worktreeRow(history.worktree)
+                    if let tree = model.tree { worktreeRow(tree) }
+                    if let message = model.treeMessage {
+                        Label(message, systemImage: "folder")
+                            .font(.callout).foregroundStyle(.secondary)
+                            .padding(12).accessibilityIdentifier("git-worktree-state")
+                    }
                 }
                 ForEach(history.rows) { row in
                     commitRow(row, lanes: lanes, width: width)

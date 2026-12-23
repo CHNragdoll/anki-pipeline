@@ -2,6 +2,7 @@ import SwiftUI
 import WebKit
 
 private enum MetricsModule: String, CaseIterable, Identifiable {
+    case atlas = "运营图谱"
     case summary = "总览"
     case traffic = "流量"
     case websites = "官网访问"
@@ -19,6 +20,7 @@ private enum MetricsModule: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
+        case .atlas: "chart.bar.doc.horizontal"
         case .summary: "rectangle.grid.2x2"
         case .traffic: "person.2"
         case .websites: "globe"
@@ -38,13 +40,14 @@ private enum MetricsModule: String, CaseIterable, Identifiable {
 
     var sections: [String] {
         switch self {
+        case .atlas: ["#desktop-operations-atlas"]
         case .summary: ["#project-summary", "#overview", "#activity"]
-        case .traffic: ["#traffic", "#popular-traffic"]
+        case .traffic: ["#popular-traffic", "#traffic"]
         case .downloads: ["#download-history", "#download-comparison", "#download-files"]
         case .downloadSlots: ["#download-slots"]
         case .calendar: ["#maintenance"]
         case .stars: ["#stars", "#star-roster"]
-        case .models: ["#star-impact", "#trend-models"]
+        case .models: ["#star-impact", "#desktop-intraday-downloads", "#trend-models"]
         case .reconciliation, .forks, .git, .acquisition, .websites: []
         }
     }
@@ -53,6 +56,7 @@ private enum MetricsModule: String, CaseIterable, Identifiable {
 @MainActor
 private final class DashboardModel: ObservableObject {
     @Published var module = MetricsModule.summary
+    @Published var engineering = AtlasEngineering()
 }
 
 struct ProjectDashboard: View {
@@ -68,7 +72,10 @@ struct ProjectDashboard: View {
             Divider()
             ZStack {
                 MetricsPage(module: dashboard.module, refreshID: refreshID, timeZone: timeZone,
-                            boundaryCounts: ProjectMetrics.boundaryCounts(in: roster))
+                            boundaryCounts: ProjectMetrics.boundaryCounts(in: roster),
+                            starSamples: ProjectMetrics.forecastStarSamples(in: roster),
+                            atlasEvents: roster?.latest?.users?.compactMap { $0.starredAt?.timeIntervalSince1970 } ?? [],
+                            engineering: dashboard.engineering)
                     .opacity(dashboard.module.isWeb ? 1 : 0)
                     .allowsHitTesting(dashboard.module.isWeb)
                     .accessibilityHidden(!dashboard.module.isWeb)
@@ -86,17 +93,20 @@ struct ProjectDashboard: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .task(id: dashboard.module == .atlas ? refreshID : nil) {
+            if dashboard.module == .atlas {
+                let engineering = await AtlasEngineering.load()
+                if !Task.isCancelled { dashboard.engineering = engineering }
+            }
+        }
     }
 
     private var sidebar: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 3) {
-                ForEach(MetricsModule.allCases) { module in
-                    if module == .reconciliation {
-                        Divider().padding(.horizontal, 6).padding(.vertical, 8)
-                    }
-                    moduleButton(module)
-                }
+            VStack(alignment: .leading, spacing: 12) {
+                moduleGroup("分析", [.summary, .atlas, .models])
+                moduleGroup("流量与下载", [.traffic, .websites, .acquisition, .downloads, .downloadSlots])
+                moduleGroup("Star 与仓库", [.stars, .reconciliation, .forks, .calendar, .git])
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 14)
@@ -104,6 +114,17 @@ struct ProjectDashboard: View {
         .frame(width: 145)
         .background(Color(nsColor: .controlBackgroundColor))
         .accessibilityIdentifier("metrics-modules")
+    }
+
+    private func moduleGroup(_ title: String, _ modules: [MetricsModule]) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 9)
+                .padding(.bottom, 3)
+            ForEach(modules) { moduleButton($0) }
+        }
     }
 
     private func moduleButton(_ module: MetricsModule) -> some View {
@@ -143,14 +164,18 @@ private struct MetricsPage: NSViewRepresentable {
     let refreshID: Int
     let timeZone: MetricsTimeZone
     let boundaryCounts: [String: ProjectMetrics.BoundaryCount]
+    let starSamples: [ProjectMetrics.ForecastStarSample]
+    let atlasEvents: [Double]
+    let engineering: AtlasEngineering
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeNSView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
-        if let url = Bundle.main.url(forResource: "MetricsCharts", withExtension: "js"),
-           let source = try? String(contentsOf: url, encoding: .utf8) {
+        for resource in ["MetricsForecast", "MetricsCharts", "MetricsAtlasCharts"] {
+            guard let url = Bundle.main.url(forResource: resource, withExtension: "js"),
+                  let source = try? String(contentsOf: url, encoding: .utf8) else { continue }
             configuration.userContentController.addUserScript(
                 WKUserScript(source: source, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
             )
@@ -166,8 +191,12 @@ private struct MetricsPage: NSViewRepresentable {
         let coordinator = context.coordinator
         let moduleChanged = coordinator.module != module && module.isWeb
         let timeZoneChanged = coordinator.timeZone != timeZone
-        let boundariesChanged = coordinator.boundaryCounts != boundaryCounts
+        let starDataChanged = coordinator.boundaryCounts != boundaryCounts || coordinator.starSamples != starSamples
         coordinator.boundaryCounts = boundaryCounts
+        coordinator.starSamples = starSamples
+        let atlasChanged = coordinator.atlasEvents != atlasEvents || coordinator.engineering != engineering
+        coordinator.atlasEvents = atlasEvents
+        coordinator.engineering = engineering
         if module.isWeb { coordinator.module = module }
         coordinator.timeZone = timeZone
         if coordinator.refreshID != refreshID {
@@ -177,7 +206,8 @@ private struct MetricsPage: NSViewRepresentable {
             coordinator.changeModule(in: view)
         } else {
             if timeZoneChanged { coordinator.applyTimeZone(in: view) }
-            if boundariesChanged { coordinator.applyBoundaryCounts(in: view) }
+            if starDataChanged { coordinator.applyStarData(in: view) }
+            if atlasChanged { coordinator.applyAtlasData(in: view) }
         }
     }
 
@@ -189,6 +219,26 @@ private struct MetricsPage: NSViewRepresentable {
         var refreshID: Int?
         var timeZone = MetricsTimeZone.beijing
         var boundaryCounts: [String: ProjectMetrics.BoundaryCount] = [:]
+        var starSamples: [ProjectMetrics.ForecastStarSample] = []
+        var atlasEvents: [Double] = []
+        var engineering = AtlasEngineering()
+
+        private var atlasArguments: [String: Any] {
+            ["events": atlasEvents, "runs": engineering.runs.map {
+                ["time": $0.time, "event": $0.event, "outcome": $0.outcome, "duration": $0.duration]
+            }, "commits": engineering.commits.map { ["time": $0.time, "bot": $0.bot] }]
+        }
+
+        func applyAtlasData(in view: WKWebView) {
+            guard pendingNavigation == nil, source != .status, module == .atlas else { return }
+            view.callAsyncJavaScript("window.setOperationsAtlasData?.(data);",
+                                     arguments: ["data": atlasArguments], in: nil, in: .page, completionHandler: nil)
+        }
+
+
+        private var chartStarSamples: [[String: Any]] {
+            starSamples.map { ["time": $0.time.timeIntervalSince1970 * 1000, "count": $0.count] }
+        }
 
         private var chartBoundaries: [String: [String: Any]] {
             boundaryCounts.mapValues {
@@ -197,10 +247,10 @@ private struct MetricsPage: NSViewRepresentable {
             }
         }
 
-        func applyBoundaryCounts(in view: WKWebView) {
+        func applyStarData(in view: WKWebView) {
             guard pendingNavigation == nil, source != .status else { return }
-            view.callAsyncJavaScript("window.setStarRosterBoundaryCounts?.(counts);",
-                                     arguments: ["counts": chartBoundaries], in: nil, in: .page,
+            view.callAsyncJavaScript("window.setStarRosterBoundaryCounts?.(counts, true, starSamples);",
+                                     arguments: ["counts": chartBoundaries, "starSamples": chartStarSamples], in: nil, in: .page,
                                      completionHandler: nil)
         }
         private var source = PageSource.hosted
@@ -358,6 +408,7 @@ private struct MetricsPage: NSViewRepresentable {
                     return false;
                 }
                 main.hidden = false;
+                if (selected === '流量') main.prepend(chosen[0]);
 
                 const heatmap = main.querySelector('#heatmap');
                 const spaceMonthLabels = () => {
@@ -406,7 +457,7 @@ private struct MetricsPage: NSViewRepresentable {
                         apply(child, isModel ? child !== impact && child !== summaryControls : child === impact);
                     }
                 }
-                window.setStarRosterBoundaryCounts?.(counts, false);
+                window.setStarRosterBoundaryCounts?.(counts, false, starSamples);
                 window.setMetricsTimeZone(zone);
                 if (isPreview) {
                     let note = document.getElementById('star-app-preview-note');
@@ -432,12 +483,13 @@ private struct MetricsPage: NSViewRepresentable {
                 }
                 window.refreshStarRosterCharts?.();
                 main.dataset.starAppModule = selected;
+                if (selected === '运营图谱') window.setOperationsAtlasData?.(atlasData);
                 const page = document.scrollingElement;
                 page.scrollTop = atBottom ? page.scrollHeight : scrollY;
                 return true;
                 """, arguments: ["sections": sections, "isModel": isModel, "isPreview": isPreview,
-                                  "zone": timeZone.rawValue, "counts": chartBoundaries,
-                                  "selected": selected.rawValue, "scrollY": position?.y ?? 0,
+                                  "zone": timeZone.rawValue, "counts": chartBoundaries, "starSamples": chartStarSamples,
+                                  "selected": selected.rawValue, "scrollY": position?.y ?? 0, "atlasData": atlasArguments,
                                   "atBottom": position?.atBottom ?? false],
                 in: nil, in: .page) {
                 [weak self, weak view] result in

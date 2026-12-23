@@ -26,7 +26,9 @@ struct WebsiteView: View {
     @WebsiteState private var reportMode = 0
     private var searchMode: Bool { reportMode == 2 }
     @WebsiteState private var customDomain = false
-    @WebsiteState private var days = 28
+    @WebsiteState private var cloudflareDays = 0
+    @WebsiteState private var googleDays = 28
+    private var days: Int { reportMode == 0 ? cloudflareDays : googleDays }
     @WebsiteState private var report: SiteReport?
     @WebsiteState private var failure: String?
     @WebsiteState private var retry = 0
@@ -43,7 +45,7 @@ struct WebsiteView: View {
                         Text("考研资料库").tag("anki-pipeline")
                         Text("研习室").tag("yanxishi")
                     }.pickerStyle(.segmented).labelsHidden().frame(width: 210)
-                    Picker("范围", selection: $days) {
+                    Picker("范围", selection: reportMode == 0 ? $cloudflareDays : $googleDays) {
                         ForEach(reportMode == 0 ? [0, 7, 28, 30, 90] : [7, 28, 90], id: \.self) { n in Text(n == 0 ? "近 24 小时" : "近 \(n) 天").tag(n) }
                     }.labelsHidden().frame(width: 110)
                     Button {
@@ -111,9 +113,7 @@ struct WebsiteView: View {
                 }
             }.frame(maxWidth: 840, alignment: .leading).padding(28).frame(maxWidth: .infinity)
         }.sheet(isPresented:$showingCloudflareConfig){CloudflareConfigSheet(store:cloudflareStore)}
-        .onChange(of: reportMode) { _, mode in
-            if mode != 0 && ![7,28,90].contains(days) { days = 28 }
-        }.task(id: "\(reportMode)-\(refreshID)-\(site)-\(days)-\(property)-\(retry)") {
+        .task(id: "\(reportMode)-\(refreshID)-\(site)-\(days)-\(property)-\(retry)") {
             guard reportMode == 1 else { return }
             report = nil
             failure = nil
