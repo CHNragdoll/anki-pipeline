@@ -152,7 +152,7 @@ struct WebsiteView: View {
 }
 
 private struct CloudflareReport: Decodable {
-    struct Day: Decodable, Identifiable {
+    struct Day: Decodable, Identifiable, Equatable {
         let host, date: String
         let requests, views, visits, sampleInterval: Int?
         let collectedAt: String
@@ -160,7 +160,7 @@ private struct CloudflareReport: Decodable {
     }
     let schemaVersion: Int
     let timezone, collectedAt: String
-    struct UniqueDay: Decodable, Identifiable {
+    struct UniqueDay: Decodable, Identifiable, Equatable {
         let scope, date, collectedAt: String
         let visitors: Int
         var id: String { scope + date }
@@ -361,10 +361,21 @@ private struct VisitorTimeLabels {
     func date(_ raw:String)->Date? {
         let iso = ISO8601DateFormatter()
         if let d=iso.date(from:raw) { return d }
+        iso.formatOptions=[.withInternetDateTime,.withFractionalSeconds]
+        if let d=iso.date(from:raw) {return d}
         let f=DateFormatter()
         f.locale=Locale(identifier:"en_US_POSIX"); f.timeZone=TimeZone(secondsFromGMT:0)
         f.dateFormat="yyyy-MM-dd"
         return f.date(from:raw)
+    }
+    func bucketKey(_ raw:String,hourly:Bool)->String?{
+        guard let d=date(raw) else{return nil}
+        let interval:Double=hourly ? 3600:86400
+        let seconds=d.timeIntervalSince1970
+        guard abs(seconds-(seconds/interval).rounded()*interval)<0.001 else{return nil}
+        let f=DateFormatter();f.locale=Locale(identifier:"en_US_POSIX");f.timeZone=TimeZone(secondsFromGMT:0)
+        f.dateFormat=hourly ? "yyyy-MM-dd'T'HH:mm:ss'Z'" : "yyyy-MM-dd"
+        return f.string(from:d)
     }
     func format(_ raw:String,short:Bool=false,dayBucket:Bool=false)->String {
         guard let d=date(raw) else { return raw }
@@ -384,7 +395,7 @@ private struct CloudflareSiteView: View {
     let days: Int
     let timeZone: MetricsTimeZone
     @ObservedObject var store:CloudflareLiveStore
-    @WebsiteState private var trendMetric: VisitorMetric = .views
+    @WebsiteState private var trendMetrics:Set<VisitorMetric> = [.views,.visits,.requests]
     @WebsiteState private var compare = false
     private var labels:VisitorTimeLabels { .init(zone:timeZone) }
 
@@ -435,7 +446,7 @@ private struct CloudflareSiteView: View {
                 if days == 0 && report.hourlyStatus != "available" {
                     Text("本次小时数据未成功刷新；上次采集："+(rows.first.map{labels.instant($0.collectedAt)} ?? "无")).font(.callout).foregroundStyle(.secondary)
                 }
-                VisitorTrendChart(rows:allRows,uvRows:uvRows,selectedHost:host,hourly:days==0,labels:labels,metric:$trendMetric,compare:$compare)
+                VisitorTrendChart(rows:allRows,uvRows:uvRows,selectedHost:host,hourly:days==0,labels:labels,metrics:$trendMetrics,compare:$compare)
                 HostComparison(rows:allRows)
                 VisitorDetailTable(rows:allRows.filter{compare || $0.host==host}, uvRows:uvRows, labels:labels, hourly:days==0)
                 VisitorDetails(report:report,host:host,window:days==0 ? "24h" : String(days),labels:labels)
@@ -493,156 +504,446 @@ private struct VisitorDetailTable:View {
 private enum VisitorMetric:String,CaseIterable,Identifiable {
     case views="PV",visits="Visits",requests="Requests",uv="UV"
     var id:String {rawValue}
+    var color:Color {
+        switch self {case .views:.blue;case .visits:.green;case .requests:.orange;case .uv:.purple}
+    }
     func value(_ row:CloudflareReport.Day)->Int? {
-        switch self {case .views:row.views; case .visits:row.visits; case .requests:row.requests; case .uv:nil}
+        switch self {case .views:row.views;case .visits:row.visits;case .requests:row.requests;case .uv:nil}
     }
 }
 
-private struct VisitorTrendChart: View {
+private struct TrendValue:Identifiable,Equatable {
+    let date:String
+    let raw:Int
+    var id:String{date}
+}
+private struct TrendSeries:Identifiable,Equatable {
+    let host:String
+    let metric:VisitorMetric
+    let points:[TrendValue]
+    let peak:Int
+    let rawByBucket:[String:Int]
+    let paths:[Path]
+    var id:String{host+"|"+metric.rawValue}
+    init(host:String,metric:VisitorMetric,points:[TrendValue],indices:[String:Int]) {
+        self.host=host;self.metric=metric
+        let raw=Dictionary(points.map{($0.date,$0.raw)},uniquingKeysWith:{_,last in last})
+        rawByBucket=raw
+        let sorted=raw.keys.sorted().compactMap { key in raw[key].map{TrendValue(date:key,raw:$0)} }
+        self.points=sorted
+        let peak=raw.values.max() ?? 0
+        self.peak=peak
+        var paths:[Path]=[],segment:[CGPoint]=[],previous:Int?
+        for point in sorted {
+            guard let i=indices[point.date] else {continue}
+            if let previous,i != previous+1 {
+                if segment.count>1 {paths.append(WorkflowTrendCurve.path(segment))}
+                segment=[]
+            }
+            segment.append(CGPoint(x:Double(i),y:peak>0 ? Double(point.raw)*100/Double(peak):0))
+            previous=i
+        }
+        if segment.count>1 {paths.append(WorkflowTrendCurve.path(segment))}
+        self.paths=paths
+    }
+    func percent(_ raw:Int)->Double {peak>0 ? Double(raw)*100/Double(peak) : 0}
+    static func == (lhs:Self,rhs:Self)->Bool {
+        lhs.id==rhs.id && lhs.points==rhs.points && lhs.paths==rhs.paths
+    }
+}
+
+private enum WorkflowTrendCurve {
+    // Ragdoll-workflow trendLineStyle (smooth:0.35,smoothMonotone:"x");
+    // ECharts line/poly.ts monotone-x cubic control points. Each segment
+    // passes through the actual samples, with horizontal inner tangents.
+    static func path(_ points:[CGPoint])->Path{
+        var path=Path()
+        guard let first=points.first else{return path}
+        path.move(to:first)
+        guard points.count>1 else{return path}
+        for i in 0..<(points.count-1){
+            let a=points[i],b=points[i+1],delta=b.x-a.x
+            let c1=i==0 ? a : CGPoint(x:a.x+0.35*delta,y:a.y)
+            let c2=i+1==points.count-1 ? b : CGPoint(x:b.x-0.35*delta,y:b.y)
+            path.addCurve(to:b,control1:c1,control2:c2)
+        }
+        return path
+    }
+}
+
+// All time parsing, peak calculation, original rows, and data-space curve construction
+// are performed once per report/range input, never inside a pointer event.
+private struct VisitorTrendData {
+    let buckets:[String]
+    let indices:[String:Int]
+    let shortLabels:[String]
+    let fullLabels:[String]
+    let rowsByBucket:[String:[CloudflareReport.Day]]
+    let uvByBucket:[String:CloudflareReport.UniqueDay]
+    let allSeries:[TrendSeries]
+
+    init(rows:[CloudflareReport.Day],uvRows:[CloudflareReport.UniqueDay],hourly:Bool,labels:VisitorTimeLabels) {
+        let uvRows=hourly ? []:uvRows
+        let keys=Set(rows.map(\.date)+uvRows.map(\.date))
+        let posix=Locale(identifier:"en_US_POSIX"),utc=TimeZone(secondsFromGMT:0)!
+        let iso=ISO8601DateFormatter(),fractional=ISO8601DateFormatter()
+        fractional.formatOptions=[.withInternetDateTime,.withFractionalSeconds]
+        let day=DateFormatter();day.locale=posix;day.timeZone=utc;day.dateFormat="yyyy-MM-dd"
+        let canonicalFormatter=DateFormatter();canonicalFormatter.locale=posix;canonicalFormatter.timeZone=utc
+        canonicalFormatter.dateFormat=hourly ? "yyyy-MM-dd'T'HH:mm:ss'Z'":"yyyy-MM-dd"
+        let step:TimeInterval=hourly ? 3600:86400
+        var dates:[String:Date]=[:],canonical:[String:String]=[:]
+        for key in keys {
+            let parsed=hourly ? (iso.date(from:key) ?? fractional.date(from:key)) : day.date(from:key)
+            guard let d=parsed else{continue}
+            let seconds=d.timeIntervalSince1970
+            guard abs(seconds-(seconds/step).rounded()*step)<0.001 else{continue}
+            let normalized=canonicalFormatter.string(from:d)
+            canonical[key]=normalized;dates[normalized]=d
+        }
+        var rowsByBucket:[String:[CloudflareReport.Day]]=[:]
+        for row in rows {
+            if let date=canonical[row.date] {rowsByBucket[date,default:[]].append(row)}
+        }
+        var uvByBucket:[String:CloudflareReport.UniqueDay]=[:]
+        for row in uvRows {
+            if let date=canonical[row.date] {uvByBucket[date]=row}
+        }
+        self.rowsByBucket=rowsByBucket;self.uvByBucket=uvByBucket
+        let known=Set(rowsByBucket.keys).union(uvByBucket.keys).sorted()
+        var timeline:[Date]=[]
+        if let a=known.first.flatMap({dates[$0]}),let b=known.last.flatMap({dates[$0]}),a<=b {
+            let count=Int(b.timeIntervalSince(a)/step)+1
+            if count>0,count<=100 {timeline=(0..<count).map{a.addingTimeInterval(Double($0)*step)}}
+        }
+        let buckets=timeline.map{canonicalFormatter.string(from:$0)}
+        self.buckets=buckets
+        let indices=Dictionary(uniqueKeysWithValues:buckets.enumerated().map{($0.element,$0.offset)})
+        self.indices=indices
+        let short=DateFormatter();short.locale=posix;short.timeZone=labels.zone.value;short.dateFormat=hourly ? "MM-dd HH:mm":"MM-dd"
+        let full=DateFormatter();full.locale=posix;full.timeZone=labels.zone.value;full.dateFormat="yyyy-MM-dd HH:mm"
+        shortLabels=timeline.map{short.string(from:$0)}
+        fullLabels=timeline.map{date in
+            let start=full.string(from:date)
+            return (hourly ? start:start+" → "+full.string(from:date.addingTimeInterval(86400)))+" "+labels.zone.label
+        }
+        var lines:[TrendSeries]=[]
+        for host in ["kaoyan.dad.ac.cn","yanxishi.dad.ac.cn"] {
+            for metric in VisitorMetric.allCases where metric != .uv {
+                let points=buckets.compactMap{bucket -> TrendValue? in
+                    guard let row=rowsByBucket[bucket]?.first(where:{$0.host==host}),let raw=metric.value(row) else{return nil}
+                    return TrendValue(date:bucket,raw:raw)
+                }
+                if !points.isEmpty {lines.append(.init(host:host,metric:metric,points:points,indices:indices))}
+            }
+        }
+        let uv=buckets.compactMap{bucket in uvByBucket[bucket].map{TrendValue(date:bucket,raw:$0.visitors)}}
+        if !uv.isEmpty {lines.append(.init(host:"dad.ac.cn",metric:.uv,points:uv,indices:indices))}
+        allSeries=lines
+    }
+}
+
+// Keeping the immutable curve layer equatable avoids redrawing it on pointer changes.
+private struct VisitorTrendLines: View,Equatable {
+    let series:[TrendSeries]
+    let otherHost:String
+    let plot:CGRect
+    let transform:CGAffineTransform
+    var body:some View {
+        Canvas{context,_ in
+            var context=context
+            context.clip(to:Path(plot))
+            for line in series {
+                for path in line.paths {
+                    context.stroke(path.applying(transform),with:.color(line.metric.color.opacity(line.host==otherHost ? 0.68:1)),style:StrokeStyle(lineWidth:2.2,lineCap:.round,lineJoin:.round,dash:line.host==otherHost ? [6,4]:[]))
+                }
+            }
+        }.allowsHitTesting(false)
+    }
+}
+
+private struct VisitorTrendSource:Equatable {
     let rows:[CloudflareReport.Day]
     let uvRows:[CloudflareReport.UniqueDay]
+    let hourly:Bool
+    let zone:MetricsTimeZone
+    func chartData()->VisitorTrendData {
+        VisitorTrendData(rows:rows,uvRows:uvRows,hourly:hourly,labels:.init(zone:zone))
+    }
+}
+private final class VisitorTrendCache:ObservableObject {
+    @Published private(set) var data:VisitorTrendData
+    init(_ source:VisitorTrendSource) {data=source.chartData()}
+    func refresh(_ source:VisitorTrendSource){data=source.chartData()}
+}
+private struct VisitorTrendChart: View {
+    let source:VisitorTrendSource
+    @StateObject private var cache:VisitorTrendCache
+    private var data:VisitorTrendData {cache.data}
     let selectedHost:String
     let hourly:Bool
-    let labels:VisitorTimeLabels
-    @Binding var metric:VisitorMetric
+    @Binding var metrics:Set<VisitorMetric>
     @Binding var compare:Bool
     @WebsiteState private var hover:Int?
     @WebsiteState private var pinned:Int?
+    @WebsiteState private var hoverY:Double?
+    @WebsiteState private var pinnedY:Double?
     @WebsiteState private var zoom:ClosedRange<Int>?
     @WebsiteState private var dragStart:Int?
     @WebsiteState private var dragEnd:Int?
-    private var isUV:Bool {metric == .uv}
-    private var times:[String] {Array(Set(isUV ? uvRows.map(\.date) : rows.map(\.date))).sorted()}
-    private var points:[CloudflareReport.Day] {rows.filter{compare || $0.host==selectedHost}}
+
+    init(rows:[CloudflareReport.Day],uvRows:[CloudflareReport.UniqueDay],selectedHost:String,hourly:Bool,labels:VisitorTimeLabels,metrics:Binding<Set<VisitorMetric>>,compare:Binding<Bool>){
+        let source=VisitorTrendSource(rows:rows,uvRows:hourly ? []:uvRows,hourly:hourly,zone:labels.zone)
+        self.source=source
+        _cache=StateObject(wrappedValue:VisitorTrendCache(source))
+        self.selectedHost=selectedHost;self.hourly=hourly
+        _metrics=metrics;_compare=compare
+    }
+    private var hosts:[String] {compare ? [selectedHost,otherHost] : [selectedHost]}
+    private var otherHost:String {selectedHost=="kaoyan.dad.ac.cn" ? "yanxishi.dad.ac.cn" : "kaoyan.dad.ac.cn"}
+    private var times:[String] {data.buckets}
+    private var series:[TrendSeries] {
+        hosts.flatMap{host in data.allSeries.filter{$0.host==host && metrics.contains($0.metric)}}
+        + data.allSeries.filter{$0.metric == .uv && metrics.contains(.uv)}
+    }
+    private func immediate(_ update:()->Void) {
+        var transaction=Transaction(animation:nil);transaction.disablesAnimations=true
+        withTransaction(transaction,update)
+    }
+    private var selectedRange:ClosedRange<Int>{
+        let ends=series.flatMap{line in [line.points.first.flatMap{data.indices[$0.date]},line.points.last.flatMap{data.indices[$0.date]}].compactMap{$0}}
+        guard let low=ends.min(),let high=ends.max() else{return 0...max(1,times.count-1)}
+        return low...high
+    }
     private var chartRange:ClosedRange<Double>{
-        if let zoom{return Double(zoom.lowerBound)...Double(max(zoom.lowerBound+1,zoom.upperBound))}
-        return 0...Double(max(1,times.count-1))
+        let range=zoom ?? selectedRange
+        return Double(range.lowerBound)...Double(max(range.lowerBound+1,range.upperBound))
     }
     private var axisTicks:[Double] {
         let lo=max(0,Int(chartRange.lowerBound)),hi=min(max(0,times.count-1),Int(chartRange.upperBound))
         return stride(from:lo,through:max(lo,hi),by:max(1,(hi-lo+5)/6)).map(Double.init)
     }
-    private func index(_ date:String)->Int {times.firstIndex(of:date) ?? 0}
-    private func dateLabel(_ i:Int)->String {
+    private func index(_ date:String)->Int? {data.indices[date]}
+    private func dateLabel(_ i:Int)->String{
         guard times.indices.contains(i) else{return ""}
-        return labels.format(times[i],short:true,dayBucket:isUV || !hourly)
+        return data.shortLabels[i]
     }
-    private func color(_ host:String)->Color {host=="kaoyan.dad.ac.cn" ? .blue : (host=="dad.ac.cn" ? .purple : .orange)}
-    private var hasData:Bool {isUV ? !uvRows.isEmpty : !points.compactMap(metric.value).isEmpty}
-    private func reset(){zoom=nil;pinned=nil;hover=nil;dragStart=nil;dragEnd=nil}
+    private func reset(){zoom=nil;pinned=nil;hover=nil;hoverY=nil;pinnedY=nil;dragStart=nil;dragEnd=nil}
     private func formatValue(_ x:Int?)->String{x?.formatted() ?? "—"}
-    private func tooltip(_ pos:Int)->some View {
+    private func shortHost(_ host:String)->String{host=="kaoyan.dad.ac.cn" ? "考研" : (host=="yanxishi.dad.ac.cn" ? "研习室" : "全域 dad.ac.cn")}
+    private func toggle(_ metric:VisitorMetric){
+        guard !(metric == .uv && (hourly || data.uvByBucket.isEmpty)) else{return}
+        if metrics.contains(metric){metrics.remove(metric)}else{metrics.insert(metric)}
+    }
+    private func percentLabel(_ host:String,_ metric:VisitorMetric,_ raw:Int?) -> String {
+        guard let raw=raw else{return "—"}
+        guard let line=series.first(where:{$0.host==host && $0.metric==metric}) else{return raw.formatted()}
+        return raw.formatted()+" ("+String(format:"%.0f%%",line.percent(raw))+")"
+    }
+    private func tooltip(_ pos:Int,width:Double)->some View {
         let time=times[pos]
-        return VStack(alignment:.leading,spacing:7) {
-            Text(labels.format(time,dayBucket:isUV || !hourly)).font(.caption.bold())
-            if isUV {
-                if let row=uvRows.first(where:{$0.date==time}) {
-                    HStack {Circle().fill(.purple).frame(width:8,height:8);Text("dad.ac.cn 全域 UV");Spacer();Text(row.visitors.formatted()).font(.callout.bold())}
-                }
-                Text("全域独立 IP 日估算").font(.caption2).foregroundStyle(.secondary)
-            } else {
-                ForEach(points.filter{$0.date==time}){row in
-                    VStack(alignment:.leading,spacing:3) {
-                        HStack { Circle().fill(color(row.host)).frame(width:8,height:8);Text(row.host).font(.caption.bold()) }
-                        HStack(spacing:8) {
-                            Text("PV "+formatValue(row.views))
-                            Text("Visits "+formatValue(row.visits))
-                            Text("Req "+formatValue(row.requests))
-                        }.font(.caption.monospacedDigit())
-                    }
-                }
+        return VStack(alignment:.leading,spacing:7){
+            Text(data.fullLabels[pos]).font(.caption.bold())
+            ForEach((data.rowsByBucket[time] ?? []).filter{hosts.contains($0.host)}){ row in
+                VStack(alignment:.leading,spacing:4){
+                    Text(row.host).font(.caption.bold())
+                    Text("PV "+percentLabel(row.host,.views,row.views)).foregroundStyle(.blue)
+                    Text("Visits "+percentLabel(row.host,.visits,row.visits)).foregroundStyle(.green)
+                    Text("Requests "+percentLabel(row.host,.requests,row.requests)).foregroundStyle(.orange)
+                }.font(.caption.monospacedDigit())
             }
-        }.padding(9).frame(width:280,alignment:.leading)
+            if !hourly,let row=data.uvByBucket[time]{
+                Text("全域 dad.ac.cn UV "+percentLabel("dad.ac.cn",.uv,row.visitors)).font(.caption.bold()).foregroundStyle(.purple)
+            }
+            Text("括号内为当前所选范围峰值归一化比例，原值不变。").font(.caption2).foregroundStyle(.secondary)
+        }.padding(9).frame(width:width,alignment:.leading)
             .background(.regularMaterial,in:RoundedRectangle(cornerRadius:9))
             .overlay(RoundedRectangle(cornerRadius:9).stroke(Color.secondary.opacity(0.3)))
             .shadow(color:.black.opacity(0.18),radius:5,y:2)
             .allowsHitTesting(false)
     }
-    private func anchorValue(_ pos:Int)->Int {
+    private func nearestValue(_ pos:Int,_ y:Double?,_ proxy:ChartProxy)->Double {
         let time=times[pos]
-        if isUV{return uvRows.first{$0.date==time}?.visitors ?? 0}
-        return points.first{$0.host==selectedHost && $0.date==time}.flatMap(metric.value) ?? points.first{$0.date==time}.flatMap(metric.value) ?? 0
+        let values=series.compactMap{line -> Double? in
+            guard let raw=line.rawByBucket[time] else{return nil}
+            return line.percent(raw)
+        }
+        return values.min{ a,b in abs((proxy.position(forY:a) ?? 0)-(y ?? 0)) < abs((proxy.position(forY:b) ?? 0)-(y ?? 0)) } ?? 0
+    }
+    private func lineTransform(_ proxy:ChartProxy,_ plot:CGRect)->CGAffineTransform? {
+        let lower=chartRange.lowerBound,upper=chartRange.upperBound
+        guard let left=proxy.position(forX:lower),let right=proxy.position(forX:upper),
+            let bottom=proxy.position(forY:0.0),let top=proxy.position(forY:100.0) else{return nil}
+        let sx=(right-left)/(upper-lower),sy=(top-bottom)/100
+        return CGAffineTransform(a:sx,b:0,c:0,d:sy,tx:plot.minX+left-sx*lower,ty:plot.minY+bottom)
+    }
+    private func updateHover(_ point:CGPoint,_ proxy:ChartProxy,_ plot:CGRect) {
+        guard plot.contains(point),!times.isEmpty,let value:Double=proxy.value(atX:point.x-plot.minX) else {
+            if hover != nil {immediate{hover=nil;hoverY=nil}}
+            return
+        }
+        let lo=Int(chartRange.lowerBound),hi=min(times.count-1,Int(chartRange.upperBound))
+        let pos=min(max(Int(value.rounded()),lo),hi)
+        // No state writes for multiple mouse events over the same real bucket.
+        if hover != pos && pinned == nil {immediate{hover=pos;hoverY=point.y-plot.minY}}
     }
     var body:some View {
-        GroupBox {
+        let buckets=times
+        let displayedSeries=series
+        return GroupBox {
             VStack(alignment:.leading,spacing:10) {
                 HStack {
-                    Text("访客趋势").font(.headline); Spacer()
-                    Picker("指标",selection:$metric){ForEach(VisitorMetric.allCases){Text($0.rawValue).tag($0)}}.pickerStyle(.segmented).labelsHidden().frame(width:285)
-                    Toggle("双站对照",isOn:$compare).toggleStyle(.switch).disabled(isUV)
+                    Text("访客趋势 · 归一化").font(.headline)
+                    Spacer()
+                    ForEach(VisitorMetric.allCases){metric in
+                        Button{toggle(metric)} label:{
+                            HStack(spacing:4){
+                                Image(systemName:metrics.contains(metric) ? "checkmark.circle.fill":"circle").foregroundStyle(metric.color)
+                                Text(metric == .uv ? "全域 UV":metric.rawValue)
+                            }.padding(.vertical,2)
+                        }.buttonStyle(.bordered)
+                            .disabled(metric == .uv && (hourly || data.uvByBucket.isEmpty))
+                    }
+                    Toggle("双站对照",isOn:$compare).toggleStyle(.switch)
                     Button("重置"){reset()}.disabled(zoom==nil && pinned==nil)
                 }
-                HStack(spacing:14){
-                    if isUV {
-                        Circle().fill(.purple).frame(width:8,height:8);Text("全域 dad.ac.cn · 完整 UTC 日去重").font(.caption)
-                    } else {
-                        Circle().fill(color(selectedHost)).frame(width:8,height:8);Text(selectedHost).font(.caption)
-                        if compare {let other=selectedHost=="kaoyan.dad.ac.cn" ? "yanxishi.dad.ac.cn":"kaoyan.dad.ac.cn";Circle().fill(color(other)).frame(width:8,height:8);Text(other).font(.caption)}
-                    }
-                    Spacer();Text("拖拽缩放 · 点击固定 · 悬停预览").font(.caption).foregroundStyle(.secondary)
-                }
-                if isUV {
-                    Text(hourly ? "小时 UV 不可得；此处切换至全域最近 7 个 UTC 完整日的单日 UV。" : "全域日 UV 不能按站拆分，也不能相加为多日独立访客。").font(.callout).foregroundStyle(.secondary)
-                }
-                if !hasData {Text("此范围未取得该指标").foregroundStyle(.secondary)}
-                else{
-                    Chart {
-                        if isUV {
-                            ForEach(uvRows){row in
-                                LineMark(x:.value("时间",Double(index(row.date))),y:.value("UV",row.visitors)).foregroundStyle(Color.purple)
-                                PointMark(x:.value("时间",Double(index(row.date))),y:.value("UV",row.visitors)).foregroundStyle(Color.purple).symbolSize(28)
-                            }
-                        }else{
-                            ForEach(points){row in
-                                if let value=metric.value(row){
-                                    LineMark(x:.value("时间",Double(index(row.date))),y:.value(metric.rawValue,value)).foregroundStyle(by:.value("站点",row.host))
-                                    PointMark(x:.value("时间",Double(index(row.date))),y:.value(metric.rawValue,value)).foregroundStyle(by:.value("站点",row.host)).symbolSize(24)
-                                }
-                            }
-                        }
-                        if let pos=pinned ?? hover {RuleMark(x:.value("选中",Double(pos))).foregroundStyle(.secondary.opacity(0.7)).lineStyle(.init(lineWidth:1,dash:[4,3]))}
-                        if let start=dragStart,let end=dragEnd{RectangleMark(xStart:.value("起点",Double(min(start,end))),xEnd:.value("终点",Double(max(start,end)))).foregroundStyle(.blue.opacity(0.12))}
-                    }
-                    .chartForegroundStyleScale(["kaoyan.dad.ac.cn":Color.blue,"yanxishi.dad.ac.cn":Color.orange])
-                    .chartLegend(.hidden)
-                    .chartXScale(domain:chartRange)
-                    .chartPlotStyle{$0.clipped()}
-                    .chartXAxis {AxisMarks(values:axisTicks){v in AxisGridLine().foregroundStyle(.quaternary);AxisTick();AxisValueLabel{if let x=v.as(Double.self){Text(dateLabel(Int(x.rounded()))).font(.caption2)}}}}
-                    .chartYAxis{AxisMarks(position:.leading)}
-                    .frame(height:265)
-                    .chartOverlay{proxy in
-                        GeometryReader{geometry in
-                            ZStack(alignment:.topLeading){
-                                Rectangle().fill(.clear).contentShape(Rectangle())
-                                    .onContinuousHover{phase in
-                                        switch phase {
-                                        case .active(let point):
-                                            guard let frame=proxy.plotFrame.map({geometry[$0]}) else{return}
-                                            if let value:Double=proxy.value(atX:point.x-frame.origin.x){hover=min(max(Int(value.rounded()),0),max(0,times.count-1))}
-                                        case .ended:hover=nil
-                                        }
-                                    }
-                                    .gesture(DragGesture(minimumDistance:0)
-                                        .onChanged{g in
-                                            guard let frame=proxy.plotFrame.map({geometry[$0]}),let a:Double=proxy.value(atX:g.startLocation.x-frame.origin.x),let b:Double=proxy.value(atX:g.location.x-frame.origin.x) else{return}
-                                            dragStart=min(max(Int(a.rounded()),0),max(0,times.count-1));dragEnd=min(max(Int(b.rounded()),0),max(0,times.count-1))
-                                        }
-                                        .onEnded{_ in if let a=dragStart,let b=dragEnd{if abs(a-b)>0{zoom=min(a,b)...max(a,b);pinned=nil;hover=nil}else{pinned=pinned==a ? nil:a}};dragStart=nil;dragEnd=nil})
-                                if dragStart==nil,let pos=pinned ?? hover,times.indices.contains(pos),
-                                   let plot=proxy.plotFrame.map({geometry[$0]}),
-                                   let x=proxy.position(forX:Double(pos)),
-                                   let y=proxy.position(forY:anchorValue(pos)){
-                                    let px=plot.minX+x,py=plot.minY+y
-                                    let tx=min(max(px+150,145),max(145,geometry.size.width-145))
-                                    let ty=min(max(py-30,65),max(65,geometry.size.height-70))
-                                    tooltip(pos).position(x:tx,y:ty)
-                                }
+                Text("纵轴为各序列独立峰值归一化百分比：当前时间范围真实峰值=100%，真实零=0%；缩放不改变基准。沿用 Ragdoll Workflow 单调 X 平滑连线（0.35），原始采样点与数值不变。点击指标图例显示/隐藏。")
+                    .font(.caption).foregroundStyle(.secondary)
+                if hourly {Text("24小时无可用的小时独立UV；日粒度下可选全域UV。").font(.caption).foregroundStyle(.secondary)}
+                else {Text("全域UV是 dad.ac.cn 完整UTC日估算，非当前子域；不可加总为区间独立访客。").font(.caption).foregroundStyle(.secondary)}
+                if compare {Text("当前站点 \(shortHost(selectedHost)) 为实线；对照站点 \(shortHost(otherHost)) 为虚线。各线独立归一化，不用于绝对量比较。").font(.caption).foregroundStyle(.secondary)}
+                if !series.isEmpty {
+                    LazyVGrid(columns:[GridItem(.adaptive(minimum:145),spacing:6)],alignment:.leading,spacing:4){
+                        ForEach(displayedSeries){line in
+                            HStack(spacing:5){
+                                Circle().fill(line.metric.color).frame(width:8,height:8)
+                                Text((line.metric == .uv ? "全域 UV":shortHost(line.host)+" "+line.metric.rawValue)+" 峰值 "+line.peak.formatted()).lineLimit(1).font(.caption2)
                             }
                         }
                     }
+                }
+                if series.isEmpty {Text("请选择有可用数据的指标").foregroundStyle(.secondary)}
+                else {
+                    trendChart(buckets,displayedSeries)
                 }
             }.padding(8)
-        }.onChange(of:metric){_,_ in reset()}
+        }.onChange(of:compare){_,_ in reset()}
+        .onChange(of:buckets){_,_ in reset()}
+        .onChange(of:source){_,new in cache.refresh(new)}
+        .onChange(of:metrics){_,_ in reset()}
+    }
+    private func trendChart(_ buckets:[String],_ displayedSeries:[TrendSeries])->some View {
+                    Chart{
+                        ForEach(displayedSeries){line in
+                            ForEach(line.points){point in
+                                if let idx=index(point.date) {
+                                    // Keep real chart samples as scale anchors. Hourly dots are
+                                    // drawn only in the fast hover overlay, not rebuilt as chart marks.
+                                    PointMark(x:.value("时间",Double(idx)),y:.value("归一化 %",line.percent(point.raw)))
+                                        .foregroundStyle(line.metric.color.opacity(hourly ? 0 : (line.host==otherHost ? 0.42:0.75)))
+                                        .symbolSize(hourly ? 0 : 18)
+                                }
+                            }
+                        }
+                    }
+                    .chartLegend(.hidden)
+                    .chartXScale(domain:chartRange)
+                    .chartYScale(domain:0...100)
+                    .chartPlotStyle{$0.clipped()}
+                    .chartXAxis{AxisMarks(values:axisTicks){v in AxisGridLine().foregroundStyle(.quaternary);AxisTick();AxisValueLabel{if let x=v.as(Double.self){Text(dateLabel(Int(x.rounded()))).font(.caption2)}}}}
+                    .chartYAxis{AxisMarks(position:.leading,values:[0.0,25.0,50.0,75.0,100.0]){v in AxisGridLine();AxisTick();AxisValueLabel{if let n=v.as(Double.self){Text(String(Int(n))+"%")}}}}
+                    .frame(height:270)
+                    .chartOverlay{proxy in GeometryReader{geometry in
+                        trendOverlay(proxy,geometry,buckets,displayedSeries)
+                    }}
+    }
+    private func trendOverlay(_ proxy:ChartProxy,_ geometry:GeometryProxy,_ buckets:[String],_ displayedSeries:[TrendSeries])->some View {
+        ZStack(alignment:.topLeading) {
+            if let plot=proxy.plotFrame.map({geometry[$0]}),let transform=lineTransform(proxy,plot) {
+                VisitorTrendLines(series:displayedSeries,otherHost:otherHost,plot:plot,transform:transform).equatable()
+                selectionLayer(plot,transform,buckets,displayedSeries)
+            }
+            trackingLayer(proxy,geometry)
+            positionedTooltip(proxy,geometry,buckets)
+        }
+    }
+    private func selectionLayer(_ plot:CGRect,_ transform:CGAffineTransform,_ buckets:[String],_ displayedSeries:[TrendSeries])->some View {
+        Canvas{context,_ in
+            var context=context
+            context.clip(to:Path(plot))
+            if let a=dragStart,let b=dragEnd {
+                let x1=CGPoint(x:Double(min(a,b)),y:0).applying(transform).x
+                let x2=CGPoint(x:Double(max(a,b)),y:0).applying(transform).x
+                let rect=CGRect(x:x1,y:plot.minY,width:max(0,x2-x1),height:plot.height)
+                context.fill(Path(rect),with:.color(Color.blue.opacity(0.12)))
+            } else if let pos=pinned ?? hover,buckets.indices.contains(pos) {
+                let x=CGPoint(x:Double(pos),y:0).applying(transform).x
+                var guide=Path();guide.move(to:CGPoint(x:x,y:plot.minY));guide.addLine(to:CGPoint(x:x,y:plot.maxY))
+                context.stroke(guide,with:.color(Color.secondary.opacity(0.7)),style:StrokeStyle(lineWidth:1,dash:[4,3]))
+                if hourly {
+                    for line in displayedSeries {
+                        if let raw=line.rawByBucket[buckets[pos]] {
+                            let xy=CGPoint(x:Double(pos),y:line.percent(raw)).applying(transform)
+                            let dot=Path(ellipseIn:CGRect(x:xy.x-3.8,y:xy.y-3.8,width:7.6,height:7.6))
+                            context.fill(dot,with:.color(line.metric.color))
+                        }
+                    }
+                }
+            }
+        }.allowsHitTesting(false)
+    }
+    private func trackingLayer(_ proxy:ChartProxy,_ geometry:GeometryProxy)->some View {
+        Rectangle().fill(.clear).contentShape(Rectangle())
+            .onContinuousHover{phase in
+                switch phase {
+                case .active(let point):
+                    guard let frame=proxy.plotFrame.map({geometry[$0]}) else{return}
+                    updateHover(point,proxy,frame)
+                case .ended:
+                    if hover != nil {immediate{hover=nil;hoverY=nil}}
+                }
+            }
+            .gesture(DragGesture(minimumDistance:0)
+                .onChanged{g in updateDrag(g,proxy,geometry)}
+                .onEnded{g in finishDrag(g,proxy,geometry)})
+    }
+    private func updateDrag(_ g:DragGesture.Value,_ proxy:ChartProxy,_ geometry:GeometryProxy) {
+        guard let frame=proxy.plotFrame.map({geometry[$0]}),
+            let a:Double=proxy.value(atX:g.startLocation.x-frame.origin.x),
+            let b:Double=proxy.value(atX:g.location.x-frame.origin.x) else{return}
+        let lo=Int(chartRange.lowerBound),hi=min(times.count-1,Int(chartRange.upperBound))
+        let start=min(max(Int(a.rounded()),lo),hi),end=min(max(Int(b.rounded()),lo),hi)
+        if start != dragStart || end != dragEnd {
+            immediate{dragStart=start;dragEnd=end;hoverY=Double(g.location.y-frame.origin.y)}
+        }
+    }
+    private func finishDrag(_ g:DragGesture.Value,_ proxy:ChartProxy,_ geometry:GeometryProxy) {
+        let y:Double?=proxy.plotFrame.map{Double(g.location.y-geometry[$0].minY)}
+        immediate{
+            if let a=dragStart,let b=dragEnd {
+                if abs(a-b)>0{zoom=min(a,b)...max(a,b);pinned=nil;hover=nil;pinnedY=nil;hoverY=nil}
+                else{
+                    let same=pinned==a
+                    pinned=same ? nil:a;pinnedY=same ? nil:y
+                    hover=a;hoverY=y
+                }
+            }
+            dragStart=nil;dragEnd=nil
+        }
+    }
+    @ViewBuilder private func positionedTooltip(_ proxy:ChartProxy,_ geometry:GeometryProxy,_ buckets:[String])->some View {
+        if dragStart==nil,let pos=pinned ?? hover,buckets.indices.contains(pos),let plot=proxy.plotFrame.map({geometry[$0]}),
+            let x=proxy.position(forX:Double(pos)),let y=proxy.position(forY:nearestValue(pos,pinned==nil ? hoverY:pinnedY,proxy)) {
+            let px=plot.minX+x,py=plot.minY+y
+            let width=min(300,max(180,geometry.size.width-20)),half=width/2+8
+            let preferRight=px+width+16 <= geometry.size.width
+            let tx=min(max(preferRight ? px+half:px-half,half),max(half,geometry.size.width-half))
+            let rowsAtPoint=(data.rowsByBucket[buckets[pos]] ?? []).filter{hosts.contains($0.host)}.count
+            let extraUV=(!hourly && data.uvByBucket[buckets[pos]] != nil) ? 24.0 : 0.0
+            let halfHeight=min(geometry.size.height/2,max(55,(48+Double(rowsAtPoint)*70+extraUV)/2))
+            let ty=min(max(py,halfHeight),max(halfHeight,geometry.size.height-halfHeight))
+            tooltip(pos,width:width).position(x:tx,y:ty)
+        }
     }
 }
 
