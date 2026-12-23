@@ -14,6 +14,7 @@ on:
       - assets/project-metrics/current-anki.json
       - scripts/project_metrics.py
       - scripts/cloudflare_metrics.py
+      - scripts/cloudflare_public_paths.json
       - scripts/project_download_slots.py
       - scripts/project_forks.py
       - scripts/project_metrics_dashboard.html
