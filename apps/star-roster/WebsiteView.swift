@@ -141,7 +141,14 @@ private struct CloudflareReport: Decodable {
     }
     let schemaVersion: Int
     let timezone, collectedAt: String
+    struct UniqueDay: Decodable, Identifiable {
+        let scope, date, collectedAt: String
+        let visitors: Int
+        var id: String { scope + date }
+    }
     let days: [Day]
+    let uvDays: [UniqueDay]?
+    let uvStatus: [String: String]?
 }
 
 private struct CloudflareSiteView: View {
@@ -177,10 +184,11 @@ private struct CloudflareSiteView: View {
                     metric("访问次数 Visits", rows.compactMap(\.visits))
                     metric("HTTP 请求", rows.compactMap(\.requests))
                 }
-                Text("访问次数不是独立访客 UV；请求包含静态资源，PV/Visits 也可能含机器人或自动访问。Cloudflare 自适应采样与 GA4 口径不同，不应直接合计。")
+                Text("PV 是成功 HTML 页面浏览次数；Visits 是从外站或直接链接进入的次数；Requests 含静态资源。UV 是不同 IP 的估算，不是人数。上述指标均可能含机器人，且 Cloudflare 与 GA4 口径不同。")
                     .font(.callout).foregroundStyle(.secondary)
                 Text("仅覆盖此自定义域名；不包含旧 GitHub Pages 直访或研习室离线使用。近 \(days) 天中有 \(rows.count) 天记录，PV \(rows.compactMap(\.views).count) 天，访问 \(rows.compactMap(\.visits).count) 天；无记录不是零。")
                     .font(.callout).foregroundStyle(.secondary)
+                uniqueVisitors(report)
                 if rows.isEmpty {
                     ContentUnavailableView("暂无此域名边缘记录", systemImage: "chart.bar", description: Text("当前时间范围没有可核实记录。"))
                 } else {
@@ -224,6 +232,50 @@ private struct CloudflareSiteView: View {
             } catch {
                 if !Task.isCancelled { failure = error.localizedDescription }
             }
+        }
+    }
+
+    private func uniqueVisitors(_ report: CloudflareReport) -> some View {
+        let available = (report.uvDays ?? []).filter { $0.date >= cutoff }
+        let hostRows = available.filter { $0.scope == host }
+        let zoneRows = available.filter { $0.scope == "dad.ac.cn" }
+        let useZone = hostRows.isEmpty
+        let rows = (useZone ? zoneRows : hostRows).sorted { $0.date > $1.date }
+        let scopeName = useZone ? "全域 dad.ac.cn" : host
+        return GroupBox("独立访客 UV · 单日去重估算") {
+            VStack(alignment: .leading, spacing: 8) {
+                if useZone {
+                    Text("当前站点独立 UV 不可得；下方如有数据，属于整个 dad.ac.cn 区（含其他子域），不能视为此站的 UV。")
+                        .foregroundStyle(.secondary)
+                }
+                if let latest = rows.first {
+                    HStack {
+                        Text("最近有记录的完整 UTC 日 · " + latest.date)
+                        Spacer()
+                        Text(latest.visitors.formatted()).font(.title.bold()).monospacedDigit()
+                    }
+                    Text(scopeName + " · 采集：" + latest.collectedAt + " · " + String(rows.count) + " 天有记录")
+                        .font(.callout).foregroundStyle(.secondary)
+                    if report.uvStatus?[latest.scope] != "available" {
+                        Text("本次 UV 未成功刷新，显示历史有效记录。").font(.callout).foregroundStyle(.secondary)
+                    }
+                    Chart(rows.reversed(), id: \.id) { row in
+                        BarMark(x: .value("日期", row.date), y: .value("单日 UV", row.visitors))
+                    }.frame(height: 120).padding(.vertical, 6)
+                    DisclosureGroup("每日 UV 明细 · " + scopeName) {
+                        Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
+                            GridRow { Text("UTC 日期"); Text("独立 IP 估算") }.font(.callout.bold())
+                            ForEach(rows) { row in
+                                GridRow { Text(row.date); Text(row.visitors.formatted()) }.monospacedDigit()
+                            }
+                        }
+                    }
+                } else {
+                    Text("— 暂无可核查的单日 UV").font(.headline)
+                }
+                Text("UV 来源是 Cloudflare 旧版日聚合 API，计不同 IP、包含自动访问。跨日同一访客可能重复，近 7/28/90 天区间 UV 不可从日 UV 相加，故只展示单日值及趋势。未采集日期不补零。")
+                    .font(.callout).foregroundStyle(.secondary)
+            }.padding(6)
         }
     }
 

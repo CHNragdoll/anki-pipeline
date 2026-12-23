@@ -84,6 +84,73 @@ def rows_from_response(payload: dict, start: dt.datetime, end: dt.datetime, coll
     return list(result.values())
 
 
+ZONE_SCOPE = "dad.ac.cn"
+
+
+def uv_query(zone: str, start: dt.date, end: dt.date, scope: str) -> str:
+    """Provider-computed daily uniques only, never individual identifiers."""
+    if not re.fullmatch(r"[a-fA-F0-9]{32}", zone) or scope not in (ZONE_SCOPE, *HOSTS):
+        raise ValueError("invalid unique visitor scope")
+    filters = f'date_geq: "{start.isoformat()}", date_lt: "{end.isoformat()}"'
+    dims = "date"
+    if scope != ZONE_SCOPE:
+        # Legacy aggregates may not expose a hostname dimension. In that case
+        # the query must fail rather than silently treating zone UV as host UV.
+        filters += f', clientRequestHTTPHost: "{scope}"'
+        dims += " clientRequestHTTPHost"
+    return f'''{{ viewer {{ zones(filter: {{ zoneTag: "{zone}" }}) {{
+        uniques: httpRequests1dGroups(limit: 100, orderBy: [date_ASC], filter: {{{filters}}}) {{
+            uniq {{ uniques }} dimensions {{ {dims} }}
+        }}
+    }} }} }}'''
+
+
+def uv_rows(payload: dict, start: dt.date, end: dt.date, scope: str, stamp: str) -> list[dict]:
+    if payload.get("errors"):
+        raise ValueError("Cloudflare unique visitor query unavailable")
+    zones = payload["data"]["viewer"]["zones"]
+    if len(zones) != 1:
+        raise ValueError("Cloudflare zone unavailable")
+    records = zones[0]["uniques"]
+    if not isinstance(records, list) or len(records) >= 100:
+        raise ValueError("invalid unique visitor groups")
+    result = {}
+    for record in records:
+        dims = record["dimensions"]
+        day = dims["date"]
+        if not start <= dt.date.fromisoformat(day) < end or day in result:
+            raise ValueError("invalid unique visitor day")
+        if scope != ZONE_SCOPE and dims.get("clientRequestHTTPHost") != scope:
+            raise ValueError("unverified hostname scope")
+        result[day] = {"scope": scope, "date": day, "visitors": number(record["uniq"]["uniques"]), "collected_at": stamp}
+    return list(result.values())
+
+
+def collect_uv(token: str, zone: str, previous: dict | None, now: dt.datetime, fetcher=fetch) -> tuple[list[dict], dict]:
+    """Refresh complete UTC days independently; retain older valid records on failures."""
+    stamp, end = iso(now), now.date()
+    start = end - dt.timedelta(days=29)
+    saved = {}
+    for row in (previous or {}).get("uv_days", []):
+        if row.get("scope") in (ZONE_SCOPE, *HOSTS):
+            dt.date.fromisoformat(row["date"])
+            number(row["visitors"])
+            saved[(row["scope"], row["date"])] = row
+    status = {}
+    for scope in (ZONE_SCOPE, *HOSTS):
+        try:
+            # All days from the provider's rollup, not a sum or inferred UV.
+            rows = uv_rows(fetcher(token, uv_query(zone, start, end, scope)), start, end, scope, stamp)
+            for row in rows:
+                saved[(scope, row["date"])] = row
+            status[scope] = "available" if rows else "no_data"
+        except Exception:
+            # No raw response errors, token, counts, or personal data in logs.
+            status[scope] = "unavailable"
+        print(f"Cloudflare daily unique visitor aggregate {scope}: {status[scope]}.", file=sys.stderr)
+    return sorted(saved.values(), key=lambda r: (r["date"], r["scope"])), status
+
+
 def merge(previous: dict | None, fresh: list[dict], collected_at: str) -> dict:
     if not fresh:
         raise ValueError("empty collection; preserving the previous encrypted report")
@@ -113,7 +180,14 @@ def collect(token: str, zone: str, previous: dict | None, now: dt.datetime | Non
         end = min(start + dt.timedelta(days=7), now)
         fresh.extend(rows_from_response(fetcher(token, query(zone, start, end)), start, end, collected_at))
         start = end
-    return merge(previous, fresh, collected_at)
+    report = merge(previous, fresh, collected_at)
+    try:
+        report["uv_days"], report["uv_status"] = collect_uv(token, zone, previous, now, fetcher)
+    except Exception:
+        # Optional UV must not block existing edge traffic collections.
+        report["uv_days"] = (previous or {}).get("uv_days", [])
+        report["uv_status"] = {scope: "unavailable" for scope in (ZONE_SCOPE, *HOSTS)}
+    return report
 
 
 def main() -> int:
