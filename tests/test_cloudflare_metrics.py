@@ -1,5 +1,9 @@
 import datetime as dt
+import contextlib
+import io
+import json
 import unittest
+from unittest.mock import patch
 from scripts import cloudflare_metrics as cf
 
 HOST = cf.HOSTS[0]
@@ -144,6 +148,35 @@ class TestCloudflare(unittest.TestCase):
         self.assertEqual(r["hourly_status"],"available")
         self.assertEqual(r["hourly"][0]["views"],17)
         self.assertEqual(r["hourly"][0]["visits"],3)
+
+    def test_local_helper_uses_stdin_and_selected_window(self):
+        sample = {"token":"fake-local-test-token","zone":ZONE,"window":"24h","previous":{"schema_version":1}}
+        output,err=io.StringIO(),io.StringIO()
+        with patch("sys.stdin",io.StringIO(json.dumps(sample))), contextlib.redirect_stdout(output),contextlib.redirect_stderr(err),patch.object(cf,"collect",return_value={"test":"result"}) as collect:
+            self.assertEqual(cf.local_main(),0)
+        self.assertEqual(json.loads(output.getvalue()),{"test":"result"})
+        self.assertNotIn(sample["token"],output.getvalue()+err.getvalue())
+        collect.assert_called_once_with(sample["token"],ZONE,sample["previous"],selected_window="24h")
+        sample["window"]="invalid"
+        output,err=io.StringIO(),io.StringIO()
+        with patch("sys.stdin",io.StringIO(json.dumps(sample))),contextlib.redirect_stdout(output),contextlib.redirect_stderr(err),patch.object(cf,"collect") as collect:
+            self.assertEqual(cf.local_main(),1)
+        collect.assert_not_called()
+        self.assertEqual(output.getvalue(),"")
+        self.assertNotIn(sample["token"],err.getvalue())
+
+    def test_local_scope_only_queries_current_window_and_preserves_other_data(self):
+        prev={"detail_sets":[{"kind":"country","window":"28","status":"available","rows":[{"host":HOST,"label":"CN","count":1,"visits":1}]}],"hourly":[{"host":HOST,"date":"2026-12-22T00:00:00Z"}]}
+        calls=[]
+        def unavailable(token,q):
+            calls.append(q)
+            return {"errors":[{"message":"test"}]}
+        result=cf.collect_details("dummy",ZONE,prev,END,unavailable,selected_window="7")
+        self.assertTrue(any(x["kind"]=="country" and x["window"]=="28" and x["status"]=="stale" for x in result["detail_sets"]))
+        self.assertEqual(result["hourly_status"],"stale")
+        self.assertTrue(all("datetimeHour" not in q for q in calls))
+        self.assertTrue(all("2026-12-17T00:00:00Z" in q for q in calls))
+        self.assertLess(len(calls),15)
 
     def test_query_minimal_and_utc_chunks(self):
         q = cf.query(ZONE, START, END)
