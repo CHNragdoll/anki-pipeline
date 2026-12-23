@@ -20,6 +20,7 @@ private struct SiteResponse: Decodable {
 struct WebsiteView: View {
     let refreshID: Int
     @AppStorage("acquisitionGA4Property") private var property = ""
+    @AppStorage("metricsTimeZone") private var timeZone = MetricsTimeZone.beijing
     @WebsiteState private var site = "anki-pipeline"
     @WebsiteState private var reportMode = 0
     private var searchMode: Bool { reportMode == 2 }
@@ -59,7 +60,7 @@ struct WebsiteView: View {
                     }
                 }
                 if reportMode == 0 {
-                    CloudflareSiteView(host: site == "anki-pipeline" ? "kaoyan.dad.ac.cn" : "yanxishi.dad.ac.cn", days: days)
+                    CloudflareSiteView(host: site == "anki-pipeline" ? "kaoyan.dad.ac.cn" : "yanxishi.dad.ac.cn", days: days, timeZone: timeZone)
                         .id("\(site)-\(days)-\(refreshID)-\(retry)")
                 } else if searchMode {
                     let source = site == "anki-pipeline" && customDomain ? "kaoyan" : site
@@ -164,286 +165,298 @@ private struct CloudflareReport: Decodable {
     let hourlyStatus: String?
 }
 
+// Cloudflare maintains calendar-day buckets in UTC. Display the bucket's
+// actual UTC boundaries converted to the user's chosen zone, never relabel
+// an UTC total as a local-midnight daily total.
+private struct VisitorTimeLabels {
+    let zone: MetricsTimeZone
+    func date(_ raw:String)->Date? {
+        let iso = ISO8601DateFormatter()
+        if let d=iso.date(from:raw) { return d }
+        let f=DateFormatter()
+        f.locale=Locale(identifier:"en_US_POSIX"); f.timeZone=TimeZone(secondsFromGMT:0)
+        f.dateFormat="yyyy-MM-dd"
+        return f.date(from:raw)
+    }
+    func format(_ raw:String,short:Bool=false,dayBucket:Bool=false)->String {
+        guard let d=date(raw) else { return raw }
+        let f=DateFormatter()
+        f.locale=Locale(identifier:"en_US_POSIX"); f.timeZone=zone.value
+        f.dateFormat=short ? (dayBucket ? "MM-dd" : "MM-dd HH:mm") : "yyyy-MM-dd HH:mm"
+        if short || !dayBucket { return f.string(from:d) }
+        let end=d.addingTimeInterval(86400)
+        return f.string(from:d)+" → "+f.string(from:end)
+    }
+    func instant(_ raw:String)->String { format(raw) }
+    var dayNote:String { zone == .beijing ? "日桶按官方 UTC 划分，显示为北京时间每日 08:00 至次日 08:00。" : "日桶按官方 UTC 00:00 至次日 00:00 划分。" }
+}
+
 private struct CloudflareSiteView: View {
     let host: String
     let days: Int
+    let timeZone: MetricsTimeZone
     @WebsiteState private var report: CloudflareReport?
     @WebsiteState private var failure: String?
+    @WebsiteState private var trendMetric: VisitorMetric = .views
+    @WebsiteState private var compare = false
+    private var labels:VisitorTimeLabels { .init(zone:timeZone) }
 
-    private var cutoff: String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        let start = calendar.date(byAdding: .day, value: -(max(days, 1) - 1), to: calendar.startOfDay(for: Date())) ?? Date()
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: start)
+    private func cutoff(for range:Int)->String {
+        var calendar=Calendar(identifier:.gregorian)
+        calendar.timeZone=TimeZone(secondsFromGMT:0)!
+        let start=calendar.date(byAdding:.day,value:-(max(range,1)-1),to:calendar.startOfDay(for:Date())) ?? Date()
+        let formatter=DateFormatter()
+        formatter.locale=Locale(identifier:"en_US_POSIX"); formatter.timeZone=calendar.timeZone; formatter.dateFormat="yyyy-MM-dd"
+        return formatter.string(from:start)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment:.leading,spacing:14) {
             if let report {
-                let allRows = days == 0 ? (report.hourly ?? []) : report.days.filter { $0.date >= cutoff }
-                let rows = allRows.filter { $0.host == host }.sorted { $0.date < $1.date }
+                let allRows=days == 0 ? (report.hourly ?? []) : report.days.filter{$0.date >= cutoff(for:days)}
+                let rows=allRows.filter{$0.host==host}.sorted{$0.date<$1.date}
+                let uvRows=(report.uvDays ?? []).filter{$0.scope=="dad.ac.cn" && $0.date>=cutoff(for:days == 0 ? 8 : days)}
+                let latestUV=(report.uvDays ?? []).filter{$0.scope=="dad.ac.cn"}.max{$0.date<$1.date}
                 HStack {
                     Text("Cloudflare 边缘统计").font(.headline)
                     Spacer()
                     Text(host).textSelection(.enabled).foregroundStyle(.secondary)
                 }
-                Text("UTC · 最近成功采集：\(report.collectedAt) · 含当天未结束数据；最近时段可能延迟或下修。")
-                    .font(.callout).foregroundStyle(.secondary)
+                Text("\(timeZone.label) · 最近成功采集：\(labels.instant(report.collectedAt)) · 含未结束数据，最近时段可能延迟或下修。").font(.callout).foregroundStyle(.secondary)
                 HStack {
-                    metric("页面浏览 PV", rows.compactMap(\.views))
-                    metric("访问次数 Visits", rows.compactMap(\.visits))
-                    metric("HTTP 请求", rows.compactMap(\.requests))
-                }
-                Text("PV 是成功 HTML 页面浏览次数；Visits 是从外站或直接链接进入的次数；Requests 含静态资源。UV 是不同 IP 的估算，不是人数。上述指标均可能含机器人，且 Cloudflare 与 GA4 口径不同。")
-                    .font(.callout).foregroundStyle(.secondary)
-                Text("仅覆盖自定义域名，不含旧 GitHub Pages 直访或研习室离线使用。当前范围有 \(rows.count) 个\(days == 0 ? "小时" : "日期")的数据；无记录不是零。")
-                    .font(.callout).foregroundStyle(.secondary)
-                if days == 0 && report.hourlyStatus != "available" {
-                    Text("本次小时数据未成功刷新；上次小时采集：" + (rows.first?.collectedAt ?? "无")).font(.callout).foregroundStyle(.secondary)
-                }
-                Text("图表按 UTC；近 24 小时以采集时间为准，首尾小时可能未满；近若干天含今日。")
-                    .font(.callout).foregroundStyle(.secondary)
-                uniqueVisitors(report)
-                if rows.isEmpty {
-                    ContentUnavailableView("暂无此域名边缘记录", systemImage: "chart.bar", description: Text("当前时间范围没有可核实记录。"))
-                } else {
-                    VisitorTrendChart(rows: allRows, selectedHost: host, hourly: days == 0)
-                    HostComparison(rows: allRows)
-                    GroupBox(days == 0 ? "逐小时统计 · UTC" : "每日统计 · UTC") {
-                        Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
-                            GridRow { Text("日期"); Text("PV"); Text("访问次数"); Text("HTTP 请求") }
-                                .font(.callout.bold())
-                            ForEach(rows.reversed()) { row in
-                                GridRow {
-                                    Text(row.date).monospacedDigit()
-                                    Text(row.views?.formatted() ?? "—")
-                                    Text(row.visits?.formatted() ?? "—")
-                                    Text(row.requests?.formatted() ?? "—")
-                                }.monospacedDigit()
-                            }
-                        }.padding(6)
+                    metric("页面浏览 PV",rows.compactMap(\.views))
+                    metric("访问次数 Visits",rows.compactMap(\.visits))
+                    metric("HTTP 请求",rows.compactMap(\.requests))
+                    GroupBox {
+                        VStack(alignment:.leading,spacing:5) {
+                            Text("全域 UV（最近完整日）").foregroundStyle(.secondary)
+                            Text(latestUV?.visitors.formatted() ?? "—").font(.title.bold()).monospacedDigit()
+                            Text(latestUV.map{labels.format($0.date,short:true,dayBucket:true)} ?? "无记录").font(.caption).foregroundStyle(.secondary)
+                        }.padding(8).frame(maxWidth:.infinity,alignment:.leading)
                     }
                 }
-                VisitorDetails(report: report, host: host, window: days == 0 ? "24h" : String(days))
+                Text("PV 是成功 HTML 浏览；Visits 是外站或直接进入；Requests 含静态资源；UV 是独立 IP 估算，仅全 dad.ac.cn 完整 UTC 日可得，不是站点或区间独立人数。").font(.callout).foregroundStyle(.secondary)
+                Text("当前范围有 \(rows.count) 个\(days==0 ? "小时" : "日期")的站点记录；未记录不填零。"+labels.dayNote).font(.callout).foregroundStyle(.secondary)
+                if days == 0 && report.hourlyStatus != "available" {
+                    Text("本次小时数据未成功刷新；上次采集："+(rows.first.map{labels.instant($0.collectedAt)} ?? "无")).font(.callout).foregroundStyle(.secondary)
+                }
+                VisitorTrendChart(rows:allRows,uvRows:uvRows,selectedHost:host,hourly:days==0,labels:labels,metric:$trendMetric,compare:$compare)
+                HostComparison(rows:allRows)
+                VisitorDetailTable(rows:allRows.filter{compare || $0.host==host}, uvRows:uvRows, labels:labels, hourly:days==0)
+                VisitorDetails(report:report,host:host,window:days==0 ? "24h" : String(days),labels:labels)
             } else if let failure {
-                ContentUnavailableView("无法读取 Cloudflare 私密统计", systemImage: "exclamationmark.triangle", description: Text(failure + "\n请确认统计工作流已配置 CF 只读令牌并成功采集，及本机名单解密文件可用。旧版 GA4 与 Google 搜索报表不受影响。"))
-            } else {
-                ProgressView("正在读取加密的 Cloudflare 报表…").frame(maxWidth: .infinity)
-            }
+                ContentUnavailableView("无法读取 Cloudflare 私密统计",systemImage:"exclamationmark.triangle",description:Text(failure+"\n请确认工作流已成功采集及本机名单解密文件可用。"))
+            } else { ProgressView("正在读取加密的 Cloudflare 报表…").frame(maxWidth:.infinity) }
         }.task {
             do {
-                let archive = Archive()
-                let bytes = try await archive.encryptedExportRun(path: "latest-cloudflare.json.gpg")
-                let data = try archive.decoder().decode(CloudflareReport.self, from: bytes)
-                guard !Task.isCancelled else { return }
-                guard data.schemaVersion == 1, data.timezone == "UTC" else {
-                    failure = "报表版本不受支持。"; return
-                }
-                report = data
-            } catch {
-                if !Task.isCancelled { failure = error.localizedDescription }
-            }
+                let archive=Archive()
+                let bytes=try await archive.encryptedExportRun(path:"latest-cloudflare.json.gpg")
+                let data=try archive.decoder().decode(CloudflareReport.self,from:bytes)
+                guard !Task.isCancelled else {return}
+                guard data.schemaVersion==1,data.timezone=="UTC" else {failure="报表版本不受支持。";return}
+                report=data
+            } catch { if !Task.isCancelled {failure=error.localizedDescription} }
         }
     }
 
-    private func uniqueVisitors(_ report: CloudflareReport) -> some View {
-        let available = (report.uvDays ?? []).filter { days == 0 ? true : $0.date >= cutoff }
-        let hostRows = available.filter { $0.scope == host }
-        let zoneRows = available.filter { $0.scope == "dad.ac.cn" }
-        let useZone = hostRows.isEmpty
-        let rows = (useZone ? zoneRows : hostRows).sorted { $0.date > $1.date }
-        let scopeName = useZone ? "全域 dad.ac.cn" : host
-        return GroupBox("独立访客 UV · 单日去重估算") {
-            VStack(alignment: .leading, spacing: 8) {
-                if useZone {
-                    Text("当前站点独立 UV 不可得；下方如有数据，属于整个 dad.ac.cn 区（含其他子域），不能视为此站的 UV。")
-                        .foregroundStyle(.secondary)
-                }
-                if let latest = rows.first {
-                    HStack {
-                        Text("最近有记录的完整 UTC 日 · " + latest.date)
-                        Spacer()
-                        Text(latest.visitors.formatted()).font(.title.bold()).monospacedDigit()
-                    }
-                    Text(scopeName + " · 采集：" + latest.collectedAt + " · " + String(rows.count) + " 天有记录")
-                        .font(.callout).foregroundStyle(.secondary)
-                    if report.uvStatus?[latest.scope] != "available" {
-                        Text("本次 UV 未成功刷新，显示历史有效记录。").font(.callout).foregroundStyle(.secondary)
-                    }
-                    Chart(rows.reversed(), id: \.id) { row in
-                        BarMark(x: .value("日期", row.date), y: .value("单日 UV", row.visitors))
-                    }.frame(height: 120).padding(.vertical, 6)
-                    DisclosureGroup("每日 UV 明细 · " + scopeName) {
-                        Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
-                            GridRow { Text("UTC 日期"); Text("独立 IP 估算") }.font(.callout.bold())
-                            ForEach(rows) { row in
-                                GridRow { Text(row.date); Text(row.visitors.formatted()) }.monospacedDigit()
-                            }
-                        }
-                    }
-                } else {
-                    Text("— 暂无可核查的单日 UV").font(.headline)
-                }
-                Text("UV 来源是 Cloudflare 旧版日聚合 API，计不同 IP、包含自动访问。跨日同一访客可能重复，近 7/28/90 天区间 UV 不可从日 UV 相加，故只展示单日值及趋势。未采集日期不补零。")
-                    .font(.callout).foregroundStyle(.secondary)
-            }.padding(6)
-        }
-    }
-
-    private func metric(_ title: String, _ values: [Int]) -> some View {
+    private func metric(_ title:String,_ values:[Int])->some View {
         GroupBox {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment:.leading,spacing:6) {
                 Text(title).foregroundStyle(.secondary)
-                Text(values.isEmpty ? "—" : values.reduce(0, +).formatted())
-                    .font(.title.bold()).monospacedDigit()
-            }.padding(8).frame(maxWidth: .infinity, alignment: .leading)
+                Text(values.isEmpty ? "—" : values.reduce(0,+).formatted()).font(.title.bold()).monospacedDigit()
+            }.padding(8).frame(maxWidth:.infinity,alignment:.leading)
         }
     }
 }
 
-// MARK: - Cloudflare visitor analytics components
-private enum VisitorMetric: String, CaseIterable, Identifiable {
-    case views = "PV", visits = "Visits", requests = "Requests"
-    var id: String { rawValue }
-    func value(_ row: CloudflareReport.Day) -> Int? {
-        switch self { case .views: row.views; case .visits: row.visits; case .requests: row.requests }
+private struct VisitorDetailTable:View {
+    let rows:[CloudflareReport.Day]
+    let uvRows:[CloudflareReport.UniqueDay]
+    let labels:VisitorTimeLabels
+    let hourly:Bool
+    @WebsiteState private var showAll=false
+    private func number(_ n:Int?)->String { n?.formatted() ?? "—" }
+    var body:some View {
+        GroupBox("统一统计明细 · "+labels.zone.label) {
+            VStack(alignment:.leading,spacing:8) {
+                Grid(alignment:.leading,horizontalSpacing:14,verticalSpacing:7) {
+                    GridRow { Text("主机 / 范围"); Text(hourly ? "小时 / 日" : "日桶起止"); Text("PV"); Text("Visits"); Text("Requests"); Text("UV") }.font(.callout.bold())
+                    ForEach(Array(rows.sorted{ $0.date==$1.date ? $0.host<$1.host : $0.date>$1.date }.prefix(showAll ? rows.count : 12))) { row in
+                        GridRow {
+                            Text(row.host).lineLimit(1)
+                            Text(labels.format(row.date,dayBucket:!hourly)).font(.caption)
+                            Text(number(row.views)); Text(number(row.visits)); Text(number(row.requests)); Text("—")
+                        }.monospacedDigit()
+                    }
+                    Divider().gridCellColumns(6)
+                    ForEach(Array(uvRows.sorted{$0.date>$1.date}.prefix(showAll ? uvRows.count : 5))) { row in
+                        GridRow {
+                            Text("全域 dad.ac.cn").font(.callout.bold())
+                            Text(labels.format(row.date,dayBucket:true)).font(.caption)
+                            Text("—");Text("—");Text("—");Text(row.visitors.formatted()).foregroundStyle(.purple)
+                        }.monospacedDigit()
+                    }
+                }.frame(maxWidth:.infinity,alignment:.leading)
+                if rows.count>12 || uvRows.count>5 { Button(showAll ? "收起明细" : "查看全部明细") { showAll.toggle() }.buttonStyle(.link) }
+                Text("子域 UV 当前 API 不提供；全域日 UV 独立列出，不能与 PV、Visits、Requests 或小时统计合并。"+(hourly ? "近24小时视图的全域UV展示近7个UTC整日记录。" : labels.dayNote)).font(.caption).foregroundStyle(.secondary)
+            }.padding(6)
+        }
+    }
+}
+
+private enum VisitorMetric:String,CaseIterable,Identifiable {
+    case views="PV",visits="Visits",requests="Requests",uv="UV"
+    var id:String {rawValue}
+    func value(_ row:CloudflareReport.Day)->Int? {
+        switch self {case .views:row.views; case .visits:row.visits; case .requests:row.requests; case .uv:nil}
     }
 }
 
 private struct VisitorTrendChart: View {
-    let rows: [CloudflareReport.Day]
-    let selectedHost: String
-    let hourly: Bool
-    @WebsiteState private var metric: VisitorMetric = .views
-    @WebsiteState private var compare = false
-    @WebsiteState private var hover: Int?
-    @WebsiteState private var pinned: Int?
-    @WebsiteState private var zoom: ClosedRange<Int>?
-    @WebsiteState private var dragStart: Int?
-    @WebsiteState private var dragEnd: Int?
-    private var times: [String] { Array(Set(rows.map(\.date))).sorted() }
-    private var points: [CloudflareReport.Day] { rows.filter { compare || $0.host == selectedHost } }
-    private var chartRange: ClosedRange<Double> {
-        if let zoom { return Double(zoom.lowerBound)...Double(max(zoom.lowerBound + 1,zoom.upperBound)) }
+    let rows:[CloudflareReport.Day]
+    let uvRows:[CloudflareReport.UniqueDay]
+    let selectedHost:String
+    let hourly:Bool
+    let labels:VisitorTimeLabels
+    @Binding var metric:VisitorMetric
+    @Binding var compare:Bool
+    @WebsiteState private var hover:Int?
+    @WebsiteState private var pinned:Int?
+    @WebsiteState private var zoom:ClosedRange<Int>?
+    @WebsiteState private var dragStart:Int?
+    @WebsiteState private var dragEnd:Int?
+    private var isUV:Bool {metric == .uv}
+    private var times:[String] {Array(Set(isUV ? uvRows.map(\.date) : rows.map(\.date))).sorted()}
+    private var points:[CloudflareReport.Day] {rows.filter{compare || $0.host==selectedHost}}
+    private var chartRange:ClosedRange<Double>{
+        if let zoom{return Double(zoom.lowerBound)...Double(max(zoom.lowerBound+1,zoom.upperBound))}
         return 0...Double(max(1,times.count-1))
     }
-    private var axisTicks: [Double] {
-        let lo = max(0,Int(chartRange.lowerBound)), hi = min(max(0,times.count-1),Int(chartRange.upperBound))
+    private var axisTicks:[Double] {
+        let lo=max(0,Int(chartRange.lowerBound)),hi=min(max(0,times.count-1),Int(chartRange.upperBound))
         return stride(from:lo,through:max(lo,hi),by:max(1,(hi-lo+5)/6)).map(Double.init)
     }
-    private func index(_ date: String) -> Int { times.firstIndex(of:date) ?? 0 }
-    private func dateLabel(_ i: Int) -> String {
-        guard times.indices.contains(i) else { return "" }
-        return hourly ? String(times[i].dropFirst(5).prefix(11)).replacingOccurrences(of:"T",with:" ") : String(times[i].suffix(5))
+    private func index(_ date:String)->Int {times.firstIndex(of:date) ?? 0}
+    private func dateLabel(_ i:Int)->String {
+        guard times.indices.contains(i) else{return ""}
+        return labels.format(times[i],short:true,dayBucket:isUV || !hourly)
     }
-    private func color(_ host: String) -> Color { host == "kaoyan.dad.ac.cn" ? .blue : .orange }
-
-    var body: some View {
+    private func color(_ host:String)->Color {host=="kaoyan.dad.ac.cn" ? .blue : (host=="dad.ac.cn" ? .purple : .orange)}
+    private var hasData:Bool {isUV ? !uvRows.isEmpty : !points.compactMap(metric.value).isEmpty}
+    private func reset(){zoom=nil;pinned=nil;hover=nil;dragStart=nil;dragEnd=nil}
+    private func formatValue(_ x:Int?)->String{x?.formatted() ?? "—"}
+    private func tooltip(_ pos:Int)->some View {
+        let time=times[pos]
+        return VStack(alignment:.leading,spacing:7) {
+            Text(labels.format(time,dayBucket:isUV || !hourly)).font(.caption.bold())
+            if isUV {
+                if let row=uvRows.first(where:{$0.date==time}) {
+                    HStack {Circle().fill(.purple).frame(width:8,height:8);Text("dad.ac.cn 全域 UV");Spacer();Text(row.visitors.formatted()).font(.callout.bold())}
+                }
+                Text("全域独立 IP 日估算").font(.caption2).foregroundStyle(.secondary)
+            } else {
+                ForEach(points.filter{$0.date==time}){row in
+                    VStack(alignment:.leading,spacing:3) {
+                        HStack { Circle().fill(color(row.host)).frame(width:8,height:8);Text(row.host).font(.caption.bold()) }
+                        HStack(spacing:8) {
+                            Text("PV "+formatValue(row.views))
+                            Text("Visits "+formatValue(row.visits))
+                            Text("Req "+formatValue(row.requests))
+                        }.font(.caption.monospacedDigit())
+                    }
+                }
+            }
+        }.padding(9).frame(width:280,alignment:.leading)
+            .background(.regularMaterial,in:RoundedRectangle(cornerRadius:9))
+            .overlay(RoundedRectangle(cornerRadius:9).stroke(Color.secondary.opacity(0.3)))
+            .shadow(color:.black.opacity(0.18),radius:5,y:2)
+            .allowsHitTesting(false)
+    }
+    private func anchorValue(_ pos:Int)->Int {
+        let time=times[pos]
+        if isUV{return uvRows.first{$0.date==time}?.visitors ?? 0}
+        return points.first{$0.host==selectedHost && $0.date==time}.flatMap(metric.value) ?? points.first{$0.date==time}.flatMap(metric.value) ?? 0
+    }
+    var body:some View {
         GroupBox {
             VStack(alignment:.leading,spacing:10) {
                 HStack {
-                    Text("访客趋势").font(.headline)
-                    Spacer()
-                    Picker("指标",selection:$metric) { ForEach(VisitorMetric.allCases) { Text($0.rawValue).tag($0) } }
-                        .pickerStyle(.segmented).labelsHidden().frame(width: 245)
-                    Toggle("双站对照",isOn:$compare).toggleStyle(.switch)
-                    Button("重置") { zoom=nil; pinned=nil; hover=nil }
-                        .disabled(zoom == nil && pinned == nil)
+                    Text("访客趋势").font(.headline); Spacer()
+                    Picker("指标",selection:$metric){ForEach(VisitorMetric.allCases){Text($0.rawValue).tag($0)}}.pickerStyle(.segmented).labelsHidden().frame(width:285)
+                    Toggle("双站对照",isOn:$compare).toggleStyle(.switch).disabled(isUV)
+                    Button("重置"){reset()}.disabled(zoom==nil && pinned==nil)
                 }
-                HStack(spacing:14) {
-                    Circle().fill(color(selectedHost)).frame(width:8,height:8)
-                    Text(selectedHost).font(.caption)
-                    if compare {
-                        let other = selectedHost == "kaoyan.dad.ac.cn" ? "yanxishi.dad.ac.cn" : "kaoyan.dad.ac.cn"
-                        Circle().fill(color(other)).frame(width:8,height:8)
-                        Text(other).font(.caption)
+                HStack(spacing:14){
+                    if isUV {
+                        Circle().fill(.purple).frame(width:8,height:8);Text("全域 dad.ac.cn · 完整 UTC 日去重").font(.caption)
+                    } else {
+                        Circle().fill(color(selectedHost)).frame(width:8,height:8);Text(selectedHost).font(.caption)
+                        if compare {let other=selectedHost=="kaoyan.dad.ac.cn" ? "yanxishi.dad.ac.cn":"kaoyan.dad.ac.cn";Circle().fill(color(other)).frame(width:8,height:8);Text(other).font(.caption)}
                     }
-                    Spacer()
-                    Text("拖拽缩放 · 点击固定 · 悬停预览").font(.caption).foregroundStyle(.secondary)
+                    Spacer();Text("拖拽缩放 · 点击固定 · 悬停预览").font(.caption).foregroundStyle(.secondary)
                 }
-                if points.compactMap(metric.value).isEmpty {
-                    Text("此范围未取得该指标").foregroundStyle(.secondary)
-                } else {
+                if isUV {
+                    Text(hourly ? "小时 UV 不可得；此处切换至全域最近 7 个 UTC 完整日的单日 UV。" : "全域日 UV 不能按站拆分，也不能相加为多日独立访客。").font(.callout).foregroundStyle(.secondary)
+                }
+                if !hasData {Text("此范围未取得该指标").foregroundStyle(.secondary)}
+                else{
                     Chart {
-                        ForEach(points) { row in
-                            if let value = metric.value(row) {
-                                LineMark(x:.value("时间",Double(index(row.date))), y:.value(metric.rawValue,value))
-                                    .foregroundStyle(by:.value("站点",row.host))
-                                    .interpolationMethod(.linear)
-                                PointMark(x:.value("时间",Double(index(row.date))), y:.value(metric.rawValue,value))
-                                    .foregroundStyle(by:.value("站点",row.host)).symbolSize(24)
+                        if isUV {
+                            ForEach(uvRows){row in
+                                LineMark(x:.value("时间",Double(index(row.date))),y:.value("UV",row.visitors)).foregroundStyle(Color.purple)
+                                PointMark(x:.value("时间",Double(index(row.date))),y:.value("UV",row.visitors)).foregroundStyle(Color.purple).symbolSize(28)
+                            }
+                        }else{
+                            ForEach(points){row in
+                                if let value=metric.value(row){
+                                    LineMark(x:.value("时间",Double(index(row.date))),y:.value(metric.rawValue,value)).foregroundStyle(by:.value("站点",row.host))
+                                    PointMark(x:.value("时间",Double(index(row.date))),y:.value(metric.rawValue,value)).foregroundStyle(by:.value("站点",row.host)).symbolSize(24)
+                                }
                             }
                         }
-                        if let pos = pinned ?? hover {
-                            RuleMark(x:.value("选中",Double(pos))).foregroundStyle(.secondary.opacity(0.7))
-                                .lineStyle(.init(lineWidth:1,dash:[4,3]))
-                        }
-                        if let start = dragStart, let end = dragEnd {
-                            RectangleMark(xStart:.value("起点",Double(min(start,end))),xEnd:.value("终点",Double(max(start,end))))
-                                .foregroundStyle(.blue.opacity(0.12))
-                        }
+                        if let pos=pinned ?? hover {RuleMark(x:.value("选中",Double(pos))).foregroundStyle(.secondary.opacity(0.7)).lineStyle(.init(lineWidth:1,dash:[4,3]))}
+                        if let start=dragStart,let end=dragEnd{RectangleMark(xStart:.value("起点",Double(min(start,end))),xEnd:.value("终点",Double(max(start,end)))).foregroundStyle(.blue.opacity(0.12))}
                     }
                     .chartForegroundStyleScale(["kaoyan.dad.ac.cn":Color.blue,"yanxishi.dad.ac.cn":Color.orange])
                     .chartLegend(.hidden)
                     .chartXScale(domain:chartRange)
-                    .chartPlotStyle { plotArea in plotArea.clipped() }
-                    .chartXAxis {
-                        AxisMarks(values: axisTicks) { v in
-                            AxisGridLine().foregroundStyle(.quaternary)
-                            AxisTick()
-                            AxisValueLabel { if let x = v.as(Double.self) { Text(dateLabel(Int(x.rounded()))).font(.caption2) } }
-                        }
-                    }
-                    .chartYAxis { AxisMarks(position:.leading) }
-                    .frame(height:245)
-                    .chartOverlay { proxy in
-                        GeometryReader { geometry in
-                            Rectangle().fill(.clear).contentShape(Rectangle())
-                                .onContinuousHover { phase in
-                                    switch phase {
-                                    case .active(let point):
-                                        guard let frame = proxy.plotFrame.map({geometry[$0]}) else { return }
-                                        if let value: Double = proxy.value(atX:point.x-frame.origin.x) {
-                                            hover = min(max(Int(value.rounded()),0),max(0,times.count-1))
+                    .chartPlotStyle{$0.clipped()}
+                    .chartXAxis {AxisMarks(values:axisTicks){v in AxisGridLine().foregroundStyle(.quaternary);AxisTick();AxisValueLabel{if let x=v.as(Double.self){Text(dateLabel(Int(x.rounded()))).font(.caption2)}}}}
+                    .chartYAxis{AxisMarks(position:.leading)}
+                    .frame(height:265)
+                    .chartOverlay{proxy in
+                        GeometryReader{geometry in
+                            ZStack(alignment:.topLeading){
+                                Rectangle().fill(.clear).contentShape(Rectangle())
+                                    .onContinuousHover{phase in
+                                        switch phase {
+                                        case .active(let point):
+                                            guard let frame=proxy.plotFrame.map({geometry[$0]}) else{return}
+                                            if let value:Double=proxy.value(atX:point.x-frame.origin.x){hover=min(max(Int(value.rounded()),0),max(0,times.count-1))}
+                                        case .ended:hover=nil
                                         }
-                                    case .ended: hover=nil
                                     }
-                                }
-                                .gesture(DragGesture(minimumDistance:0)
-                                    .onChanged { g in
-                                        guard let frame = proxy.plotFrame.map({geometry[$0]}),
-                                              let a:Double = proxy.value(atX:g.startLocation.x-frame.origin.x),
-                                              let b:Double = proxy.value(atX:g.location.x-frame.origin.x) else { return }
-                                        dragStart=min(max(Int(a.rounded()),0),max(0,times.count-1))
-                                        dragEnd=min(max(Int(b.rounded()),0),max(0,times.count-1))
-                                    }
-                                    .onEnded { _ in
-                                        if let a=dragStart,let b=dragEnd {
-                                            if abs(a-b)>0 { zoom=min(a,b)...max(a,b); pinned=nil }
-                                            else { pinned=pinned == a ? nil : a }
+                                    .gesture(DragGesture(minimumDistance:0)
+                                        .onChanged{g in
+                                            guard let frame=proxy.plotFrame.map({geometry[$0]}),let a:Double=proxy.value(atX:g.startLocation.x-frame.origin.x),let b:Double=proxy.value(atX:g.location.x-frame.origin.x) else{return}
+                                            dragStart=min(max(Int(a.rounded()),0),max(0,times.count-1));dragEnd=min(max(Int(b.rounded()),0),max(0,times.count-1))
                                         }
-                                        dragStart=nil; dragEnd=nil
-                                    })
-                        }
-                    }
-                    if let pos = pinned ?? hover, times.indices.contains(pos) {
-                        HStack(spacing:14) {
-                            Text(times[pos]).font(.caption.bold())
-                            ForEach(points.filter{$0.date == times[pos]}) { row in
-                                if let value = metric.value(row) {
-                                    Text("\(row.host): \(value.formatted())").font(.callout).foregroundStyle(color(row.host))
+                                        .onEnded{_ in if let a=dragStart,let b=dragEnd{if abs(a-b)>0{zoom=min(a,b)...max(a,b);pinned=nil;hover=nil}else{pinned=pinned==a ? nil:a}};dragStart=nil;dragEnd=nil})
+                                if dragStart==nil,let pos=pinned ?? hover,times.indices.contains(pos),
+                                   let plot=proxy.plotFrame.map({geometry[$0]}),
+                                   let x=proxy.position(forX:Double(pos)),
+                                   let y=proxy.position(forY:anchorValue(pos)){
+                                    let px=plot.minX+x,py=plot.minY+y
+                                    let tx=min(max(px+150,145),max(145,geometry.size.width-145))
+                                    let ty=min(max(py-30,65),max(65,geometry.size.height-70))
+                                    tooltip(pos).position(x:tx,y:ty)
                                 }
                             }
-                            Spacer()
-                        }.padding(7).background(.thinMaterial,in:RoundedRectangle(cornerRadius:7))
+                        }
                     }
                 }
             }.padding(8)
-        }
+        }.onChange(of:metric){_,_ in reset()}
     }
 }
 
@@ -471,6 +484,7 @@ private struct HostComparison: View {
 private struct VisitorDetails: View {
     let report: CloudflareReport
     let host,window: String
+    let labels:VisitorTimeLabels
     private let panels: [(String,String)] = [("country","国家 / 地区"),("device","设备类型"),("browser","浏览器"),("os","操作系统"),("referer","来源主机"),("path","热门公开页面"),("status","HTTP 状态码"),("crawler","爬虫 / 访客分类")]
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
@@ -482,7 +496,7 @@ private struct VisitorDetails: View {
                 LazyVGrid(columns:[GridItem(.adaptive(minimum:330),spacing:12,alignment:.top)],alignment:.leading,spacing:12) {
                     ForEach(panels,id:\.0) { panel in
                         VisitorRanking(title:panel.1, kind:panel.0, host:host,
-                            detail:report.detailSets?.first{$0.kind == panel.0 && $0.window == window})
+                            detail:report.detailSets?.first{$0.kind == panel.0 && $0.window == window},labels:labels)
                     }
                 }
             }
@@ -493,6 +507,7 @@ private struct VisitorDetails: View {
 private struct VisitorRanking: View {
     let title,kind,host:String
     let detail:CloudflareReport.Detail?
+    let labels:VisitorTimeLabels
     @WebsiteState private var search = ""
     @WebsiteState private var byVisits = false
     @WebsiteState private var ascending = false
@@ -520,7 +535,7 @@ private struct VisitorRanking: View {
                 }
                 if let detail, !raw.isEmpty {
                     if detail.status != "available" { Text(detail.status == "stale" ? "本次刷新失败，显示历史采集" : "结果可能截断，非完整总量").font(.caption).foregroundStyle(.orange) }
-                    Text("\(detail.start) – \(detail.end)").font(.caption2).foregroundStyle(.secondary)
+                    Text(labels.instant(detail.start)+" – "+labels.instant(detail.end)+" "+labels.zone.label).font(.caption2).foregroundStyle(.secondary)
                     HStack {
                         TextField("筛选",text:$search).textFieldStyle(.roundedBorder)
                         Button { ascending.toggle() } label: { Image(systemName:ascending ? "arrow.up" : "arrow.down") }.help("切换数值排序")
