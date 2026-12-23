@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 import tempfile
@@ -96,17 +97,60 @@ class LibraryTest(unittest.TestCase):
                 back = (trials / deck / "back.html").read_text()
                 self.assertIn("cigen:size", back)
                 self.assertNotIn('scrolling="auto"', back)
-                self.assertEqual((trials / deck / "back.html").read_text().count('href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/'), 26)
+                page = (output / f"resources/{deck}.anki/index.html").read_text()
+                self.assertIn('sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"', page)
+                links = re.findall(r'<a [^>]*class="sentence-jump"[^>]*>', back)
+                self.assertEqual(len(links), 26)
+                for link in links:
+                    self.assertIn('href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/', link)
+                    self.assertIn('target="_blank"', link)
+                    self.assertIn('rel="noopener"', link)
+            other = (output / "resources/cs408.anki/index.html").read_text()
+            self.assertIn('sandbox="allow-scripts allow-popups"', other)
             trial = (output / "resources/redbook2027.anki/index.html").read_text()
             self.assertIn('trials/redbook2027/front.html', trial)
             self.assertIn('在本地用 Anki 打开', trial)
+            # col.models CSS from the ten published APKGs. Update when re-extracting cards.
+            native_css = {}
+            native_css.update(dict.fromkeys(['cs408'],
+                "614f4529e1b10e24a37155e0b97ada907d5d9fbb7f18a5b68a402dd5bed412c2"))
+            native_css.update(dict.fromkeys(['economics396', 'management199'],
+                "f576b2086227e4791169eb08293c4414f08cb8f28b4583fa929e6551bbd2667c"))
+            native_css.update(dict.fromkeys(['liuxiaoyan2027'],
+                "d25797c12f1f87a53bd7412822229ba9fb85f03790652cda989e41d85a5ce319"))
+            native_css.update(dict.fromkeys(['math1', 'math2', 'math3'],
+                "02dc7e2dd4c75f8d7dbb6ee15e52e61a6366dcaa7e1b69c721d63c8dddf15996"))
+            native_css.update(dict.fromkeys(['politics'],
+                "5611369c3bba168e22a79d16ec52c07b9b1c4d90a4012cf74553c0cf59b91ead"))
+            native_css.update(dict.fromkeys(['redbook2026', 'redbook2027'],
+                "82535812f237ab74a107b8c9e60d753f1ef545fa077cd5f391a1a786476f936e"))
             for front in trials.glob("*/front.html"):
                 for side in (front, front.with_name("back.html")):
                     self.assertIn('../height.js', side.read_text())
-                    self.assertIn('../theme.css', side.read_text())
+                    markup = side.read_text()
+                    self.assertNotIn('../theme.css', markup)
+                    link = re.search(r'href="([^"]*_study_[a-f0-9]+[.]css)"', markup)
+                    css = ((side.parent / link[1]).read_bytes() if link else
+                           re.search(r'<style>(.*?)</style>', markup, re.S)[1].encode())
+                    self.assertEqual(hashlib.sha256(css).hexdigest(), native_css[side.parent.name], side)
                     for clip in re.findall(r'src="([^"]+\.mp3)"', side.read_text()):
                         self.assertTrue((side.parent / clip).is_file(), clip)
             by_id = {row["id"]: row for row in catalog["items"]}
+            for deck in native_css:
+                slot = deck + ".anki"
+                page = (output / "resources" / slot / "index.html").read_text()
+                self.assertEqual(page.count('class="continue-study"'), 1)
+                block = page.split('class="continue-study">')[1].split('</section>')[0]
+                self.assertLess(page.index('class="continue-study"'), page.index('<aside id="related"'))
+                self.assertIn(f'href="{by_id[slot]["url"]}" data-download-slot="{slot}"', block)
+                if deck in ("redbook2026", "liuxiaoyan2027"):
+                    self.assertNotIn("yanxishi", block)
+                    self.assertEqual(block.count("<a "), 1)
+                else:
+                    route = ("words/b71b4d8856ddf97fd689420b2a39cc0a51e4c9ae8686c2bcb544c2dd9c50b264"
+                             if deck == "redbook2027" else "papers/" + deck)
+                    self.assertIn(f'href="https://yanxishi.dad.ac.cn/yanxishi/app/#{route}"', block)
+                    self.assertEqual(block.count("<a "), 2)
             self.assertIn("politics", by_id["sheet.politics.new"]["groups"])
             self.assertIn("english", by_id["sheet.english-1.old"]["groups"])
             self.assertNotIn("cs408", by_id["sheet.math.new"]["groups"])
