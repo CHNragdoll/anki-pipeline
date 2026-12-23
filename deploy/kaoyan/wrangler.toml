@@ -3,3 +3,8 @@ main = "worker.mjs"
 compatibility_date = "2025-05-01"
 workers_dev = false
 routes = [{ pattern = "kaoyan.dad.ac.cn", custom_domain = true }]
+
+[vars]
+# Leave empty until applicable privacy rules and notice have been reviewed.
+# Comma-separated country codes (or country-region; US requires a state code).
+GA4_LIMITED_REGIONS = ""
