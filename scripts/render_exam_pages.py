@@ -596,6 +596,34 @@ def readable_catalog(items):
     return f"<ul>{links}</ul>" if links else ""
 
 
+# Unknown paper IDs silently open mathematics I in the study app.
+STUDY_PAPERS = {"math1", "math2", "math3", "politics", "management199", "economics396", "cs408"}
+REDBOOK_OBJECT = "b71b4d8856ddf97fd689420b2a39cc0a51e4c9ae8686c2bcb544c2dd9c50b264"
+
+
+def continue_study(deck, title, item):
+    name = title.partition(" · Anki")[0]
+    route = ""
+    if deck == "redbook2027":
+        name = "红宝书"
+        route = f"words/{REDBOOK_OBJECT}"
+    elif deck in STUDY_PAPERS:
+        route = f"papers/{deck}"
+    online = ""
+    if route:
+        online = (f'<a href="https://yanxishi.dad.ac.cn/yanxishi/app/#{route}" '
+                  'target="_blank" rel="noopener">在研习室学习 ↗</a>')
+        description = "可以直接在研习室在线学习，也可以下载完整卡包，在本地用 Anki 打开。"
+    else:
+        description = "下载完整卡包，在本地用 Anki 打开即可复习。"
+    return (
+        '<section class="continue-study">'
+        f'<h2>继续学习{escape(name)}</h2><p>{description}</p>'
+        f'{online} <a href="{escape(item["url"])}" data-download-slot="{escape(item["id"])}">下载 Anki 卡包</a>'
+        '</section>\n'
+    )
+
+
 def library_pages(output, html, catalog):
     template = (ROOT / "scripts/library/page.html").read_text()
     template = template.replace("__ZIP_ICON__", (ROOT / "scripts/library/zip.svg").read_text())
@@ -623,14 +651,20 @@ def library_pages(output, html, catalog):
         description = resource_summary(items[0]) if detail else catalog_summary(group, title, rows)
         if detail == "redbook2027.anki":
             description = "试学必考词 object，听英美发音，按释义和年份查看真题例句。"
-            source = ROOT / "scripts/library"
-            guidance = (source / "object.html").read_text().replace("__DOWNLOAD__", escape(items[0]["url"]))
-            content = content.replace("</main>", guidance + "</main>")
+        guidance = ""
         if detail.endswith(".anki"):
             deck = detail.removesuffix(".anki")
+            guidance = continue_study(deck, title, items[0])
             if (ROOT / "scripts/library/trials" / deck / "front.html").is_file():
+                # Sentence links open a separate app. Inheriting the card's opaque
+                # origin would block its module scripts, even with rel="noopener".
+                sentence_links = deck in {"redbook2026", "redbook2027", "liuxiaoyan2027"}
                 preview = (ROOT / "scripts/library/trial.html").read_text().replace("__DECK__", deck)
+                preview = preview.replace(
+                    "__POPUP_POLICY__", " allow-popups-to-escape-sandbox" if sentence_links else ""
+                )
                 content = content.replace('<div id="results"></div>', '<div id="results"></div>' + preview)
+        content = content.replace("__CONTINUE_STUDY__", guidance)
         if pdf and not items[0].get("parent") and pdf["years"] not in title:
             page_title = f"{title}（{pdf['years']}）"
         content = content.replace("Anki Pipeline · 考研资料库", escape(page_title) + " · Anki Pipeline")
@@ -785,11 +819,9 @@ def render_library(output, readme, measurement_id):
     target = output / "library"
     target.mkdir(exist_ok=True)
     shutil.copytree(source / "trials", target / "trials", dirs_exist_ok=True)
-    # Keep preview-specific styling out of the original Anki templates.
+    # Use each package's own note type CSS on both faces.
     for side in (target / "trials").glob("*/*.html"):
-        markup = side.read_text().replace('<script src="../height.js">',
-            '<link rel="stylesheet" href="../theme.css?v=2"><script src="../height.js?v=3">')
-        side.write_text(markup)
+        side.write_text(side.read_text().replace('../height.js"', '../height.js?v=4"'))
     shutil.copyfile(source / "favicon.ico", output / "favicon.ico")
     shutil.copyfile(source / "favicon-32.png", output / "favicon.png")
     shutil.copyfile(source / "touch.png", output / "apple-touch-icon.png")

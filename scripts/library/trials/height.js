@@ -20,6 +20,7 @@
     const theme = event.data.theme
     if (theme !== 'dark' && theme !== 'light') return
     document.documentElement.dataset.theme = theme
+    document.documentElement.dataset.studyTheme = theme
     document.documentElement.style.colorScheme = theme
     body.classList.toggle('nightMode', theme === 'dark')
     report()

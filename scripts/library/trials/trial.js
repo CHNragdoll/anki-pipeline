@@ -8,6 +8,8 @@
   let previous
   let timeout
   function syncTheme() {
+    // Embedded prefers-color-scheme follows the embedding element.
+    frame.style.colorScheme = document.documentElement.dataset.theme
     frame.contentWindow.postMessage({type:'trial-theme', theme:document.documentElement.dataset.theme}, '*')
   }
   new MutationObserver(syncTheme).observe(document.documentElement, {attributeFilter:['data-theme']})
@@ -18,7 +20,7 @@
     next.style.position = 'absolute'
     next.style.inset = '0 auto auto 0'
     next.title = 'Anki 原卡'+(answer?'背面':'正面')
-    next.src = new URL(answer ? 'back.html?v=3#'+encodeURIComponent(selection) : 'front.html?v=3',base)
+    next.src = new URL(answer ? 'back.html?v=4#'+encodeURIComponent(selection) : 'front.html?v=4',base)
     selection = ''
     flip.disabled = true
     flip.textContent = '加载中…'
