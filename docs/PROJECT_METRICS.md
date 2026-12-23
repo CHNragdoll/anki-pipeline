@@ -95,3 +95,7 @@ PUPPETEER_CORE_PATH=/path/to/node_modules/puppeteer-core node scripts/verify_pro
 配置 `github-pages` Actions 环境（也可用仓库级）的 Secret `CLOUDFLARE_ANALYTICS_TOKEN`，使用 Cloudflare API Token 仅授予 `dad.ac.cn` zone 的 **Zone → Analytics → Read** 权限。另设 Actions Variable `CLOUDFLARE_ANALYTICS_ZONE_ID` 为控制台展示的该区 ID。已有 `STAR_ROSTER_PASSPHRASE` 不需改动。禁止向 README、Pages、公有 JSON、日志、代码、聊天传输 token 或明文边缘数据。成功时只上传 AES256/GPG 密文 `latest-cloudflare.json.gpg` 与 `runs/<run>/<attempt>/cloudflare.json.gpg` 至数据分支；原文临时文件只使用保护的 runner 临时目录并清除。客户端使用已有本机 GPG 名单解密文件在内存解密；token 不进入客户端。
 
 Cloudflare 提供约 31 日滚动窗口，收集器每次回查最近 30 个 UTC 日期并用真实返回的记录覆盖已有日期，保留既有更早历史；缺采不补零。若凭据缺失、API 错误、无可核查记录或无法解密/加密，不替换最新成功归档，其余统计与部署继续。客户端展示最近成功采集时间、覆盖天数及缺失值；不合并 GA4 或独立访客。90 天范围仅显示已归档的日数。免费方案无新增服务器、数据库或付费日志；GraphQL 查询官方文档：https://developers.cloudflare.com/analytics/graphql-api/ 。
+
+### 独立访客 UV（与 Visits 不同）
+
+只读取官方 GraphQL `httpRequests1dGroups.uniq.uniques` 的完整 UTC 日聚合，含可能的自动流量，不请求或存储原始 IP、UA 或其他用户标识。尝试按 hostname 过滤且按 hostname 维度验证；不支持时仅显示全 zone `dad.ac.cn` 日 UV，明确不属于单站，并允许其它站点流量计入。日 UV 为不同 IP 估算，跨日可能重复，同一 NAT IP 可能合并多个人，因此不代表人数，不提供相加伪造的多日区间 UV。保持旧密文兼容；新增可选 `uv_days`、`uv_status` 字段，按 scope/date 保存成功记录，失败保留原有效历史及基础三项。官方聚合说明：https://developers.cloudflare.com/analytics/graphql-api/features/data-sets/ 。

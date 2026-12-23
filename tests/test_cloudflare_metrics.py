@@ -51,6 +51,46 @@ class TestCloudflare(unittest.TestCase):
         self.assertEqual(merged['days'][0], earlier)
         self.assertEqual(merged['days'][1]['views'], 15)
 
+    def test_uv_query_has_no_identifiers_and_verifies_host(self):
+        start, end = START.date(), END.date()
+        for scope in (cf.ZONE_SCOPE, *cf.HOSTS):
+            query = cf.uv_query(ZONE, start, end, scope)
+            self.assertIn('uniq { uniques }', query)
+            self.assertNotIn('clientIP', query)
+            self.assertNotIn('userAgent', query)
+            if scope != cf.ZONE_SCOPE:
+                self.assertIn(scope, query)
+                self.assertIn('dimensions { date clientRequestHTTPHost }', query)
+        def result(host=None):
+            dims = {'date': '2026-12-22'}
+            if host:
+                dims['clientRequestHTTPHost'] = host
+            return {'data': {'viewer': {'zones': [{'uniques': [{'uniq': {'uniques': 12}, 'dimensions': dims}]}]}}}
+        self.assertEqual(cf.uv_rows(result(), start, end, cf.ZONE_SCOPE, STAMP)[0]['visitors'], 12)
+        self.assertEqual(cf.uv_rows(result(HOST), start, end, HOST, STAMP)[0]['scope'], HOST)
+        with self.assertRaises(ValueError): cf.uv_rows(result(), start, end, HOST, STAMP)
+        with self.assertRaises(ValueError): cf.uv_rows(result('foreign.example'), start, end, HOST, STAMP)
+        with self.assertRaises(ValueError): cf.uv_rows({'errors': ['denied']}, start, end, HOST, STAMP)
+
+    def test_daily_uv_retained_on_provider_failure_not_summed(self):
+        old = {'scope': cf.ZONE_SCOPE, 'date': '2026-10-01', 'visitors': 9, 'collected_at': STAMP}
+        old_host = dict(old, scope=HOST)
+        def fetcher(token, query):
+            if 'clientRequestHTTPHost' in query:
+                return {'errors': [{'message': 'unsupported dimension'}]}
+            return {'data': {'viewer': {'zones': [{'uniques': [
+                {'uniq': {'uniques': 6}, 'dimensions': {'date': '2026-12-21'}},
+                {'uniq': {'uniques': 7}, 'dimensions': {'date': '2026-12-22'}},
+            ]}]}}}
+        rows, status = cf.collect_uv('dummy', ZONE, {'uv_days': [old, old_host]}, END, fetcher)
+        self.assertEqual(status[cf.ZONE_SCOPE], 'available')
+        self.assertEqual(status[HOST], 'unavailable')
+        self.assertEqual(len(rows), 4)
+        self.assertIn(old, rows)
+        self.assertIn(old_host, rows)
+        self.assertEqual([r['visitors'] for r in rows if r['date'].startswith('2026-12')], [6, 7])
+        self.assertNotIn(13, [r['visitors'] for r in rows])
+
     def test_query_minimal_and_utc_chunks(self):
         q = cf.query(ZONE, START, END)
         for field in ('requestSource: "eyeball"', 'edgeResponseContentTypeName: "html"', 'sum { visits }', 'clientRequestHTTPHost', *cf.HOSTS):
