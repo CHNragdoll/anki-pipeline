@@ -28,6 +28,15 @@ class LibraryTest(unittest.TestCase):
                 self.assertEqual(cards.count("<a href="), limit)
                 self.assertEqual("政治原卡" in cards, limit == 5)
 
+            for route in ("index.html", "math/index.html", "catalog/annual2027/index.html",
+                          "resources/redbook2027.anki/index.html"):
+                page = (output / route).read_text()
+                self.assertIn("download-analytics.js?v=3", page)
+                self.assertEqual(page.count('id="download-analytics-notice"'), 1)
+                self.assertEqual(page.count('id="download-analytics-controls"'), 1)
+                self.assertIn('id="download-analytics-limited"', page)
+                self.assertIn('id="download-analytics-reject"', page)
+                self.assertNotIn('data-limited-analytics="allowed"', page)
             self.assertIn("download-analytics-enabled", home.read_text())
             render(output)
             html = home.read_text()

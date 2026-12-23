@@ -361,11 +361,30 @@ def render_answer_sheets(output, readme, template):
 
 def analytics_disclosure():
     return (
-        '<p class="note"><label><input type="checkbox" id="download-analytics-enabled"> '
-        '允许 Google Analytics 使用 Cookie 统计本站浏览量、访客数、来源和下载点击</label>。'
-        '可在此关闭，下载功能照常使用。'
+        '<p class="note" id="download-analytics-controls">'
+        '本站使用 Google Analytics 了解浏览、来源与资料下载点击。'
+        '在允许的地区可默认向 Google 发送不读写分析 Cookie 的有限测量；'
+        '其他地区及未知地区默认关闭。分析 Cookie 只在主动同意后使用，'
+        '广告相关统计始终关闭。关闭统计不影响下载。'
+        '<span id="download-analytics-state" role="status" aria-live="polite">当前：GA4 已关闭</span>。'
+        '<label><input type="checkbox" id="download-analytics-enabled"> 允许分析 Cookie</label> '
+        '<button type="button" id="download-analytics-limited">仅允许无 Cookie 统计</button> '
+        '<button type="button" id="download-analytics-reject">关闭所有 GA4 统计</button> '
         '<a href="https://policies.google.com/technologies/partner-sites">Google 如何处理数据</a></p>'
     )
+
+
+def analytics_notice():
+    return (
+        '<p class="note" id="download-analytics-notice" hidden>'
+        '本站当前使用 Google Analytics 无 Cookie 有限测量（数据发往 Google）。'
+        '<button type="button" id="download-analytics-reject-top">关闭统计</button> '
+        '<a href="#download-analytics-controls">统计详情与设置</a></p>'
+    )
+
+
+def insert_analytics_notice(html):
+    return re.sub(r"<body(?:\s[^>]*)?>", lambda match: match[0] + analytics_notice(), html, count=1)
 
 
 def instrument_downloads(output, readme, measurement_id):
@@ -381,13 +400,13 @@ def instrument_downloads(output, readme, measurement_id):
         slot = slots.get(link)
         return match[0] + (f' data-download-slot="{escape(slot)}"' if slot else "")
 
-    script = f'<script defer src="../download-analytics.js" data-measurement-id="{measurement_id}"></script>'
+    script = f'<script defer src="../download-analytics.js?v=3" data-measurement-id="{measurement_id}"></script>'
     disclosure = analytics_disclosure()
     for subject in (*PAGES, "answer-sheets", "workbooks"):
         page = output / subject / "index.html"
         html = re.sub(r"""<a href=(["'])([^"']+)\1""", tag_link, page.read_text())
         html = html.replace("</head>", script + "\n</head>", 1)
-        page.write_text(html.replace("</footer>", disclosure + "</footer>", 1))
+        page.write_text(insert_analytics_notice(html.replace("</footer>", disclosure + "</footer>", 1)))
 
 
 class SitemapPageMetadata(HTMLParser):
@@ -849,8 +868,8 @@ def render_library(output, readme, measurement_id):
     (target / "downloads.json").write_text(json.dumps(dict(updated=catalog["updated"], counts=counts)))
     html = (source / "home.html").read_text().replace("__SITE__", SITE).replace("__REPO__", REPO)
     if measurement_id:
-        html = html.replace("</footer>", analytics_disclosure() + "</footer>")
-        html = html.replace("</head>", f'<script defer src="./download-analytics.js" data-measurement-id="{measurement_id}"></script></head>')
+        html = insert_analytics_notice(html.replace("</footer>", analytics_disclosure() + "</footer>"))
+        html = html.replace("</head>", f'<script defer src="./download-analytics.js?v=3" data-measurement-id="{measurement_id}"></script></head>')
     title = "2028 考研资料合集｜历年真题与答案详解、PDF 和 Anki 卡包下载"
     description = ("2028 考研备考资料，含 2027 考研真题（考后回忆整理版）及数学、政治、英语、408、199、396 历年真题与答案详解。"
                    "在线预览 PDF，免费下载做题本、政治背诵笔记、英语手译本和 Anki 卡包。")
