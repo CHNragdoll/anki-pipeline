@@ -158,7 +158,7 @@ flowchart LR
     MetricsSearch["Google Search Console API<br/>日期／落地页／搜索词"]
     MetricsAnalytics["GA4 与 Analytics Data API<br/>浏览、访客、来源及下载点击"]
     MetricsPages -->|访客同意后统计| MetricsAnalytics
-    MetricsPages -->|可选反向代理| MetricsAlias["kaoyan.dad.ac.cn"]
+    MetricsPages -->|主站反向代理| MetricsAlias["kaoyan.dad.ac.cn"]
     MetricsAlias -->|访客同意后统计| MetricsAnalytics
     StudySite["研习室官网 /yanxishi/"] -->|访客同意后统计| MetricsAnalytics
     MetricsSearch -->|本机只读 OAuth| MetricsMac

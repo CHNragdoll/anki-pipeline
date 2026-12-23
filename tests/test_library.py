@@ -37,7 +37,14 @@ class LibraryTest(unittest.TestCase):
             self.assertNotIn('id="metrics-data"', html)
             self.assertIn('./analystic/', html)
             self.assertIn('location.search+location.hash', (output / "stats.html").read_text())
-            self.assertIn(f"<loc>{SITE}/</loc>", (output / "sitemap.xml").read_text())
+            self.assertEqual(SITE, "https://kaoyan.dad.ac.cn")
+            urls = (output / "sitemap.txt").read_text().splitlines()
+            self.assertEqual(urls, re.findall(r"<loc>(.*?)</loc>", (output / "sitemap.xml").read_text()))
+            self.assertEqual(urls[0], SITE + "/")
+            self.assertTrue(all(url.startswith(SITE + "/") for url in urls))
+            for key in ("math", "politics", "english", "cs408", "management199", "economics396"):
+                self.assertIn(f'../catalog/{key}/', (output / key / "index.html").read_text())
+            self.assertIn(f"Sitemap: {SITE}/sitemap.xml", (ROOT / "deploy/kaoyan/worker.mjs").read_text())
             catalog = json.loads(re.search(r'id="catalog">(.*?)</script>', html)[1])
             def schema(page):
                 return json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page)[1])

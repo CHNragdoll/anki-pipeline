@@ -16,7 +16,8 @@ else:
     from project_download_slots import AUDITED_RELEASE, AUDITED_ZIP, asset_links, exam_download_table, readme_slots, slot_details
 
 ROOT = Path(__file__).resolve().parents[1]
-SITE = "https://chnragdoll.github.io/anki-pipeline"
+SITE = "https://kaoyan.dad.ac.cn"
+PAGES_MIRROR = "https://chnragdoll.github.io/anki-pipeline/"
 REPO = "https://github.com/CHNragdoll/anki-pipeline"
 RELEASES = f"{REPO}/releases"
 DOWNLOAD_BADGES = "https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics"
@@ -405,10 +406,10 @@ class SitemapPageMetadata(HTMLParser):
 
 
 def render_sitemaps(output, library_routes):
-    urls = [SITE + "/"]
-    for route in (*PAGES, "answer-sheets", "workbooks", *library_routes):
+    urls = []
+    for route in ("", *PAGES, "answer-sheets", "workbooks", *library_routes):
         page = output / route / "index.html"
-        expected = f"{SITE}/{route}/"
+        expected = f"{SITE}/{route}/" if route else SITE + "/"
         metadata = SitemapPageMetadata()
         metadata.feed(page.read_text(encoding="utf-8"))
         metadata.close()
@@ -552,6 +553,16 @@ def resource_summary(item):
     return item["label"] + "。通过 GitHub Releases 免费下载。"
 
 
+SUBJECT_GUIDES = {
+    "math": "先按报考专业选数学一、二或三，再按年份做整卷。限时练习可用留白做题本，订正时按题号对照解题步骤。",
+    "politics": "选择题可用答案速查逐题核分。复习分析题时，先圈出材料中的关键词，再对照详解和背诵笔记整理答题要点。",
+    "english": "英语一和英语二分卷整理。精读时可用手译本逐句翻译，再回到原卷核对题干和选项。",
+    "cs408": "408 包括数据结构、计算机组成原理、操作系统和计算机网络。复盘综合题时，可对照真题与详解版中的图表检查推导过程。",
+    "management199": "199 管综包括数学基础、逻辑推理和写作。数学和逻辑可先查答案，写作可按论证有效性分析和论说文分开练习。",
+    "economics396": "396 经综包括数学基础、逻辑推理和写作。2027 年回忆卷缺第 54、55 题，整卷计时练习可选历年合订本。",
+}
+
+
 def catalog_summary(group, title, rows):
     if group == "featured":
         return "2027 考研真题与详解、政治背诵笔记、2027 红宝书 Anki 和英语一、二手译本。选择资料查看详情或直接下载。"
@@ -569,7 +580,7 @@ def catalog_summary(group, title, rows):
             answers += "2027 年回忆版另见年度真题。"
         if group == "english":
             answers += "早期试卷为分科前统考卷。"
-        return f"{subjects} · 历年真题收录 {years} 年。{answers}共 {len(rows)} 份资料，可预览试卷、核对答案或下载 PDF。"
+        return f"{subjects} · 历年真题收录 {years} 年。{answers}{SUBJECT_GUIDES[group]}"
     return f"{title}共 {len(rows)} 份资料，含" + "、".join(row["label"] for row in rows[:3]) + "。查看收录年份、预览和下载方式。"
 
 
@@ -816,7 +827,7 @@ def render_library(output, readme, measurement_id):
     landing = landing.replace("Anki Pipeline · 考研资料库", title + " · Anki Pipeline")
     landing = structured(landing, {"@type": "WebSite", "@id": SITE + "/#website", "url": SITE + "/",
                                    "name": "Anki Pipeline 考研资料库", "description": description,
-                                   "sameAs": [REPO, "https://kaoyan.dad.ac.cn/"]})
+                                   "sameAs": [REPO, PAGES_MIRROR]})
     links = "".join(f'<a href="./catalog/{key}/">{escape(name)}</a>' for key, name in LIBRARY_PAGES.items())
     landing = landing.replace('<div id="subjects" class="grid"></div>', f'<div id="subjects" class="grid">{links}</div>')
     home.write_text(landing.replace("__CATALOG__", json.dumps(catalog, ensure_ascii=False).replace("<", r"\u003c")))
@@ -856,7 +867,8 @@ def render(output, measurement_id=""):
             "CANONICAL": f"{SITE}/{subject}/",
             "HEADING": config["heading"],
             "EYEBROW": config["eyebrow"],
-            "INTRO": config["intro"],
+            "INTRO": config["intro"] + "</p><p>" + SUBJECT_GUIDES[subject]
+                     + f' <a href="../catalog/{subject}/">按资料类型筛选与预览</a>',
             "RELEASE": f"{RELEASES}/tag/{subject}-exams",
             "DOWNLOAD_ROWS": "\n".join(download_rows(readme, subject)),
             "RELATED_RESOURCES": related_resources(subject),

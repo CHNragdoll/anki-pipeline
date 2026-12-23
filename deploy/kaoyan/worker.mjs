@@ -10,7 +10,7 @@ export default {
     // Both hosts publish the same canonical URLs in the XML sitemap.
     if (url.pathname === "/robots.txt") {
       return new Response(request.method === "HEAD" ? null :
-        "Sitemap: " + origin + prefix + "sitemap.xml\n", {
+        "Sitemap: https://kaoyan.dad.ac.cn/sitemap.xml\n", {
         headers: {"Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=600"}
       });
     }
