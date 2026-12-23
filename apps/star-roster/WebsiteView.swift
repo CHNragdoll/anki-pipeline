@@ -40,7 +40,7 @@ struct WebsiteView: View {
                         Text("研习室").tag("yanxishi")
                     }.pickerStyle(.segmented).labelsHidden().frame(width: 210)
                     Picker("范围", selection: $days) {
-                        ForEach([7, 28, 90], id: \.self) { n in Text("近 \(n) 天").tag(n) }
+                        ForEach(reportMode == 0 ? [0, 7, 28, 30, 90] : [7, 28, 90], id: \.self) { n in Text(n == 0 ? "近 24 小时" : "近 \(n) 天").tag(n) }
                     }.labelsHidden().frame(width: 110)
                     Button { retry += 1 } label: { Image(systemName: "arrow.clockwise") }.help("刷新官网数据")
                 }
@@ -94,6 +94,8 @@ struct WebsiteView: View {
                     ProgressView("正在读取 GA4…").frame(maxWidth: .infinity)
                 }
             }.frame(maxWidth: 840, alignment: .leading).padding(28).frame(maxWidth: .infinity)
+        }.onChange(of: reportMode) { _, mode in
+            if mode != 0 && ![7,28,90].contains(days) { days = 28 }
         }.task(id: "\(reportMode)-\(refreshID)-\(site)-\(days)-\(property)-\(retry)") {
             guard reportMode == 1 else { return }
             report = nil
@@ -149,6 +151,17 @@ private struct CloudflareReport: Decodable {
     let days: [Day]
     let uvDays: [UniqueDay]?
     let uvStatus: [String: String]?
+    struct Detail: Decodable {
+        struct Row: Decodable {
+            let host, label: String
+            let count, visits: Int
+        }
+        let kind, window, start, end, collectedAt, status: String
+        let rows: [Row]
+    }
+    let detailSets: [Detail]?
+    let hourly: [Day]?
+    let hourlyStatus: String?
 }
 
 private struct CloudflareSiteView: View {
@@ -160,7 +173,7 @@ private struct CloudflareSiteView: View {
     private var cutoff: String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        let start = calendar.date(byAdding: .day, value: -(days - 1), to: calendar.startOfDay(for: Date())) ?? Date()
+        let start = calendar.date(byAdding: .day, value: -(max(days, 1) - 1), to: calendar.startOfDay(for: Date())) ?? Date()
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = calendar.timeZone
@@ -171,7 +184,8 @@ private struct CloudflareSiteView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let report {
-                let rows = report.days.filter { $0.host == host && $0.date >= cutoff }.sorted { $0.date < $1.date }
+                let allRows = days == 0 ? (report.hourly ?? []) : report.days.filter { $0.date >= cutoff }
+                let rows = allRows.filter { $0.host == host }.sorted { $0.date < $1.date }
                 HStack {
                     Text("Cloudflare 边缘统计").font(.headline)
                     Spacer()
@@ -186,20 +200,20 @@ private struct CloudflareSiteView: View {
                 }
                 Text("PV 是成功 HTML 页面浏览次数；Visits 是从外站或直接链接进入的次数；Requests 含静态资源。UV 是不同 IP 的估算，不是人数。上述指标均可能含机器人，且 Cloudflare 与 GA4 口径不同。")
                     .font(.callout).foregroundStyle(.secondary)
-                Text("仅覆盖此自定义域名；不包含旧 GitHub Pages 直访或研习室离线使用。近 \(days) 天中有 \(rows.count) 天记录，PV \(rows.compactMap(\.views).count) 天，访问 \(rows.compactMap(\.visits).count) 天；无记录不是零。")
+                Text("仅覆盖自定义域名，不含旧 GitHub Pages 直访或研习室离线使用。当前范围有 \(rows.count) 个\(days == 0 ? "小时" : "日期")的数据；无记录不是零。")
+                    .font(.callout).foregroundStyle(.secondary)
+                if days == 0 && report.hourlyStatus != "available" {
+                    Text("本次小时数据未成功刷新；上次小时采集：" + (rows.first?.collectedAt ?? "无")).font(.callout).foregroundStyle(.secondary)
+                }
+                Text("图表按 UTC；近 24 小时以采集时间为准，首尾小时可能未满；近若干天含今日。")
                     .font(.callout).foregroundStyle(.secondary)
                 uniqueVisitors(report)
                 if rows.isEmpty {
                     ContentUnavailableView("暂无此域名边缘记录", systemImage: "chart.bar", description: Text("当前时间范围没有可核实记录。"))
                 } else {
-                    GroupBox("每日页面浏览 · UTC · 仅有值日期") {
-                        Chart(rows, id: \.id) { row in
-                            if let views = row.views {
-                                BarMark(x: .value("日期", row.date), y: .value("PV", views))
-                            }
-                        }.frame(height: 156).padding()
-                    }
-                    GroupBox("每日统计 · UTC") {
+                    VisitorTrendChart(rows: allRows, selectedHost: host, hourly: days == 0)
+                    HostComparison(rows: allRows)
+                    GroupBox(days == 0 ? "逐小时统计 · UTC" : "每日统计 · UTC") {
                         Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
                             GridRow { Text("日期"); Text("PV"); Text("访问次数"); Text("HTTP 请求") }
                                 .font(.callout.bold())
@@ -214,6 +228,7 @@ private struct CloudflareSiteView: View {
                         }.padding(6)
                     }
                 }
+                VisitorDetails(report: report, host: host, window: days == 0 ? "24h" : String(days))
             } else if let failure {
                 ContentUnavailableView("无法读取 Cloudflare 私密统计", systemImage: "exclamationmark.triangle", description: Text(failure + "\n请确认统计工作流已配置 CF 只读令牌并成功采集，及本机名单解密文件可用。旧版 GA4 与 Google 搜索报表不受影响。"))
             } else {
@@ -236,7 +251,7 @@ private struct CloudflareSiteView: View {
     }
 
     private func uniqueVisitors(_ report: CloudflareReport) -> some View {
-        let available = (report.uvDays ?? []).filter { $0.date >= cutoff }
+        let available = (report.uvDays ?? []).filter { days == 0 ? true : $0.date >= cutoff }
         let hostRows = available.filter { $0.scope == host }
         let zoneRows = available.filter { $0.scope == "dad.ac.cn" }
         let useZone = hostRows.isEmpty
@@ -286,6 +301,322 @@ private struct CloudflareSiteView: View {
                 Text(values.isEmpty ? "—" : values.reduce(0, +).formatted())
                     .font(.title.bold()).monospacedDigit()
             }.padding(8).frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+// MARK: - Cloudflare visitor analytics components
+private enum VisitorMetric: String, CaseIterable, Identifiable {
+    case views = "PV", visits = "Visits", requests = "Requests"
+    var id: String { rawValue }
+    func value(_ row: CloudflareReport.Day) -> Int? {
+        switch self { case .views: row.views; case .visits: row.visits; case .requests: row.requests }
+    }
+}
+
+private struct VisitorTrendChart: View {
+    let rows: [CloudflareReport.Day]
+    let selectedHost: String
+    let hourly: Bool
+    @WebsiteState private var metric: VisitorMetric = .views
+    @WebsiteState private var compare = false
+    @WebsiteState private var hover: Int?
+    @WebsiteState private var pinned: Int?
+    @WebsiteState private var zoom: ClosedRange<Int>?
+    @WebsiteState private var dragStart: Int?
+    @WebsiteState private var dragEnd: Int?
+    private var times: [String] { Array(Set(rows.map(\.date))).sorted() }
+    private var points: [CloudflareReport.Day] { rows.filter { compare || $0.host == selectedHost } }
+    private var chartRange: ClosedRange<Double> {
+        if let zoom { return Double(zoom.lowerBound)...Double(max(zoom.lowerBound + 1,zoom.upperBound)) }
+        return 0...Double(max(1,times.count-1))
+    }
+    private var axisTicks: [Double] {
+        let lo = max(0,Int(chartRange.lowerBound)), hi = min(max(0,times.count-1),Int(chartRange.upperBound))
+        return stride(from:lo,through:max(lo,hi),by:max(1,(hi-lo+5)/6)).map(Double.init)
+    }
+    private func index(_ date: String) -> Int { times.firstIndex(of:date) ?? 0 }
+    private func dateLabel(_ i: Int) -> String {
+        guard times.indices.contains(i) else { return "" }
+        return hourly ? String(times[i].dropFirst(5).prefix(11)).replacingOccurrences(of:"T",with:" ") : String(times[i].suffix(5))
+    }
+    private func color(_ host: String) -> Color { host == "kaoyan.dad.ac.cn" ? .blue : .orange }
+
+    var body: some View {
+        GroupBox {
+            VStack(alignment:.leading,spacing:10) {
+                HStack {
+                    Text("访客趋势").font(.headline)
+                    Spacer()
+                    Picker("指标",selection:$metric) { ForEach(VisitorMetric.allCases) { Text($0.rawValue).tag($0) } }
+                        .pickerStyle(.segmented).labelsHidden().frame(width: 245)
+                    Toggle("双站对照",isOn:$compare).toggleStyle(.switch)
+                    Button("重置") { zoom=nil; pinned=nil; hover=nil }
+                        .disabled(zoom == nil && pinned == nil)
+                }
+                HStack(spacing:14) {
+                    Circle().fill(color(selectedHost)).frame(width:8,height:8)
+                    Text(selectedHost).font(.caption)
+                    if compare {
+                        let other = selectedHost == "kaoyan.dad.ac.cn" ? "yanxishi.dad.ac.cn" : "kaoyan.dad.ac.cn"
+                        Circle().fill(color(other)).frame(width:8,height:8)
+                        Text(other).font(.caption)
+                    }
+                    Spacer()
+                    Text("拖拽缩放 · 点击固定 · 悬停预览").font(.caption).foregroundStyle(.secondary)
+                }
+                if points.compactMap(metric.value).isEmpty {
+                    Text("此范围未取得该指标").foregroundStyle(.secondary)
+                } else {
+                    Chart {
+                        ForEach(points) { row in
+                            if let value = metric.value(row) {
+                                LineMark(x:.value("时间",Double(index(row.date))), y:.value(metric.rawValue,value))
+                                    .foregroundStyle(by:.value("站点",row.host))
+                                    .interpolationMethod(.linear)
+                                PointMark(x:.value("时间",Double(index(row.date))), y:.value(metric.rawValue,value))
+                                    .foregroundStyle(by:.value("站点",row.host)).symbolSize(24)
+                            }
+                        }
+                        if let pos = pinned ?? hover {
+                            RuleMark(x:.value("选中",Double(pos))).foregroundStyle(.secondary.opacity(0.7))
+                                .lineStyle(.init(lineWidth:1,dash:[4,3]))
+                        }
+                        if let start = dragStart, let end = dragEnd {
+                            RectangleMark(xStart:.value("起点",Double(min(start,end))),xEnd:.value("终点",Double(max(start,end))))
+                                .foregroundStyle(.blue.opacity(0.12))
+                        }
+                    }
+                    .chartForegroundStyleScale(["kaoyan.dad.ac.cn":Color.blue,"yanxishi.dad.ac.cn":Color.orange])
+                    .chartLegend(.hidden)
+                    .chartXScale(domain:chartRange)
+                    .chartXAxis {
+                        AxisMarks(values: axisTicks) { v in
+                            AxisGridLine().foregroundStyle(.quaternary)
+                            AxisTick()
+                            AxisValueLabel { if let x = v.as(Double.self) { Text(dateLabel(Int(x.rounded()))).font(.caption2) } }
+                        }
+                    }
+                    .chartYAxis { AxisMarks(position:.leading) }
+                    .frame(height:245)
+                    .chartOverlay { proxy in
+                        GeometryReader { geometry in
+                            Rectangle().fill(.clear).contentShape(Rectangle())
+                                .onContinuousHover { phase in
+                                    switch phase {
+                                    case .active(let point):
+                                        guard let frame = proxy.plotFrame.map({geometry[$0]}) else { return }
+                                        if let value: Double = proxy.value(atX:point.x-frame.origin.x) {
+                                            hover = min(max(Int(value.rounded()),0),max(0,times.count-1))
+                                        }
+                                    case .ended: hover=nil
+                                    }
+                                }
+                                .gesture(DragGesture(minimumDistance:0)
+                                    .onChanged { g in
+                                        guard let frame = proxy.plotFrame.map({geometry[$0]}),
+                                              let a:Double = proxy.value(atX:g.startLocation.x-frame.origin.x),
+                                              let b:Double = proxy.value(atX:g.location.x-frame.origin.x) else { return }
+                                        dragStart=min(max(Int(a.rounded()),0),max(0,times.count-1))
+                                        dragEnd=min(max(Int(b.rounded()),0),max(0,times.count-1))
+                                    }
+                                    .onEnded { _ in
+                                        if let a=dragStart,let b=dragEnd {
+                                            if abs(a-b)>0 { zoom=min(a,b)...max(a,b); pinned=nil }
+                                            else { pinned=pinned == a ? nil : a }
+                                        }
+                                        dragStart=nil; dragEnd=nil
+                                    })
+                        }
+                    }
+                    if let pos = pinned ?? hover, times.indices.contains(pos) {
+                        HStack(spacing:14) {
+                            Text(times[pos]).font(.caption.bold())
+                            ForEach(points.filter{$0.date == times[pos]}) { row in
+                                if let value = metric.value(row) {
+                                    Text("\(row.host): \(value.formatted())").font(.callout).foregroundStyle(color(row.host))
+                                }
+                            }
+                            Spacer()
+                        }.padding(7).background(.thinMaterial,in:RoundedRectangle(cornerRadius:7))
+                    }
+                }
+            }.padding(8)
+        }
+    }
+}
+
+private struct HostComparison: View {
+    let rows: [CloudflareReport.Day]
+    var body: some View {
+        GroupBox("访问主机 · 仅两站") {
+            VStack(alignment:.leading,spacing:8) {
+                ForEach(["kaoyan.dad.ac.cn","yanxishi.dad.ac.cn"], id:\.self) { host in
+                    let values = rows.filter{$0.host == host}
+                    HStack {
+                        Text(host).font(.callout)
+                        Spacer()
+                        Text("PV " + sum(values.compactMap(\.views))).monospacedDigit()
+                        Text("Visits " + sum(values.compactMap(\.visits))).monospacedDigit()
+                        Text("Requests " + sum(values.compactMap(\.requests))).monospacedDigit()
+                    }
+                }
+            }.padding(6)
+        }
+    }
+    private func sum(_ values:[Int])->String { values.isEmpty ? "—" : values.reduce(0,+).formatted() }
+}
+
+private struct VisitorDetails: View {
+    let report: CloudflareReport
+    let host,window: String
+    private let panels: [(String,String)] = [("country","国家 / 地区"),("device","设备类型"),("browser","浏览器"),("os","操作系统"),("referer","来源主机"),("path","热门公开页面"),("status","HTTP 状态码"),("crawler","爬虫 / 访客分类")]
+    var body: some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text("访客分布").font(.title3.bold())
+            Text("各面板由 Cloudflare 对实际所选范围独立聚合；成功 HTML 按 PV/Visits，HTTP 状态码与爬虫分类按 Requests。未知和不支持的指标不补零。")
+                .font(.callout).foregroundStyle(.secondary)
+            if window == "90" { Text("免费 API 仅可回查约 30 天；90 天历史趋势可保留，分布不可直接查询，故不显示不完整的排名。").foregroundStyle(.secondary) }
+            else {
+                LazyVGrid(columns:[GridItem(.adaptive(minimum:330),spacing:12,alignment:.top)],alignment:.leading,spacing:12) {
+                    ForEach(panels,id:\.0) { panel in
+                        VisitorRanking(title:panel.1, kind:panel.0, host:host,
+                            detail:report.detailSets?.first{$0.kind == panel.0 && $0.window == window})
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct VisitorRanking: View {
+    let title,kind,host:String
+    let detail:CloudflareReport.Detail?
+    @WebsiteState private var search = ""
+    @WebsiteState private var byVisits = false
+    @WebsiteState private var ascending = false
+    @WebsiteState private var expanded = false
+    private var requestKind:Bool { kind == "status" || kind == "crawler" }
+    private func count(_ row:CloudflareReport.Detail.Row)->Int { !requestKind && byVisits ? row.visits : row.count }
+    private var raw: [CloudflareReport.Detail.Row] { detail?.rows.filter{$0.host == host} ?? [] }
+    private var filtered: [CloudflareReport.Detail.Row] {
+        raw.filter{search.isEmpty || name($0.label).localizedCaseInsensitiveContains(search) || $0.label.localizedCaseInsensitiveContains(search)}
+            .sorted{ count($0) == count($1) ? $0.label < $1.label : (ascending ? count($0) < count($1) : count($0) > count($1)) }
+    }
+    private func name(_ label:String)->String {
+        kind == "country" ? (Locale(identifier:"zh_CN").localizedString(forRegionCode:label) ?? label) : label
+    }
+    var body:some View {
+        GroupBox {
+            VStack(alignment:.leading,spacing:9) {
+                HStack {
+                    Text(title).font(.headline)
+                    Spacer()
+                    if !requestKind {
+                        Picker("指标",selection:$byVisits) { Text("PV").tag(false); Text("Visits").tag(true) }
+                            .labelsHidden().pickerStyle(.segmented).frame(width:120)
+                    } else { Text("Requests").font(.caption).foregroundStyle(.secondary) }
+                }
+                if let detail, !raw.isEmpty {
+                    if detail.status != "available" { Text(detail.status == "stale" ? "本次刷新失败，显示历史采集" : "结果可能截断，非完整总量").font(.caption).foregroundStyle(.orange) }
+                    Text("\(detail.start) – \(detail.end)").font(.caption2).foregroundStyle(.secondary)
+                    HStack {
+                        TextField("筛选",text:$search).textFieldStyle(.roundedBorder)
+                        Button { ascending.toggle() } label: { Image(systemName:ascending ? "arrow.up" : "arrow.down") }.help("切换数值排序")
+                    }
+                    if kind == "country" {
+                        WorldTrafficMap(counts: Dictionary(uniqueKeysWithValues: raw.map { ($0.label,count($0)) }))
+                    }
+                    let maximum = max(1,raw.map(count).max() ?? 1)
+                    ForEach(Array(filtered.prefix(expanded ? 1000 : 8)),id:\.label) { row in
+                        VStack(alignment:.leading,spacing:3) {
+                            HStack { Text(name(row.label)).lineLimit(1).help(name(row.label)); Spacer(); Text(count(row).formatted()).monospacedDigit() }.font(.callout)
+                            GeometryReader { g in
+                                RoundedRectangle(cornerRadius:3).fill(.blue.opacity(0.15))
+                                RoundedRectangle(cornerRadius:3).fill(.blue.opacity(0.65)).frame(width:g.size.width*Double(count(row))/Double(maximum))
+                            }.frame(height:5)
+                        }.accessibilityLabel(name(row.label)+" "+count(row).formatted())
+                    }
+                    if filtered.isEmpty { Text("没有匹配筛选的数据").foregroundStyle(.secondary) }
+                    if filtered.count > 8 { Button(expanded ? "收起" : "显示全部 \(filtered.count) 项") { expanded.toggle() }.buttonStyle(.link) }
+                    if kind == "path" { Text("只含已知的公开静态路由；不读取 URL 查询参数。").font(.caption).foregroundStyle(.secondary) }
+                    if kind == "referer" { Text("仅具名显示已知公共来源；其他来源聚合。").font(.caption).foregroundStyle(.secondary) }
+                    if kind == "crawler" { Text("Cloudflare 验证类别：未知/未验证不代表真人。").font(.caption).foregroundStyle(.secondary) }
+                } else {
+                    Text(detail?.status == "no_data" || detail?.status == "available" ? "此站在所选窗口无可核查记录" : "当前免费 API / 数据不可用")
+                        .foregroundStyle(.secondary).font(.callout)
+                    if detail?.status == "stale" { Text("本次刷新失败。").font(.caption).foregroundStyle(.secondary) }
+                }
+            }.padding(6)
+        }
+    }
+}
+
+private struct TrafficMapGeometry: Decodable {
+    let land: [[[Double]]]
+    let points: [String:[Double]]
+    static let shared: TrafficMapGeometry? = {
+        guard let url = Bundle.main.url(forResource:"TrafficMap",withExtension:"json"),
+              let data = try? Data(contentsOf:url) else { return nil }
+        return try? JSONDecoder().decode(Self.self,from:data)
+    }()
+}
+
+private struct WorldTrafficMap: View {
+    let counts: [String:Int]
+    @WebsiteState private var hovered: String?
+    @WebsiteState private var pinned: String?
+    private func point(_ v:[Double], _ size:CGSize)->CGPoint {
+        CGPoint(x:(v[0]+180)/360*size.width,y:(85-v[1])/145*size.height)
+    }
+    private func radius(_ n:Int,_ maximum:Int)->Double {
+        3 + 12 * sqrt(Double(n)/Double(maximum))
+    }
+    private func closest(_ here:CGPoint,_ size:CGSize,_ map:TrafficMapGeometry)->String? {
+        let available=map.points.filter{ counts[$0.key] != nil && $0.value.count == 2 }
+        return available.map { code,coord in (code,hypot(point(coord,size).x-here.x,point(coord,size).y-here.y)) }
+            .filter{$0.1<18}.min{$0.1<$1.1}?.0
+    }
+    var body: some View {
+        if let map=TrafficMapGeometry.shared {
+            VStack(alignment:.leading,spacing:5) {
+                GeometryReader { geometry in
+                    Canvas { context,size in
+                        for polygon in map.land where polygon.count > 2 {
+                            var path=Path()
+                            path.move(to:point(polygon[0],size))
+                            for coord in polygon.dropFirst() { path.addLine(to:point(coord,size)) }
+                            path.closeSubpath()
+                            context.fill(path,with:.color(Color.secondary.opacity(0.16)))
+                        }
+                        let maximum=max(1,counts.values.max() ?? 1)
+                        for (code,count) in counts.sorted(by:{$0.value>$1.value}) {
+                            guard let coord=map.points[code],coord.count == 2,count>0 else { continue }
+                            let center=point(coord,size),r=radius(count,maximum)
+                            let circle=Path(ellipseIn:CGRect(x:center.x-r,y:center.y-r,width:r*2,height:r*2))
+                            context.fill(circle,with:.color(Color.blue.opacity(code == (pinned ?? hovered) ? 0.95 : 0.45)))
+                            context.stroke(circle,with:.color(.blue),lineWidth:1)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                    .onContinuousHover { phase in
+                        switch phase {
+                        case .active(let point): hovered=closest(point,geometry.size,map)
+                        case .ended: hovered=nil
+                        }
+                    }
+                    .gesture(DragGesture(minimumDistance:0).onEnded{ value in
+                        let candidate=closest(value.location,geometry.size,map)
+                        pinned=pinned == candidate ? nil : candidate
+                    })
+                }.frame(height:155).background(Color.secondary.opacity(0.05),in:RoundedRectangle(cornerRadius:8))
+                if let code=pinned ?? hovered,let count=counts[code] {
+                    Text((Locale(identifier:"zh_CN").localizedString(forRegionCode:code) ?? code)+" · "+count.formatted()).font(.caption.bold())
+                } else {
+                    Text("圆点为国家级聚合，大小代表数值；悬停或点按查看。").font(.caption2).foregroundStyle(.secondary)
+                }
+                Text("底图 Natural Earth（公有领域）· 仅示意地理分布，不表示政治边界。没有可映射坐标的地区仍列于排名。").font(.caption2).foregroundStyle(.secondary)
+            }.accessibilityLabel("国家级流量分布图，下方列表包含明细")
         }
     }
 }

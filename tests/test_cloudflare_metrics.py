@@ -91,6 +91,58 @@ class TestCloudflare(unittest.TestCase):
         self.assertEqual([r['visitors'] for r in rows if r['date'].startswith('2026-12')], [6, 7])
         self.assertNotIn(13, [r['visitors'] for r in rows])
 
+    def test_detail_query_windows_privacy_and_scope(self):
+        windows=cf.detail_windows(END)
+        self.assertEqual(set(windows), {"24h","7","28","30"})
+        for (a,b) in windows.values():
+            self.assertLessEqual(b-a, dt.timedelta(days=30))
+        for kind,fields in cf.DETAIL_FIELDS.items():
+            for field in fields:
+                q=cf.detail_query(ZONE,START,END,kind,field)
+                self.assertIn(field,q)
+                self.assertIn("clientRequestHTTPHost_in",q)
+                self.assertNotIn("clientRequestQuery",q)
+                self.assertNotIn("clientIP",q)
+                self.assertNotIn("clientIp",q)
+                self.assertNotRegex(q,r"\buserAgent\b")
+                if kind=="path":
+                    self.assertIn("clientRequestPath_in",q)
+                    self.assertIn("/math/",q)
+                if kind not in ("status","crawler"):
+                    self.assertIn('edgeResponseContentTypeName: "html"',q)
+        self.assertIn("datetimeHour",cf.hourly_query(ZONE,START,END))
+        self.assertNotIn("date_ASC",cf.hourly_query(ZONE,START,END))
+        with self.assertRaises(ValueError): cf.detail_query(ZONE,START,END,"country","clientIP")
+
+    def test_detail_response_independent_scope_and_redaction(self):
+        def payload(field, values):
+            return {"data":{"viewer":{"zones":[{"detail":[{"count":n,"sum":{"visits":1},"dimensions":{"clientRequestHTTPHost":host,field:v}} for host,v,n in values]}]}}}
+        rows, truncated=cf.detail_rows(payload("clientRefererHost",[(HOST,"chatgpt.com",4),(HOST,"private.unique.host",7),(HOST,"unknown.lan",2),(cf.HOSTS[1],"chatgpt.com",3)]),"referer","clientRefererHost")
+        self.assertFalse(truncated)
+        self.assertTrue(any(x["label"]=="其他来源（已归并）" and x["count"]==9 for x in rows))
+        self.assertFalse(any("private" in x["label"] or ".lan" in x["label"] for x in rows))
+        self.assertEqual(sum(x["count"] for x in rows if x["host"]==cf.HOSTS[1]),3)
+        with self.assertRaises(ValueError): cf.detail_rows(payload("clientRequestPath",[(HOST,"/token-hidden",1)]),"path","clientRequestPath")
+        with self.assertRaises(ValueError): cf.detail_rows(payload("clientCountryName",[("unexpected.host","CN",1)]),"country","clientCountryName")
+
+    def test_detail_collection_independent_failures_and_hourly(self):
+        windows=cf.detail_windows(END)
+        old={"kind":"referer","window":"7","status":"available","rows":[{"host":HOST,"label":"github.com","count":1,"visits":1}],"start":STAMP,"end":STAMP,"collected_at":STAMP}
+        def fetcher(token,document):
+            if "clientCountryName" in document:
+                return {"data":{"viewer":{"zones":[{"detail":[{"count":4,"sum":{"visits":3},"dimensions":{"clientRequestHTTPHost":HOST,"clientCountryName":"CN"}}]}]}}}
+            if "datetimeHour" in document:
+                hour=cf.iso(windows["24h"][0])
+                return response([{"count":42,"sum":{"visits":3},"dimensions":{"datetimeHour":hour,"clientRequestHTTPHost":HOST}}],[{"count":17,"dimensions":{"datetimeHour":hour,"clientRequestHTTPHost":HOST}}])
+            return {"errors":[{"message":"unavailable"}]}
+        r=cf.collect_details("fake",ZONE,{"detail_sets":[old]},END,fetcher)
+        self.assertEqual(len(r["detail_sets"]),len(cf.DETAIL_FIELDS)*4)
+        self.assertEqual(next(x for x in r["detail_sets"] if x["kind"]=="referer" and x["window"]=="7")["status"],"stale")
+        self.assertEqual(next(x for x in r["detail_sets"] if x["kind"]=="country" and x["window"]=="30")["status"],"available")
+        self.assertEqual(r["hourly_status"],"available")
+        self.assertEqual(r["hourly"][0]["views"],17)
+        self.assertEqual(r["hourly"][0]["visits"],3)
+
     def test_query_minimal_and_utc_chunks(self):
         q = cf.query(ZONE, START, END)
         for field in ('requestSource: "eyeball"', 'edgeResponseContentTypeName: "html"', 'sum { visits }', 'clientRequestHTTPHost', *cf.HOSTS):

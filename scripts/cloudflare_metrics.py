@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import datetime as dt
 import json
 import math
@@ -151,6 +152,215 @@ def collect_uv(token: str, zone: str, previous: dict | None, now: dt.datetime, f
     return sorted(saved.values(), key=lambda r: (r["date"], r["scope"])), status
 
 
+# Only low-cardinality provider categories or approved public path/domain labels
+# are retained. No raw visitor identity fields appear in any query.
+DETAIL_FIELDS = {
+    "country": ("clientCountryName",),
+    "device": ("clientDeviceType",),
+    "browser": ("userAgentBrowser",),
+    "os": ("userAgentOs", "userAgentOS"),
+    "referer": ("clientRefererHost",),
+    "path": ("clientRequestPath",),
+    "status": ("edgeResponseStatus",),
+    "crawler": ("verifiedBotCategory",),
+}
+BASE_PUBLIC_PATHS = ("/", "/math/", "/politics/", "/english/", "/cs408/", "/management199/",
+    "/economics396/", "/answer-sheets/", "/workbooks/", "/annual2027/", "/analystic/",
+    "/catalog/all/", "/catalog/", "/resources/redbook2027.anki/", "/trial/", "/guide/",
+    "/study/", "/download/", "/login/", "/register/", "/index.html")
+# Checked-in exact paths from the publicly published sitemap (no user input).
+def public_paths() -> tuple[str,...]:
+    try:
+        entries = json.loads(Path(__file__).with_name("cloudflare_public_paths.json").read_text())
+        if not isinstance(entries,list) or len(entries)>500 or not all(isinstance(x,str) and re.fullmatch(r"/[a-zA-Z0-9._/-]*",x) for x in entries):
+            raise ValueError("invalid public path allowlist")
+        return tuple(sorted(set(BASE_PUBLIC_PATHS) | set(entries)))
+    except (OSError,ValueError):
+        return BASE_PUBLIC_PATHS
+
+
+PUBLIC_PATHS = public_paths()
+PUBLIC_REFERERS = frozenset(("google.com", "www.google.com", "google.com.hk", "www.google.com.hk",
+    "bing.com", "www.bing.com", "baidu.com", "www.baidu.com", "github.com", "chatgpt.com",
+    "l.meta.ai", "meta.ai", "kimi.com", "kimi.moonshot.cn", "yyz.ok.kimi.link", "yandex.com",
+    "perplexity.ai", "www.perplexity.ai", "duckduckgo.com", "doubao.com", "www.doubao.com",
+    "chnragdoll.github.io", *HOSTS, "zhihu.com", "www.zhihu.com", "bilibili.com", "www.bilibili.com",
+    "ankiweb.net", "search.yahoo.com", "search.brave.com"))
+DETAIL_LIMIT = 1000
+
+
+def detail_windows(now: dt.datetime) -> dict[str, tuple[dt.datetime, dt.datetime]]:
+    return {"24h": (now - dt.timedelta(hours=24), now),
+            **{str(n): (midnight(now.date()-dt.timedelta(days=n-1)), now) for n in (7,28,30)}}
+
+
+def detail_query(zone: str, start: dt.datetime, end: dt.datetime, kind: str, field: str, paths: tuple[str,...] | None = None) -> str:
+    if not re.fullmatch(r"[a-fA-F0-9]{32}", zone) or field not in DETAIL_FIELDS.get(kind, ()):
+        raise ValueError("invalid detail scope")
+    filters = f'datetime_geq: {json.dumps(iso(start))}, datetime_lt: {json.dumps(iso(end))}, requestSource: "eyeball", clientRequestHTTPHost_in: {json.dumps(HOSTS)}'
+    if kind == "path":
+        safe = paths if paths is not None else PUBLIC_PATHS
+        if not safe or not set(safe) <= set(PUBLIC_PATHS):
+            raise ValueError("path not public")
+        filters += f", clientRequestPath_in: {json.dumps(safe)}"
+    # Status and crawler categories cover all requests. Visitor panels use
+    # successful HTML only, count=pageviews, sum.visits=entry visits.
+    if kind not in ("status", "crawler"):
+        filters += ', edgeResponseContentTypeName: "html", edgeResponseStatus_geq: 200, edgeResponseStatus_lt: 300'
+    return f'''{{ viewer {{ zones(filter: {{ zoneTag: "{zone}" }}) {{
+        detail: httpRequestsAdaptiveGroups(limit: {DETAIL_LIMIT}, orderBy: [count_DESC], filter: {{{filters}}}) {{
+            count sum {{ visits }} dimensions {{ clientRequestHTTPHost {field} }}
+        }}
+    }} }} }}'''
+
+
+def detail_label(kind: str, value) -> str:
+    if kind == "path":
+        if value not in PUBLIC_PATHS:
+            raise ValueError("non-public route in result")
+        return value
+    if kind == "referer":
+        if not value:
+            return "（无来源）"
+        return str(value).lower() if str(value).lower() in PUBLIC_REFERERS else "其他来源（已归并）"
+    if kind == "country":
+        return value if isinstance(value, str) and re.fullmatch(r"[A-Z]{2}", value) else "未知"
+    if kind == "status":
+        status = number(value)
+        if not 100 <= status <= 599:
+            return "其他"
+        return str(status)
+    if kind == "device":
+        value = str(value).lower()
+        return value if value in {"desktop", "mobile", "tablet", "bot", "other"} else "其他"
+    if kind == "crawler" and not value:
+        return "未验证 / 未知"
+    # Parsed browser and OS families / provider bot category only, never UA.
+    if not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9 _./+-]{1,56}", value):
+        return "其他"
+    # Plain category, but don't archive identifiers or strings that look like
+    # a versioned fingerprint rather than a family label.
+    if any(len(part) > 20 for part in value.split()) or value.count(".") > 1:
+        return "其他"
+    return value
+
+
+def detail_rows(payload: dict, kind: str, field: str) -> tuple[list[dict], bool]:
+    if payload.get("errors"):
+        raise ValueError("detail unavailable")
+    zones = payload["data"]["viewer"]["zones"]
+    if len(zones) != 1:
+        raise ValueError("invalid zone")
+    records = zones[0]["detail"]
+    if not isinstance(records, list) or len(records) > DETAIL_LIMIT:
+        raise ValueError("invalid detail response")
+    result = {}
+    seen = set()
+    for row in records:
+        dims = row["dimensions"]
+        host, raw = dims["clientRequestHTTPHost"], dims[field]
+        if host not in HOSTS or (host, str(raw)) in seen:
+            raise ValueError("unexpected detail dimension")
+        seen.add((host, str(raw)))
+        label = detail_label(kind, raw)
+        target = result.setdefault((host,label), {"host": host,"label":label,"count":0,"visits":0})
+        target["count"] += number(row["count"])
+        target["visits"] += number(row["sum"]["visits"])
+    return sorted(result.values(), key=lambda r: (r["host"], -r["count"], r["label"])), len(records) == DETAIL_LIMIT
+
+
+def hourly_query(zone: str, start: dt.datetime, end: dt.datetime) -> str:
+    # Same aggregation as daily collection, only time bucket changes.
+    return query(zone, start, end).replace("date_ASC", "datetimeHour_ASC").replace("dimensions { date ", "dimensions { datetimeHour ").replace("limit: 100", "limit: 500")
+
+
+def hourly_rows(payload: dict, start: dt.datetime, end: dt.datetime, stamp: str) -> list[dict]:
+    if payload.get("errors"):
+        raise ValueError("hourly unavailable")
+    zones = payload["data"]["viewer"]["zones"]
+    if len(zones) != 1:
+        raise ValueError("invalid zone")
+    result = {}
+    for kind in ("traffic", "pages"):
+        records = zones[0][kind]
+        if not isinstance(records,list) or len(records)>=500:
+            raise ValueError("hourly groups missing or truncated")
+        seen = set()
+        for item in records:
+            dim = item["dimensions"]
+            host, when = dim["clientRequestHTTPHost"], dim["datetimeHour"]
+            time = dt.datetime.fromisoformat(when.replace("Z","+00:00"))
+            if host not in HOSTS or not start.replace(minute=0,second=0,microsecond=0) <= time < end or (host,when) in seen:
+                raise ValueError("invalid hourly dimension")
+            seen.add((host,when))
+            row = result.setdefault((host,when),{"host":host,"date":when,"views":None,"visits":None,"requests":None,"sample_interval":None,"collected_at":stamp})
+            if kind == "traffic":
+                row["requests"] = number(item["count"])
+                row["visits"] = number(item["sum"]["visits"])
+            else:
+                row["views"] = number(item["count"])
+    return sorted(result.values(), key=lambda r:(r["date"],r["host"]))
+
+
+def collect_details(token: str, zone: str, previous: dict | None, now: dt.datetime, fetcher=fetch) -> dict:
+    windows = detail_windows(now)
+    prior = {(x["kind"],x["window"]): x for x in (previous or {}).get("detail_sets", [])}
+    stamp = iso(now)
+    def collect_one(kind):
+        collected = []
+        field = None
+        for window, (start,end) in windows.items():
+            # Candidate schema alternatives where providers name parsed families
+            # differently. Try each on the first window only.
+            candidates = (field,) if field else DETAIL_FIELDS[kind]
+            item = None
+            for candidate in candidates:
+                try:
+                    if kind == "path":
+                        # Disjoint exact public paths, small filter batches.
+                        rows=[]; truncated=False
+                        for offset in range(0,len(PUBLIC_PATHS),50):
+                            paths = PUBLIC_PATHS[offset:offset+50]
+                            subset, cut = detail_rows(fetcher(token,detail_query(zone,start,end,kind,candidate,paths)),kind,candidate)
+                            if any(r["label"] not in paths for r in subset):
+                                raise ValueError("unverified path batch")
+                            rows.extend(subset); truncated |= cut
+                    else:
+                        rows, truncated = detail_rows(fetcher(token,detail_query(zone,start,end,kind,candidate)),kind,candidate)
+                    field = candidate
+                    item = {"kind":kind,"window":window,"start":iso(start),"end":iso(end),
+                            "collected_at":stamp,"status":"truncated" if truncated else ("available" if rows else "no_data"),"rows":rows}
+                    break
+                except Exception:
+                    continue
+            if item is None:
+                # A failing field does not prevent the remaining dimensions.
+                old = prior.get((kind,window))
+                item = {**old,"status":"stale"} if old and old.get("rows") else {"kind":kind,"window":window,"start":iso(start),"end":iso(end),"collected_at":stamp,"status":"unavailable","rows":[]}
+            collected.append(item)
+            if field is None:
+                # First window unavailable: skip further attempts within this run.
+                for other,(os_,oe) in windows.items():
+                    if other != window:
+                        old = prior.get((kind,other))
+                        collected.append({**old,"status":"stale"} if old and old.get("rows") else {"kind":kind,"window":other,"start":iso(os_),"end":iso(oe),"collected_at":stamp,"status":"unavailable","rows":[]})
+                break
+        print(f"Cloudflare visitor dimension {kind}: {'available' if field else 'unavailable'}.",file=sys.stderr)
+        return collected
+    # Bound concurrency and query count below the documented 300/5min rate.
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        details = [x for items in pool.map(collect_one, DETAIL_FIELDS) for x in items]
+    hs, he = windows["24h"]
+    try:
+        hourly = hourly_rows(fetcher(token, hourly_query(zone, hs, he)),hs,he,stamp)
+        hourly_status = "available" if hourly else "no_data"
+    except Exception:
+        hourly = (previous or {}).get("hourly",[])
+        hourly_status = "stale" if hourly else "unavailable"
+    print(f"Cloudflare hourly aggregate: {hourly_status}.",file=sys.stderr)
+    return {"detail_sets": details, "hourly":hourly,"hourly_status":hourly_status}
+
+
 def merge(previous: dict | None, fresh: list[dict], collected_at: str) -> dict:
     if not fresh:
         raise ValueError("empty collection; preserving the previous encrypted report")
@@ -187,6 +397,13 @@ def collect(token: str, zone: str, previous: dict | None, now: dt.datetime | Non
         # Optional UV must not block existing edge traffic collections.
         report["uv_days"] = (previous or {}).get("uv_days", [])
         report["uv_status"] = {scope: "unavailable" for scope in (ZONE_SCOPE, *HOSTS)}
+    try:
+        report.update(collect_details(token, zone, previous, now, fetcher))
+    except Exception:
+        # Rich detail must never block PV/Visits/Requests/UV archive.
+        for key in ("detail_sets", "hourly", "hourly_status"):
+            if key in (previous or {}):
+                report[key] = previous[key]
     return report
 
 
