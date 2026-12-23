@@ -62,6 +62,7 @@ enum GitChangeGroup: String, CaseIterable, Identifiable {
 
 struct GitWorktree {
     let branch: String
+    let indexedIgnore: Bool
     let files: [GitChangeGroup: [GitChangedFile]]
 
     var staged: Int { files[.staged]?.count ?? 0 }
@@ -69,7 +70,8 @@ struct GitWorktree {
     var untracked: Int { files[.untracked]?.count ?? 0 }
     var hasChanges: Bool { staged + unstaged + untracked > 0 }
 
-    init(branch: String, status: Data) {
+    init(branch: String, status: Data, indexedIgnore: Bool = false) {
+        self.indexedIgnore = indexedIgnore
         self.branch = branch
         let fields = status.split(separator: 0)
         var files: [GitChangeGroup: [GitChangedFile]] = [:]
@@ -100,7 +102,6 @@ struct GitWorktree {
 
 struct GitHistoryResult {
     let rows: [GitGraphRow]
-    let worktree: GitWorktree
     let hasMore: Bool
 }
 
@@ -228,11 +229,52 @@ struct GitRepository {
         let rows = terms.isEmpty ? GitGraph.layout(shown) : shown.map {
             GitGraphRow(commit: $0, lane: 0, color: 0, laneCount: 1, edges: [])
         }
+        return GitHistoryResult(rows: rows, hasMore: filtered.count > limit)
+    }
+
+    enum ReadFailure: Error { case placeholder, timeout }
+
+    func workingTree() async throws -> GitWorktree {
+        guard let directory else { throw GitCheckoutUnavailable() }
         let branch = try string(["rev-parse", "--abbrev-ref", "HEAD"])
-        let status = try git(["status", "--porcelain=v1", "-z", "--untracked-files=normal"])
-        return GitHistoryResult(rows: rows,
-                                worktree: GitWorktree(branch: branch, status: status),
-                                hasMore: filtered.count > limit)
+        var info = stat()
+        if lstat(directory.appendingPathComponent(".gitignore").path, &info) == 0,
+           info.st_flags & UInt32(SF_DATALESS) != 0 {
+            return try indexedWorktree(branch: branch)
+        }
+        let status = try git(["status", "--porcelain=v1", "-z", "--untracked-files=normal"], timeout: 8)
+        return GitWorktree(branch: branch, status: status)
+    }
+
+    // Keep the cloud file intact. Avoid opening evicted files just because
+    // File Provider changed their ctime. This setting applies to one command.
+    func indexedWorktree(branch: String) throws -> GitWorktree {
+        guard let directory else { throw GitCheckoutUnavailable() }
+        let rules = try git(["show", ":.gitignore"], timeout: 8)
+        let fm = FileManager.default
+        let temp = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: temp, withIntermediateDirectories: false,
+                               attributes: [.posixPermissions: 0o700])
+        defer { try? fm.removeItem(at: temp) }
+        let file = temp.appendingPathComponent("ignore")
+        try rules.write(to: file)
+        let common = ["-c", "core.trustctime=false"]
+        var status = try git(common + ["status", "--porcelain=v1", "-z", "--untracked-files=no"], timeout: 8)
+        var args = ["ls-files", "--others", "--directory", "--no-empty-directory", "-z"]
+        let global = (try? string(["config", "--path", "--get", "core.excludesFile"])) ??
+            ((ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"] ?? fm.homeDirectoryForCurrentUser
+                .appendingPathComponent(".config").path) + "/git/ignore")
+        let local = try string(["rev-parse", "--git-path", "info/exclude"])
+        for path in [global, local, file.path] where !path.isEmpty {
+            let url = URL(fileURLWithPath: path, relativeTo: directory)
+            if fm.fileExists(atPath: url.path) { args.append("--exclude-from=" + url.path) }
+        }
+        for path in try git(common + args, timeout: 8).split(separator: 0) {
+            status.append(contentsOf: "?? ".utf8)
+            status.append(contentsOf: path)
+            status.append(0)
+        }
+        return GitWorktree(branch: branch, status: status, indexedIgnore: true)
     }
 
     private static func avatarID(email: String) -> Int64? {
@@ -311,7 +353,7 @@ struct GitRepository {
         try String(decoding: git(arguments), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private func git(_ arguments: [String], byteLimit: Int? = nil, environment: [String: String]? = nil) throws -> Data {
+    private func git(_ arguments: [String], byteLimit: Int? = nil, environment: [String: String]? = nil, timeout: Int = 60) throws -> Data {
         guard let directory else { throw GitCheckoutUnavailable() }
         let process = Process()
         let output = Pipe()
@@ -321,6 +363,11 @@ struct GitRepository {
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         try process.run()
+        let watchdog = DispatchWorkItem {
+            if process.isRunning { process.terminate() }
+        }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + .seconds(timeout), execute: watchdog)
+        defer { watchdog.cancel() }
         let handle = output.fileHandleForReading
         let result: Data
         if let byteLimit {
@@ -340,6 +387,9 @@ struct GitRepository {
             result = handle.readDataToEndOfFile()
         }
         process.waitUntilExit()
+        if process.terminationReason == .uncaughtSignal && process.terminationStatus == SIGTERM {
+            throw ReadFailure.timeout
+        }
         guard process.terminationStatus == 0 else { throw GitFailure() }
         return result
     }

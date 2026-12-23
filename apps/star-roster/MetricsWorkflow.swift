@@ -1,9 +1,11 @@
 import Foundation
+import OSLog
 
 struct MetricsWorkflow {
     private static let repository = "CHNragdoll/anki-pipeline"
     private static let workflow = "project-metrics.yml"
     static let page = URL(string: "https://github.com/\(repository)/actions/workflows/\(workflow)")!
+    private static let logger = Logger(subsystem: "local.anki-pipeline.star-roster", category: "Project metrics")
 
     private struct Run: Decodable {
         let status: String
@@ -215,7 +217,60 @@ struct MetricsWorkflow {
         }
     }
 
-    static func dispatch() async throws -> Int64 {
+    static func dispatch(onRecovery: @MainActor (RequestError) -> Void) async throws -> Int64 {
+        let startedAt = Date.now
+        for delay in [5, 20, 0] {
+            try Task.checkCancellation()
+            do {
+                return try await submit()
+            } catch let error as RequestError {
+                logger.error("Dispatch failed: \(error.localizedDescription, privacy: .public)")
+                if case .noRunID = error {
+                    await onRecovery(error)
+                    // GitHub accepted the POST. Only look it up, even if it takes time to appear.
+                    for lookupDelay in [2, 5, 15] {
+                        try await Task.sleep(for: .seconds(lookupDelay))
+                        if let run = try? await latestManualRun(since: startedAt) { return run }
+                    }
+                    throw error
+                }
+                guard error.isTransient else { throw error }
+                await onRecovery(error)
+                try await Task.sleep(for: .seconds(delay == 0 ? 5 : delay))
+                // A timed-out POST may still have succeeded. Require a successful lookup
+                // before sending another POST.
+                if let run = try await reconcileDispatch(since: startedAt, submission: error) {
+                    return run
+                }
+                if delay == 0 { throw error }
+            }
+        }
+        preconditionFailure("Dispatch retry loop exhausted")
+    }
+
+    private static func reconcileDispatch(since: Date, submission: RequestError) async throws -> Int64? {
+        do {
+            return try await latestManualRun(since: since)
+        } catch {
+            try await Task.sleep(for: .seconds(15))
+            do {
+                return try await latestManualRun(since: since)
+            } catch {
+                try Task.checkCancellation()
+                throw DispatchUnconfirmed(submission: submission, lookup: error)
+            }
+        }
+    }
+
+    private struct DispatchUnconfirmed: LocalizedError {
+        let submission: RequestError
+        let lookup: Error
+        var errorDescription: String? {
+            "\(submission.localizedDescription)无法核对运行记录（\(lookup.localizedDescription)），已停止重试。"
+        }
+    }
+
+    private static func submit() async throws -> Int64 {
         let data = try await request([
             "--method", "POST", "repos/\(repository)/actions/workflows/\(workflow)/dispatches",
             "--raw-field", "ref=main", "--field", "return_run_details=true",
@@ -225,10 +280,18 @@ struct MetricsWorkflow {
         return response.workflowRunID
     }
 
-    static func latestManualRun() async throws -> Int64? {
-        let data = try await request([
-            "repos/\(repository)/actions/workflows/\(workflow)/runs?event=workflow_dispatch&branch=main&per_page=1"
-        ])
+    static func latestManualRun(since: Date? = nil) async throws -> Int64? {
+        var components = URLComponents()
+        components.queryItems = [
+            URLQueryItem(name: "event", value: "workflow_dispatch"),
+            URLQueryItem(name: "branch", value: "main"),
+            URLQueryItem(name: "per_page", value: "1"),
+        ]
+        if let since {
+            components.queryItems?.append(URLQueryItem(name: "created", value: ">=\(since.ISO8601Format())"))
+        }
+        let endpoint = "repos/\(repository)/actions/workflows/\(workflow)/runs?\(components.percentEncodedQuery!)"
+        let data = try await request([endpoint])
         return try decoder().decode(RunList.self, from: data).workflowRuns.first?.id
     }
 
@@ -488,5 +551,27 @@ extension MetricsWorkflow {
         guard let pages = try JSONSerialization.jsonObject(with: data) as? [MetricsExport.Object]
         else { throw RequestError.noRunID }
         return pages
+    }
+}
+extension MetricsWorkflow {
+    static func atlasRuns(since cutoff: Date) async throws -> [AtlasEngineering.Run] {
+        struct Page: Decodable {
+            let workflowRuns: [Entry]
+        }
+        struct Entry: Decodable {
+            let runStartedAt: Date?
+            let updatedAt: Date?
+            let event: String
+            let conclusion: String?
+        }
+        let endpoint = "repos/\(repository)/actions/workflows/\(workflow)/runs"
+        let data = try await request(["--paginate", "--slurp",
+                                      "\(endpoint)?per_page=100&created=>=\(cutoff.ISO8601Format())"])
+        return try decoder().decode([Page].self, from: data).flatMap(\.workflowRuns).compactMap { run in
+            guard let start = run.runStartedAt, let end = run.updatedAt, let outcome = run.conclusion,
+                  end >= start else { return nil }
+            return .init(time: start.timeIntervalSince1970, event: run.event, outcome: outcome,
+                         duration: end.timeIntervalSince(start))
+        }
     }
 }
