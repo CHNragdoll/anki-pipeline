@@ -87,3 +87,11 @@ PUPPETEER_CORE_PATH=/path/to/node_modules/puppeteer-core node scripts/verify_pro
 ## 本次发布配置
 
 公开交互入口为 https://chnragdoll.github.io/anki-pipeline/ 。工作流将同一次采集的自包含页面、SVG 和公开 JSON 上传为 Pages artifact 并部署，使用固定提交的官方 Pages actions；不会上传项目目录、学习数据或凭据。仓库 Pages 使用 GitHub Actions 构建方式。合并本 PR 后触发首轮采集与部署；只有部署完成并实测公开 URL 后才算自动更新已上线。README 图片使用已验证的 project-metrics 数据分支，交互页使用 Pages；本机相对快照继续保留作离线兜底。
+
+## 私密官网边缘统计（Cloudflare）
+
+`Star 记录` 的「官网访问」默认展示 Cloudflare 标签；GA4 访问与下载、Google Search Console 是独立标签。Cloudflare 从边缘服务端记录自定义域名 `kaoyan.dad.ac.cn` / `yanxishi.dad.ac.cn` 的按 UTC 日期聚合次数，无需访客前端 GA4 埋点。HTTP 请求包括静态文件和自动流量；PV 是成功的 2xx HTML 响应；Visits 是 Cloudflare 定义的外站或直接来源访问，不是 UV。三者均可能含爬虫，来源支持自适应采样，估计值会随时间修订。旧 GitHub Pages 直访和研习室离线操作不在此口径，下载量仍以 GitHub Release API 为准。
+
+配置 `github-pages` Actions 环境（也可用仓库级）的 Secret `CLOUDFLARE_ANALYTICS_TOKEN`，使用 Cloudflare API Token 仅授予 `dad.ac.cn` zone 的 **Zone → Analytics → Read** 权限。另设 Actions Variable `CLOUDFLARE_ANALYTICS_ZONE_ID` 为控制台展示的该区 ID。已有 `STAR_ROSTER_PASSPHRASE` 不需改动。禁止向 README、Pages、公有 JSON、日志、代码、聊天传输 token 或明文边缘数据。成功时只上传 AES256/GPG 密文 `latest-cloudflare.json.gpg` 与 `runs/<run>/<attempt>/cloudflare.json.gpg` 至数据分支；原文临时文件只使用保护的 runner 临时目录并清除。客户端使用已有本机 GPG 名单解密文件在内存解密；token 不进入客户端。
+
+Cloudflare 提供约 31 日滚动窗口，收集器每次回查最近 30 个 UTC 日期并用真实返回的记录覆盖已有日期，保留既有更早历史；缺采不补零。若凭据缺失、API 错误、无可核查记录或无法解密/加密，不替换最新成功归档，其余统计与部署继续。客户端展示最近成功采集时间、覆盖天数及缺失值；不合并 GA4 或独立访客。90 天范围仅显示已归档的日数。免费方案无新增服务器、数据库或付费日志；GraphQL 查询官方文档：https://developers.cloudflare.com/analytics/graphql-api/ 。

@@ -21,7 +21,8 @@ struct WebsiteView: View {
     let refreshID: Int
     @AppStorage("acquisitionGA4Property") private var property = ""
     @WebsiteState private var site = "anki-pipeline"
-    @WebsiteState private var searchMode = false
+    @WebsiteState private var reportMode = 0
+    private var searchMode: Bool { reportMode == 2 }
     @WebsiteState private var customDomain = false
     @WebsiteState private var days = 28
     @WebsiteState private var report: SiteReport?
@@ -44,10 +45,11 @@ struct WebsiteView: View {
                     Button { retry += 1 } label: { Image(systemName: "arrow.clockwise") }.help("刷新官网数据")
                 }
                 HStack {
-                    Picker("报表", selection: $searchMode) {
-                        Text("访问与下载").tag(false)
-                        Text("Google 搜索").tag(true)
-                    }.pickerStyle(.segmented).labelsHidden().frame(width: 230)
+                    Picker("报表", selection: $reportMode) {
+                        Text("Cloudflare 流量").tag(0)
+                        Text("GA4 访问与下载").tag(1)
+                        Text("Google 搜索").tag(2)
+                    }.pickerStyle(.segmented).labelsHidden().frame(width: 380)
                     if searchMode && site == "anki-pipeline" {
                         Spacer()
                         Picker("域名", selection: $customDomain) {
@@ -56,7 +58,10 @@ struct WebsiteView: View {
                         }.frame(width: 225)
                     }
                 }
-                if searchMode {
+                if reportMode == 0 {
+                    CloudflareSiteView(host: site == "anki-pipeline" ? "kaoyan.dad.ac.cn" : "yanxishi.dad.ac.cn", days: days)
+                        .id("\(site)-\(days)-\(refreshID)-\(retry)")
+                } else if searchMode {
                     let source = site == "anki-pipeline" && customDomain ? "kaoyan" : site
                     SiteSearchView(source: source, days: days)
                         .id("\(source)-\(days)-\(refreshID)-\(retry)")
@@ -64,7 +69,7 @@ struct WebsiteView: View {
                     ContentUnavailableView("无法读取 GA4", systemImage: "exclamationmark.triangle",
                         description: Text(failure + "\n请在「搜索与下载」检查授权和属性 ID。"))
                 } else if let r = report {
-                    Text("GA4 · \(r.timezone ?? "属性时区") · 含今天，数据可能延迟。仅统计同意的访问，跨域访客可能重复。")
+                    Text("GA4 · \(r.timezone ?? "属性时区") · 含今天，数据可能延迟。GA4 统计受隐私选项和浏览器限制，跨域访客可能重复。")
                         .foregroundStyle(.secondary)
                     HStack {
                         metric("浏览量 PV", r.views.formatted())
@@ -74,7 +79,7 @@ struct WebsiteView: View {
                     }
                     Text("点击率按发生过下载点击的浏览次数计算。同一页多次点击只计一次转化，实际下载请看「下载」。").font(.callout).foregroundStyle(.secondary)
                     if r.daily.isEmpty {
-                        ContentUnavailableView("暂无浏览记录", systemImage: "chart.bar", description: Text("官网启用统计后，访客同意的浏览才会计入。"))
+                        ContentUnavailableView("暂无浏览记录", systemImage: "chart.bar", description: Text("GA4 尚无此时段可读取的记录。请参照 Cloudflare 服务端统计。"))
                     } else {
                         GroupBox("每日浏览量 · 仅显示有记录的日期") {
                             Chart(r.daily, id: \.label) { row in
@@ -89,8 +94,8 @@ struct WebsiteView: View {
                     ProgressView("正在读取 GA4…").frame(maxWidth: .infinity)
                 }
             }.frame(maxWidth: 840, alignment: .leading).padding(28).frame(maxWidth: .infinity)
-        }.task(id: "\(searchMode)-\(refreshID)-\(site)-\(days)-\(property)-\(retry)") {
-            guard !searchMode else { return }
+        }.task(id: "\(reportMode)-\(refreshID)-\(site)-\(days)-\(property)-\(retry)") {
+            guard reportMode == 1 else { return }
             report = nil
             failure = nil
             do {
@@ -123,6 +128,112 @@ struct WebsiteView: View {
                     Text("\(row.count) 次浏览 · \(row.users) 位访客").monospacedDigit().foregroundStyle(.secondary)
                 }.padding(6)
             }
+        }
+    }
+}
+
+private struct CloudflareReport: Decodable {
+    struct Day: Decodable, Identifiable {
+        let host, date: String
+        let requests, views, visits, sampleInterval: Int?
+        let collectedAt: String
+        var id: String { host + date }
+    }
+    let schemaVersion: Int
+    let timezone, collectedAt: String
+    let days: [Day]
+}
+
+private struct CloudflareSiteView: View {
+    let host: String
+    let days: Int
+    @WebsiteState private var report: CloudflareReport?
+    @WebsiteState private var failure: String?
+
+    private var cutoff: String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = calendar.date(byAdding: .day, value: -(days - 1), to: calendar.startOfDay(for: Date())) ?? Date()
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: start)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let report {
+                let rows = report.days.filter { $0.host == host && $0.date >= cutoff }.sorted { $0.date < $1.date }
+                HStack {
+                    Text("Cloudflare 边缘统计").font(.headline)
+                    Spacer()
+                    Text(host).textSelection(.enabled).foregroundStyle(.secondary)
+                }
+                Text("UTC · 最近成功采集：\(report.collectedAt) · 含当天未结束数据；最近时段可能延迟或下修。")
+                    .font(.callout).foregroundStyle(.secondary)
+                HStack {
+                    metric("页面浏览 PV", rows.compactMap(\.views))
+                    metric("访问次数 Visits", rows.compactMap(\.visits))
+                    metric("HTTP 请求", rows.compactMap(\.requests))
+                }
+                Text("访问次数不是独立访客 UV；请求包含静态资源，PV/Visits 也可能含机器人或自动访问。Cloudflare 自适应采样与 GA4 口径不同，不应直接合计。")
+                    .font(.callout).foregroundStyle(.secondary)
+                Text("仅覆盖此自定义域名；不包含旧 GitHub Pages 直访或研习室离线使用。近 \(days) 天中有 \(rows.count) 天记录，PV \(rows.compactMap(\.views).count) 天，访问 \(rows.compactMap(\.visits).count) 天；无记录不是零。")
+                    .font(.callout).foregroundStyle(.secondary)
+                if rows.isEmpty {
+                    ContentUnavailableView("暂无此域名边缘记录", systemImage: "chart.bar", description: Text("当前时间范围没有可核实记录。"))
+                } else {
+                    GroupBox("每日页面浏览 · UTC · 仅有值日期") {
+                        Chart(rows, id: \.id) { row in
+                            if let views = row.views {
+                                BarMark(x: .value("日期", row.date), y: .value("PV", views))
+                            }
+                        }.frame(height: 156).padding()
+                    }
+                    GroupBox("每日统计 · UTC") {
+                        Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
+                            GridRow { Text("日期"); Text("PV"); Text("访问次数"); Text("HTTP 请求") }
+                                .font(.callout.bold())
+                            ForEach(rows.reversed()) { row in
+                                GridRow {
+                                    Text(row.date).monospacedDigit()
+                                    Text(row.views?.formatted() ?? "—")
+                                    Text(row.visits?.formatted() ?? "—")
+                                    Text(row.requests?.formatted() ?? "—")
+                                }.monospacedDigit()
+                            }
+                        }.padding(6)
+                    }
+                }
+            } else if let failure {
+                ContentUnavailableView("无法读取 Cloudflare 私密统计", systemImage: "exclamationmark.triangle", description: Text(failure + "\n请确认统计工作流已配置 CF 只读令牌并成功采集，及本机名单解密文件可用。旧版 GA4 与 Google 搜索报表不受影响。"))
+            } else {
+                ProgressView("正在读取加密的 Cloudflare 报表…").frame(maxWidth: .infinity)
+            }
+        }.task {
+            do {
+                let archive = Archive()
+                let bytes = try await archive.encryptedExportRun(path: "latest-cloudflare.json.gpg")
+                let data = try archive.decoder().decode(CloudflareReport.self, from: bytes)
+                guard !Task.isCancelled else { return }
+                guard data.schemaVersion == 1, data.timezone == "UTC" else {
+                    failure = "报表版本不受支持。"; return
+                }
+                report = data
+            } catch {
+                if !Task.isCancelled { failure = error.localizedDescription }
+            }
+        }
+    }
+
+    private func metric(_ title: String, _ values: [Int]) -> some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title).foregroundStyle(.secondary)
+                Text(values.isEmpty ? "—" : values.reduce(0, +).formatted())
+                    .font(.title.bold()).monospacedDigit()
+            }.padding(8).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
