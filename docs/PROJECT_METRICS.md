@@ -102,7 +102,7 @@ Cloudflare 提供约 31 日滚动窗口，收集器每次回查最近 30 个 UTC
 
 ### 访客仪表盘
 
-在既有加密 Cloudflare 报表新增可选 `detail_sets`、`hourly` 与 `hourly_status` 字段。按主机与 24 小时、7/28/30 日范围，直接请求官方 GraphQL 低基数聚合，依据实际权限显示国家、设备、浏览器家族、OS 家族、来源主机、公开路径、HTTP 状态码与已验证爬虫类别。不读取 IP、完整 UA、URL query、会话标识，不请求新权限。来源名称只保留已知公共域名，其他来源归并；路径只请求允许的公开静态路由，由服务端过滤，白名单来自公开 sitemap 以及已知公共入口（当前 194 路由）。排名用独立区间聚合而非相加每日 Top N；查询返回达到上限时注明截断。浏览分布按成功 2xx HTML 的 count / visits，状态码和爬虫类别按所有 eyeball HTTP 请求；未验证爬虫不等于已验证真人。各面板独立失败时保留上一份可用数据并注明时间，未返回不填零。每日趋势保留既有历史；90 日分布因免费 API 回溯限制不呈现。
+在既有加密 Cloudflare 报表新增可选 `detail_sets`、`hourly` 与 `hourly_status` 字段。按主机与 24 小时、7/28/30 日范围，直接请求官方 GraphQL 低基数聚合，依据实际权限显示国家、设备、浏览器家族、OS 家族、来源主机、公开路径、HTTP 状态码与已验证爬虫类别。不读取 IP、完整 UA、URL query、会话标识，不请求新权限。来源名称只保留已知公共域名，其他来源归并；路径只请求允许的公开静态路由，由服务端过滤，白名单来自公开 sitemap 以及已知公共入口（当前 195 路由（含研习室公开入口 /yanxishi/app/，不含其 data 子路径））。排名用独立区间聚合而非相加每日 Top N；查询返回达到上限时注明截断。浏览分布按成功 2xx HTML 的 count / visits，状态码和爬虫类别按所有 eyeball HTTP 请求；未验证爬虫不等于已验证真人。各面板独立失败时保留上一份可用数据并注明时间，未返回不填零。每日趋势保留既有历史；90 日分布因免费 API 回溯限制不呈现。
 
 24 小时定义为截至采集时间的前 24 小时（UTC，首尾小时可能未满），GraphQL 按 `datetimeHour` 真实取样。曲线可切换 PV / Visits / Requests、两站对照、悬停查看、点击固定、拖拽框选缩放、重置；主机对照、排名、筛选与排序独立支持。国家分布采用离线静态 Natural Earth 1:110m v5.1.2 数据（公有领域：https://www.naturalearthdata.com/about/terms-of-use/ ，源码 https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson ），仅使用简化陆地填充及国家标签坐标，无政治边界线，不传输统计到地图服务。
 

@@ -390,6 +390,7 @@ private struct VisitorTrendChart: View {
                     .chartForegroundStyleScale(["kaoyan.dad.ac.cn":Color.blue,"yanxishi.dad.ac.cn":Color.orange])
                     .chartLegend(.hidden)
                     .chartXScale(domain:chartRange)
+                    .chartPlotStyle { plotArea in plotArea.clipped() }
                     .chartXAxis {
                         AxisMarks(values: axisTicks) { v in
                             AxisGridLine().foregroundStyle(.quaternary)

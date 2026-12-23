@@ -167,7 +167,7 @@ DETAIL_FIELDS = {
 BASE_PUBLIC_PATHS = ("/", "/math/", "/politics/", "/english/", "/cs408/", "/management199/",
     "/economics396/", "/answer-sheets/", "/workbooks/", "/annual2027/", "/analystic/",
     "/catalog/all/", "/catalog/", "/resources/redbook2027.anki/", "/trial/", "/guide/",
-    "/study/", "/download/", "/login/", "/register/", "/index.html")
+    "/study/", "/download/", "/login/", "/register/", "/index.html", "/yanxishi/app/")
 # Checked-in exact paths from the publicly published sitemap (no user input).
 def public_paths() -> tuple[str,...]:
     try:

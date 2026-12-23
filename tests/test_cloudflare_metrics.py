@@ -108,6 +108,8 @@ class TestCloudflare(unittest.TestCase):
                 if kind=="path":
                     self.assertIn("clientRequestPath_in",q)
                     self.assertIn("/math/",q)
+                    self.assertIn("/yanxishi/app/",q)
+                    self.assertNotIn("/yanxishi/app/data/",q)
                 if kind not in ("status","crawler"):
                     self.assertIn('edgeResponseContentTypeName: "html"',q)
         self.assertIn("datetimeHour",cf.hourly_query(ZONE,START,END))
