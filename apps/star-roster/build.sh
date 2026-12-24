@@ -4,7 +4,7 @@ source_dir="$(cd "$(dirname "$0")" && pwd)"
 build_dir="$(mktemp -d)"
 trap 'rm -rf "$build_dir"' EXIT
 app="$build_dir/Star 记录.app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$build_dir/AppIcon.iconset"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources" "$build_dir/AppIcon.iconset"
 cp "$source_dir/Info.plist" "$app/Contents/Info.plist"
 cp "$source_dir/google_reports.py" "$app/Contents/Resources/google_reports.py"
 cp "$source_dir/MetricsCharts.js" "$app/Contents/Resources/MetricsCharts.js"
@@ -21,8 +21,13 @@ swiftc -swift-version 5 -target "$(uname -m)-apple-macos14.0" -Onone \
     "$source_dir/Roster.swift" "$source_dir/AvatarView.swift" "$source_dir/StarApp.swift" "$source_dir/ActivityLog.swift" \
     "$source_dir/WebsiteView.swift" "$source_dir/AcquisitionView.swift" "$source_dir/ProjectMetrics.swift" "$source_dir/MetricsWorkflow.swift" "$source_dir/ProjectDashboard.swift" "$source_dir/AtlasEngineering.swift" "$source_dir/ForksView.swift" "$source_dir/main.swift" \
     "$source_dir/MetricsExport.swift" "$source_dir/MetricsExportView.swift" \
-    "$source_dir/GitHistory.swift" "$source_dir/GitAuthorAvatar.swift" "$source_dir/GitHistoryView.swift" \
+    "$source_dir/MetricsScheduler.swift" "$source_dir/MetricsSchedulerLaunchAgent.swift" "$source_dir/MetricsCollectionControls.swift" \
+    "$source_dir/GitHistory.swift" "$source_dir/GitWorktreeProbe.swift" "$source_dir/GitWorktreeDiagnostics.swift" "$source_dir/GitAuthorAvatar.swift" "$source_dir/GitHistoryView.swift" \
     -o "$app/Contents/MacOS/StarRoster"
+swiftc -swift-version 5 -target "$(uname -m)-apple-macos14.0" -Onone \
+    "$source_dir/MetricsScheduler.swift" "$source_dir/MetricsSchedulerLaunchAgent.swift" "$source_dir/MetricsSchedulerAgent.swift" \
+    -o "$app/Contents/Helpers/StarMetricsScheduler"
+codesign --force --sign - "$app/Contents/Helpers/StarMetricsScheduler"
 swift "$source_dir/make-icon.swift" "$build_dir/AppIcon.iconset"
 iconutil --convert icns "$build_dir/AppIcon.iconset" --output "$app/Contents/Resources/AppIcon.icns"
 codesign --force --sign - "$app"

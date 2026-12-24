@@ -22,8 +22,11 @@ class StarRosterDesktopRegressionTests(unittest.TestCase):
         script = self.source("build.sh")
         swift_compilation = script.split("swiftc ", 1)[1].split('-o "$app/Contents/MacOS/StarRoster"', 1)[0]
         for source in APP.glob("*.swift"):
-            if source.name != "make-icon.swift":
+            if source.name not in ("make-icon.swift", "MetricsSchedulerAgent.swift"):
                 self.assertIn(f'"$source_dir/{source.name}"', swift_compilation, source.name)
+        self.assertIn('"$source_dir/MetricsSchedulerAgent.swift"', script)
+        self.assertIn('Contents/Helpers/StarMetricsScheduler', script)
+        self.assertIn('codesign --force --sign - "$app/Contents/Helpers/StarMetricsScheduler"', script)
         for resource in ("MetricsForecast.js", "MetricsCharts.js", "MetricsAtlasCharts.js",
                          "google_reports.py", "TrafficMap.json"):
             self.assertTrue((APP / resource).is_file(), resource)
@@ -68,25 +71,34 @@ class StarRosterDesktopRegressionTests(unittest.TestCase):
 
     def test_hourly_recovery_keeps_deduplication_and_stops_unconfirmed_retries(self):
         app = self.source("StarApp.swift")
-        self.assertIn('Toggle("整点采集", isOn: $hourlyCollection)', app)
-        self.assertIn('.accessibilityIdentifier("metrics-hourly-collection")', app)
-        self.assertIn("checkHourlyCollection(verifyExisting: true)", app)
-        self.assertIn("MetricsWorkflow.latestManualRun(since: hour)", app)
-        self.assertIn("if existing != nil", app)
-        self.assertIn("retryHourlyCollection(in: hour)", app)
-        self.assertIn("UserDefaults.standard.set(hour, forKey: Self.dispatchHourKey)", app)
-        workflow = self.source("MetricsWorkflow.swift")
-        self.assertIn("dispatch(onRecovery:", workflow)
-        self.assertIn("if case .noRunID = error", workflow)
-        self.assertIn("latestManualRun(since: startedAt)", workflow)
-        self.assertIn("reconcileDispatch(since: startedAt, submission: error)", workflow)
-        self.assertIn("throw DispatchUnconfirmed(submission: submission, lookup: error)", workflow)
+        core = self.source("MetricsScheduler.swift")
+        launch = self.source("MetricsSchedulerLaunchAgent.swift")
+        controls = self.source("MetricsCollectionControls.swift")
+        self.assertIn("MetricsCollectionPicker", app)
+        self.assertIn('Picker("自动采集"', controls)
+        self.assertIn('.accessibilityIdentifier("metrics-hourly-collection")', controls)
+        self.assertIn("initialize(legacyEnabled: wasEnabled, legacyHour: legacyHour)", app)
+        self.assertIn("MetricsScheduler().tick(manual: true)", app)
+        self.assertNotIn("DispatchSourceTimer", app)
+        self.assertIn('try locked("dispatch.lock")', core)
+        self.assertIn('try locked("lifecycle.lock", body)', core)
+        self.assertIn("phase: .pending", core)
+        self.assertIn("try save(state, stateURL) // Crash", core)
+        self.assertIn("--tick", self.source("MetricsSchedulerAgent.swift"))
+        self.assertIn('"RunAtLoad": true', launch)
+        self.assertIn('"StartCalendarInterval"', launch)
+        self.assertNotIn("static func dispatch(", self.source("MetricsWorkflow.swift"))
 
     def test_git_worktree_check_and_cloudflare_default(self):
         git = self.source("GitHistory.swift")
         view = self.source("GitHistoryView.swift")
         self.assertIn("func workingTree() async throws -> GitWorktree", git)
-        self.assertIn("func indexedWorktree(branch: String)", git)
+        self.assertIn("GitWorktreeProbe(root: directory).run()", git)
+        probe = self.source("GitWorktreeProbe.swift")
+        self.assertIn('["ls-files", "--stage", "--debug", "-z"]', probe)
+        self.assertIn('SF_DATALESS', probe)
+        self.assertIn('ignoreAndUntrackedChecked: false', probe)
+        self.assertIn('guard tree.partial == nil', view)
         self.assertIn("ReadFailure.timeout", git)
         self.assertIn("func checkTree() async", view)
         self.assertIn('accessibilityIdentifier("git-worktree-state")', view)

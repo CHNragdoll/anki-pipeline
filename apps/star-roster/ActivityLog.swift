@@ -32,6 +32,7 @@ final class ActivityLog: ObservableObject {
 @MainActor
 struct ActivityLogView: View {
     let timeZone: MetricsTimeZone
+    let schedulerEntries: [MetricsSchedulerState.Entry]
     @ObservedObject private var log = ActivityLog.shared
     @Environment(\.dismiss) private var dismiss
 
@@ -45,6 +46,17 @@ struct ActivityLogView: View {
             Text("最近 250 条 · \(timeZone.label) · 仅保存在本机")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+            if !schedulerEntries.isEmpty {
+                Text("后台采集日志 · 最近 250 条 · 退出 App 后仍记录").font(.headline)
+                List(schedulerEntries) { event in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("\(event.at.formatted(timeZone.day)) \(event.at.formatted(timeZone.clock)) · 后台采集")
+                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        Text(event.message).textSelection(.enabled)
+                    }
+                }
+                .frame(minHeight: 100, idealHeight: 160)
+            }
             if log.entries.isEmpty {
                 ContentUnavailableView("暂无日志", systemImage: "list.bullet.rectangle")
             } else {
@@ -61,11 +73,12 @@ struct ActivityLogView: View {
             }
             HStack {
                 Button("复制日志") {
-                    let lines = log.entries.map { "\(timestamp($0)) [\($0.category)] \($0.message)" }
+                    let lines = schedulerEntries.map { "\($0.at.formatted(timeZone.day)) \($0.at.formatted(timeZone.clock)) [后台采集] \($0.message)" }
+                        + log.entries.map { "\(timestamp($0)) [\($0.category)] \($0.message)" }
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
                 }
-                .disabled(log.entries.isEmpty)
+                .disabled(log.entries.isEmpty && schedulerEntries.isEmpty)
                 Spacer()
                 Button("关闭") { dismiss() }
                     .keyboardShortcut(.cancelAction)

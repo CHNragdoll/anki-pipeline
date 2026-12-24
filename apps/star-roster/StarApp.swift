@@ -63,90 +63,133 @@ private final class RosterModel: ObservableObject {
     @Published private(set) var nextCollection: Date?
     @Published var workflowDetailsOpen = false
     private let archive = Archive()
-    private var collectionTimer: DispatchSourceTimer?
-    private var collectionRetry: Task<Void, Never>?
-    private var hourlyEnabled = false
-    private var checkingHour = false
-    private static let dispatchHourKey = "metricsLastDispatchHour"
-    private let hourlyLog = Logger(subsystem: "local.anki-pipeline.star-roster", category: "Hourly collection")
+    @Published private(set) var collectionMode: MetricsCollectionMode = .hourly
+    @Published private(set) var collectionConfigured = false
+    @Published private(set) var collectionChanging = false
+    @Published private(set) var collectionAgentHealthy = false
+    @Published private(set) var collectionAgentStatus = "正在读取后台采集设置…"
+    @Published private(set) var collectionLastCheck: Date?
+    @Published private(set) var collectionMigrationUntil: Date?
+    @Published private(set) var collectionEvents: [MetricsSchedulerState.Entry] = []
+    private var observingScheduler = false
+    private var lastFollowedSchedulerRun: Int64?
 
-    private func collectionHour(at date: Date) -> DateInterval {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = MetricsTimeZone.beijing.value
-        return calendar.dateInterval(of: .hour, for: date)!
-    }
-
-    func scheduleHourlyCollection(enabled: Bool) {
-        hourlyEnabled = enabled
-        collectionRetry?.cancel()
-        collectionRetry = nil
-        armHourlyCollection()
-        if enabled { Task { await checkHourlyCollection(verifyExisting: true) } }
-    }
-
-    private func armHourlyCollection() {
-        collectionTimer?.cancel()
-        collectionTimer = nil
-        nextCollection = nil
-        guard hourlyEnabled else { return }
-
-        let hour = collectionHour(at: .now).end
-        nextCollection = hour
-        let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(wallDeadline: .now() + max(0, hour.timeIntervalSinceNow), leeway: .milliseconds(0))
-        timer.setEventHandler { [weak self] in
-            Task { @MainActor in
-                guard let self, self.nextCollection == hour else { return }
-                self.armHourlyCollection()
-                await self.checkHourlyCollection(verifyExisting: Date.now.timeIntervalSince(hour) >= 5)
+    private func updateSchedulerStatus(_ status: MetricsSchedulerStatus?) {
+        guard let status else { return }
+        collectionMode = status.settings.mode
+        let date = Date.now
+        nextCollection = status.settings.mode == .off ? nil : status.settings.mode.slot(at: date).next
+        collectionMigrationUntil = status.legacyHalfHourProtection(at: date)
+        collectionLastCheck = status.state.lastCheck
+        collectionEvents = status.state.events
+        if let runID = status.latestRunID {
+            if lastFollowedSchedulerRun == nil {
+                // The old result is read on opening the project tab via restoreWorkflow.
+                lastFollowedSchedulerRun = runID
+            } else if runID != lastFollowedSchedulerRun, !workflowActive {
+                lastFollowedSchedulerRun = runID
+                Task { @MainActor [weak self] in
+                    guard let self, !workflowActive else { return }
+                    workflowActive = true
+                    defer { workflowActive = false }
+                    await followWorkflow(runID, refreshIfComplete: true)
+                }
             }
         }
-        collectionTimer = timer
-        timer.activate()
     }
 
-    private func checkHourlyCollection(verifyExisting: Bool) async {
-        guard hourlyEnabled else { return }
-        let hour = collectionHour(at: .now).start
-        guard UserDefaults.standard.object(forKey: Self.dispatchHourKey) as? Date != hour else { return }
-        guard !checkingHour, !workflowActive else {
-            retryHourlyCollection(in: hour)
+    func configureCollection() async {
+        guard !observingScheduler else { return }
+        observingScheduler = true
+        defer { observingScheduler = false }
+        let defaults = UserDefaults.standard
+        // Read legacy preferences only for the first migration. The shared file is authoritative.
+        let wasEnabled = (defaults.object(forKey: "metricsHourlyCollection") as? Bool) ?? true
+        let legacyHour = defaults.object(forKey: "metricsLastDispatchHour") as? Date
+        do {
+            let status = try await Task.detached(priority: .utility) {
+                let scheduler = MetricsScheduler()
+                return try scheduler.configuration {
+                    let settings = try scheduler.initialize(legacyEnabled: wasEnabled, legacyHour: legacyHour)
+                    let agent = MetricsSchedulerLaunchAgent()
+                    let message: String
+                    let healthy: Bool
+                    do { message = try agent.reconcile(mode: settings.mode); healthy = true }
+                    catch { message = error.localizedDescription; healthy = false }
+                    return (try scheduler.status(), message, healthy)
+                }
+            }.value
+            updateSchedulerStatus(status.0)
+            collectionAgentStatus = status.1
+            collectionAgentHealthy = status.2
+            collectionConfigured = true
+        } catch {
+            collectionAgentStatus = error.localizedDescription
+            collectionConfigured = false
             return
         }
 
-        if verifyExisting {
-            checkingHour = true
+        // Display/refresh only. Unlike the old App timer this never sends an automatic POST.
+        var observation = 0
+        while !Task.isCancelled {
+            do { try await Task.sleep(for: .seconds(5)) }
+            catch { break }
+            observation += 1
             do {
-                let existing = try await MetricsWorkflow.latestManualRun(since: hour)
-                checkingHour = false
-                if existing != nil {
-                    UserDefaults.standard.set(hour, forKey: Self.dispatchHourKey)
-                    return
+                let inspectAgent = observation % 6 == 0
+                let result = try await Task.detached(priority: .utility) {
+                    let status = try MetricsScheduler().status()
+                    let loaded = inspectAgent ? MetricsSchedulerLaunchAgent().isLoaded() : nil
+                    return (status, loaded)
+                }.value
+                updateSchedulerStatus(result.0)
+                if !collectionChanging, let loaded = result.1, let status = result.0 {
+                    if status.settings.mode == .off {
+                        collectionAgentHealthy = !loaded
+                        collectionAgentStatus = loaded ? "自动采集已关闭，但后台任务仍登记；请重试卸载。" : "后台自动采集已关闭。"
+                    } else if !loaded {
+                        collectionAgentHealthy = false
+                        collectionAgentStatus = "后台任务未登记或已停止；请重试。"
+                    } else if let last = status.state.lastCheck, Date.now.timeIntervalSince(last) < 90 {
+                        collectionAgentHealthy = true
+                        collectionAgentStatus = "用户后台任务已登记，近期有核对记录。"
+                    } else {
+                        collectionAgentHealthy = false
+                        collectionAgentStatus = "后台任务已登记，但近期未有核对记录；请检查日志或重试。"
+                    }
                 }
             } catch {
-                checkingHour = false
-                hourlyLog.error("Could not verify current hour: \(error.localizedDescription, privacy: .public)")
-                retryHourlyCollection(in: hour)
-                return
+                collectionAgentHealthy = false
+                collectionAgentStatus = error.localizedDescription
             }
-        }
-        guard hourlyEnabled, collectionHour(at: .now).start == hour else { return }
-        hourlyLog.notice("Starting hourly collection for \(hour.ISO8601Format(), privacy: .public)")
-        await runMetricsWorkflow(scheduledHour: hour)
-        if UserDefaults.standard.object(forKey: Self.dispatchHourKey) as? Date != hour {
-            retryHourlyCollection(in: hour)
         }
     }
 
-    private func retryHourlyCollection(in hour: Date) {
-        guard hourlyEnabled, collectionHour(at: .now).start == hour, collectionRetry == nil else { return }
-        collectionRetry = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(15)) }
-            catch { return }
-            guard let self else { return }
-            self.collectionRetry = nil
-            guard self.collectionHour(at: .now).start == hour else { return }
-            await self.checkHourlyCollection(verifyExisting: true)
+    func changeCollectionMode(_ mode: MetricsCollectionMode) async {
+        guard collectionConfigured, !collectionChanging else { return }
+        collectionChanging = true
+        defer { collectionChanging = false }
+        do {
+            let result = try await Task.detached(priority: .utility) {
+                let scheduler = MetricsScheduler()
+                return try scheduler.configuration {
+                    let settings = try scheduler.setMode(mode)
+                    let agent = MetricsSchedulerLaunchAgent()
+                    let message: String
+                    let healthy: Bool
+                    do { message = try agent.reconcile(mode: settings.mode); healthy = true }
+                    catch { message = error.localizedDescription; healthy = false }
+                    return (try scheduler.status(), message, healthy)
+                }
+            }.value
+            updateSchedulerStatus(result.0)
+            collectionAgentStatus = result.1
+            collectionAgentHealthy = result.2
+            // Legacy flag is maintained for preference compatibility; no old timer remains here.
+            UserDefaults.standard.set(mode != .off, forKey: "metricsHourlyCollection")
+            ActivityLog.shared.record("采集设置", "\(mode.label) · \(result.1)")
+        } catch {
+            collectionAgentStatus = error.localizedDescription
         }
     }
 
@@ -157,38 +200,28 @@ private final class RosterModel: ObservableObject {
         await refresh()
     }
 
-    func runMetricsWorkflow(scheduledHour: Date? = nil) async {
-        guard !workflowActive else { return }
-        let hour = scheduledHour ?? collectionHour(at: .now).start
+    func runMetricsWorkflow() async {
+        guard !workflowActive, collectionConfigured else { return }
         workflowActive = true
         workflowRunID = nil
         workflowSnapshot = nil
         workflowResult = nil
-        workflowStatus = "正在请求 GitHub Actions…"
-        ActivityLog.shared.record("采集", "正在提交采集请求。")
+        workflowStatus = "正在核对当前北京时间槽…"
         defer { workflowActive = false }
-
-        let runID: Int64
         do {
-            runID = try await MetricsWorkflow.dispatch { [weak self] error in
-                self?.workflowStatus = "\(error.localizedDescription)正在核对运行记录…"
+            let outcome = try await Task.detached(priority: .utility) {
+                try MetricsScheduler().tick(manual: true)
+            }.value
+            workflowStatus = outcome.message
+            ActivityLog.shared.record("采集", outcome.message)
+            if let runID = outcome.runID {
+                lastFollowedSchedulerRun = runID
+                await followWorkflow(runID, refreshIfComplete: true)
             }
-        } catch is CancellationError {
-            return
-        } catch MetricsWorkflow.RequestError.noRunID {
-            UserDefaults.standard.set(hour, forKey: Self.dispatchHourKey)
-            workflowStatus = "GitHub 已接受请求，但未返回运行编号。请在运行记录中查看。"
-            ActivityLog.shared.record("采集", "GitHub 已接受请求，未返回运行编号。")
-            return
         } catch {
-            ActivityLog.shared.record("采集", "采集请求失败。错误代码 \((error as NSError).code)。")
-            workflowStatus = "采集请求失败。\(error.localizedDescription)"
-            return
+            workflowStatus = error.localizedDescription
+            ActivityLog.shared.record("采集", error.localizedDescription)
         }
-
-        UserDefaults.standard.set(hour, forKey: Self.dispatchHourKey)
-        ActivityLog.shared.record("采集", "GitHub 已接受请求。运行 ID \(runID)。")
-        await followWorkflow(runID, refreshIfComplete: true)
     }
 
     func restoreWorkflow() async {
@@ -261,14 +294,17 @@ private final class RosterModel: ObservableObject {
 private struct RosterView: View {
     @ObservedObject var model: RosterModel
     @AppStorage("metricsTimeZone") private var timeZone = MetricsTimeZone.beijing
-    @AppStorage("metricsHourlyCollection") private var hourlyCollection = true
     @ExportState private var exporting = false
     @ExportState private var showingLog = false
 
-    private var hourlyCollectionHelp: String {
-        let requirement = "每小时整点发起采集。若错过整点，App 会在本小时内核对记录再补采。"
-        guard let next = model.nextCollection else { return requirement }
-        return "\(requirement)下次触发 \(next.formatted(MetricsTimeZone.beijing.clock))（北京时间）。"
+    private var collectionHelp: String {
+        let information = "北京时间 :00 或 :00/:30。登录后由后台任务采集，退出 App 或关闭窗口仍有效。休眠唤醒只核对当前槽，关机不采。"
+        guard let next = model.nextCollection else { return information }
+        let base = "\(information) 下次槽：\(next.formatted(MetricsTimeZone.beijing.clock))。"
+        if let covered = model.collectionMigrationUntil {
+            return "\(base) 旧版迁移保护至 \(covered.formatted(MetricsTimeZone.beijing.clock))，半点先核对旧运行实际时间，若证实前半槽已采且当前半槽为空才提交。"
+        }
+        return base
     }
 
     private var clock: Date.VerbatimFormatStyle { timeZone.clock }
@@ -281,6 +317,11 @@ private struct RosterView: View {
             tabs(model.roster)
             Divider()
             if model.tab == .project {
+                MetricsCollectionStatusStrip(status: model.collectionAgentStatus,
+                    configured: model.collectionConfigured, healthy: model.collectionAgentHealthy,
+                    changing: model.collectionChanging, next: model.nextCollection, last: model.collectionLastCheck,
+                    migrationUntil: model.collectionMigrationUntil,
+                    retry: { Task { await model.changeCollectionMode(model.collectionMode) } })
                 if let status = model.workflowStatus {
                     workflowNotice(status)
                 }
@@ -309,17 +350,9 @@ private struct RosterView: View {
         }
         .background(canvas)
         .sheet(isPresented: $exporting) { MetricsExportView(timeZone: timeZone) }
-        .sheet(isPresented: $showingLog) { ActivityLogView(timeZone: timeZone) }
+        .sheet(isPresented: $showingLog) { ActivityLogView(timeZone: timeZone, schedulerEntries: model.collectionEvents) }
         .task { await model.refresh() }
-        .onChange(of: hourlyCollection, initial: true) { _, enabled in
-            model.scheduleHourlyCollection(enabled: enabled)
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .NSSystemClockDidChange)) { _ in
-            model.scheduleHourlyCollection(enabled: hourlyCollection)
-        }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in
-            model.scheduleHourlyCollection(enabled: hourlyCollection)
-        }
+        .task { await model.configureCollection() }
         .onChange(of: model.tab) { _, tab in
             if tab == .project { Task { await model.restoreWorkflow() } }
         }
@@ -354,11 +387,10 @@ private struct RosterView: View {
             .accessibilityIdentifier("metrics-timezone")
             .fixedSize()
             if model.tab == .project {
-                Toggle("整点采集", isOn: $hourlyCollection)
-                    .toggleStyle(.switch)
-                    .fixedSize()
-                    .help(hourlyCollectionHelp)
-                    .accessibilityIdentifier("metrics-hourly-collection")
+                MetricsCollectionPicker(selection: Binding(get: { model.collectionMode }, set: { mode in
+                    Task { await model.changeCollectionMode(mode) }
+                }), configured: model.collectionConfigured, changing: model.collectionChanging,
+                    explanation: collectionHelp)
                 Button {
                     ActivityLog.shared.record("采集", "点击立即采集。")
                     Task { await model.runMetricsWorkflow() }
@@ -366,8 +398,8 @@ private struct RosterView: View {
                     Label("立即采集", systemImage: "play.circle")
                 }
                 .fixedSize()
-                .disabled(model.workflowActive)
-                .help("运行 GitHub Actions 的 Project metrics，部署完成后自动刷新")
+                .disabled(model.workflowActive || !model.collectionConfigured)
+                .help("立即发起新一轮采集：最新运行已完成才提交；执行中、排队或提交未知则核对并等待，不重复请求。完成后自动刷新。")
                 .accessibilityIdentifier("metrics-run-workflow")
             }
             Button { showingLog = true } label: {
