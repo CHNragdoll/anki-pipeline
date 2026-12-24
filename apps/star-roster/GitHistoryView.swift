@@ -80,16 +80,18 @@ final class GitHistoryModel: ObservableObject {
         treeMessage = "正在检查工作区…"
         do {
             tree = try await repository.workingTree()
-            treeMessage = tree?.indexedIgnore == true ? "iCloud 文件未下载，暂用 Git 索引中的 .gitignore 规则" : nil
+            treeMessage = tree?.partial?.explanation
         } catch {
             tree = nil
             switch error {
+            case let error as GitWorktreeProbe.Failure:
+                treeMessage = "工作区未能核查 · \(error.reason)；未确认干净，不强制下载。"
             case GitRepository.ReadFailure.placeholder:
-                treeMessage = "工作区暂不可用 · .gitignore 尚未下载到本机"
+                treeMessage = "工作区未能核查 · 存在未物化文件，未确认干净。"
             case GitRepository.ReadFailure.timeout:
-                treeMessage = "工作区检查超时 · 请确认项目文件已下载到本机"
+                treeMessage = "工作区检查超时 · 未确认干净，不强制下载。"
             default:
-                treeMessage = "工作区读取失败 · 请检查仓库路径和访问权限"
+                treeMessage = "工作区读取失败 · 未确认干净；请检查仓库路径和访问权限。"
             }
         }
     }
@@ -297,10 +299,7 @@ struct GitHistoryView: View {
                         Text(tree.branch).lineLimit(1).truncationMode(.middle)
                             .font(.caption.monospaced()).foregroundStyle(.secondary)
                     }
-                    Text(tree.hasChanges
-                         ? "已暂存 \(tree.staged) · 未暂存 \(tree.unstaged) · 未跟踪 \(tree.untracked)"
-                         : "工作区干净")
-                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    GitWorktreeSummaryContent(tree: tree)
                 }
                 Spacer()
                 Label("查看文件", systemImage: "chevron.right")
@@ -548,16 +547,29 @@ private final class GitWorktreeModel: ObservableObject {
     @Published var diff: GitFileDiff?
     @Published var failed = false
 
-    func read() async {
+    func read(tree: GitWorktree) async {
         diff = nil
         failed = false
-        guard group != .untracked, let file else { return }
+        // In partial mode even selecting a known file must not open a
+        // worktree path, blob, attributes/filter, or cloud placeholder.
+        guard tree.partial == nil, group != .untracked, group != .metadata, let file else { return }
         do {
-            let result = try await GitRepository().worktreeDiff(for: file, group: group)
+            let result = try await GitRepository(directory: URL(fileURLWithPath: tree.repositoryPath, isDirectory: true))
+                .worktreeDiff(for: file, group: group)
             if !Task.isCancelled { diff = result }
         } catch {
             if !Task.isCancelled { failed = true }
         }
+    }
+}
+
+struct GitWorktreeSummaryContent: View {
+    let tree: GitWorktree
+    var body: some View {
+        Text(tree.summary)
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(tree.partial == nil ? Color.secondary : Color.orange)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -574,13 +586,18 @@ private struct GitWorktreeInspector: View {
                 Button("关闭") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             Text(tree.branch).font(.caption.monospaced()).foregroundStyle(.secondary)
+            if let partial = tree.partial {
+                Text(partial.explanation).font(.caption).foregroundStyle(.orange)
+                Text("部分核查仅显示可靠的索引/元数据结果；禁用差异预览，避免读取或下载占位文件。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             HStack(spacing: 6) {
-                ForEach(GitChangeGroup.allCases) { group in
+                ForEach(tree.groups) { group in
                     Button {
                         model.group = group
                         model.file = tree.files[group]?.first
                     } label: {
-                        Text("\(group.rawValue) \(tree.files[group]?.count ?? 0)")
+                        Text("\(group.rawValue) \(tree.countLabel(group))")
                             .font(.subheadline.monospacedDigit())
                     }
                     .buttonStyle(.bordered)
@@ -590,15 +607,16 @@ private struct GitWorktreeInspector: View {
                 }
             }
             GitChangesPanel(files: tree.files[model.group] ?? [], selection: $model.file, diff: model.diff,
-                            failed: model.failed, untracked: model.group == .untracked)
+                            failed: model.failed, untracked: model.group == .untracked,
+                            metadataOnly: tree.partial != nil)
         }
         .padding(20)
         .frame(width: 620)
         .onAppear {
-            model.group = [.unstaged, .staged, .untracked].first { !(tree.files[$0]?.isEmpty ?? true) } ?? .unstaged
+            model.group = [.unstaged, .staged, .metadata, .untracked].first { !(tree.files[$0]?.isEmpty ?? true) } ?? .unstaged
             model.file = tree.files[model.group]?.first
         }
-        .task(id: Selection(group: model.group, file: model.file)) { await model.read() }
+        .task(id: Selection(group: model.group, file: model.file)) { await model.read(tree: tree) }
     }
 
     private struct Selection: Equatable {
@@ -613,10 +631,12 @@ private struct GitChangesPanel: View {
     let diff: GitFileDiff?
     let failed: Bool
     let untracked: Bool
+    var metadataOnly = false
 
     var body: some View {
         if files.isEmpty {
-            ContentUnavailableView("没有文件", systemImage: "checkmark.circle")
+            ContentUnavailableView(metadataOnly ? "没有已确认的文件（部分核查）" : "没有文件",
+                                   systemImage: metadataOnly ? "questionmark.circle" : "checkmark.circle")
                 .frame(height: 150)
                 .frame(maxWidth: .infinity)
         } else {
@@ -660,7 +680,13 @@ private struct GitChangesPanel: View {
 
     private var diffPreview: some View {
         Group {
-            if untracked, let selection {
+            if metadataOnly {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let selection { Text(selection.path).font(.caption.monospaced()).textSelection(.enabled) }
+                    Text("部分核查：未打开文件正文，暂不显示差异。").font(.caption).foregroundStyle(.secondary)
+                    if let selection { Button("复制文件路径") { copyGitText(selection.path) } }
+                }.padding(10)
+            } else if untracked, let selection {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(selection.path).font(.caption.monospaced()).textSelection(.enabled)
                     Text("这个文件还没有 Git 版本。").font(.caption).foregroundStyle(.secondary)

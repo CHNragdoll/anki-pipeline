@@ -22,7 +22,7 @@ swiftc -swift-version 5 -target "$(uname -m)-apple-macos14.0" -Onone \
     "$source_dir/WebsiteView.swift" "$source_dir/AcquisitionView.swift" "$source_dir/ProjectMetrics.swift" "$source_dir/MetricsWorkflow.swift" "$source_dir/ProjectDashboard.swift" "$source_dir/AtlasEngineering.swift" "$source_dir/ForksView.swift" "$source_dir/main.swift" \
     "$source_dir/MetricsExport.swift" "$source_dir/MetricsExportView.swift" \
     "$source_dir/MetricsScheduler.swift" "$source_dir/MetricsSchedulerLaunchAgent.swift" "$source_dir/MetricsCollectionControls.swift" \
-    "$source_dir/GitHistory.swift" "$source_dir/GitAuthorAvatar.swift" "$source_dir/GitHistoryView.swift" \
+    "$source_dir/GitHistory.swift" "$source_dir/GitWorktreeProbe.swift" "$source_dir/GitWorktreeDiagnostics.swift" "$source_dir/GitAuthorAvatar.swift" "$source_dir/GitHistoryView.swift" \
     -o "$app/Contents/MacOS/StarRoster"
 swiftc -swift-version 5 -target "$(uname -m)-apple-macos14.0" -Onone \
     "$source_dir/MetricsScheduler.swift" "$source_dir/MetricsSchedulerLaunchAgent.swift" "$source_dir/MetricsSchedulerAgent.swift" \

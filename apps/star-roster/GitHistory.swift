@@ -57,21 +57,64 @@ enum GitChangeGroup: String, CaseIterable, Identifiable {
     case staged = "已暂存"
     case unstaged = "未暂存"
     case untracked = "未跟踪"
+    case metadata = "元数据候选"
     var id: Self { self }
+}
+
+struct GitWorktreePartial {
+    let tracked: Int
+    let physical: Int
+    let cloud: Int
+    let unavailable: Int
+    let stagedKnown: Bool
+    let reason: String
+    let ignoreAndUntrackedChecked: Bool
+    var fullStatusAttempted = false
+
+    var explanation: String {
+        var text = "部分核查 · \(reason)；索引跟踪 \(tracked) 个，云端占位 \(cloud) 个"
+        if unavailable > 0 { text += "，其他未能核查 \(unavailable) 个" }
+        text += fullStatusAttempted
+            ? "。全量状态未完成，仅保留索引及元数据结果；未跟踪及忽略规则未完整核查。"
+            : "。未读取工作树正文；其余本地文件仅核对元数据，未跟踪及忽略规则未核查。"
+        if !stagedKnown { text += " 已暂存状态未知。" }
+        return text
+    }
 }
 
 struct GitWorktree {
     let branch: String
-    let indexedIgnore: Bool
+    let repositoryPath: String
+    let partial: GitWorktreePartial?
     let files: [GitChangeGroup: [GitChangedFile]]
 
     var staged: Int { files[.staged]?.count ?? 0 }
     var unstaged: Int { files[.unstaged]?.count ?? 0 }
     var untracked: Int { files[.untracked]?.count ?? 0 }
+    var metadata: Int { files[.metadata]?.count ?? 0 }
     var hasChanges: Bool { staged + unstaged + untracked > 0 }
+    var summary: String {
+        if let partial {
+            let stagedLabel = partial.stagedKnown ? String(staged) : "未知"
+            return "部分核查 · 云端占位 \(partial.cloud) · 已暂存 \(stagedLabel) · 确认未暂存 \(unstaged) · 元数据候选 \(metadata) · 未跟踪 未核查"
+        }
+        return hasChanges ? "已暂存 \(staged) · 未暂存 \(unstaged) · 未跟踪 \(untracked)" : "工作区干净"
+    }
+    var groups: [GitChangeGroup] { partial == nil ? [.staged, .unstaged, .untracked] : [.staged, .unstaged, .metadata, .untracked] }
+    func countLabel(_ group: GitChangeGroup) -> String {
+        if let partial {
+            if group == .untracked || (group == .staged && !partial.stagedKnown) { return "未核查" }
+        }
+        return String(files[group]?.count ?? 0)
+    }
 
-    init(branch: String, status: Data, indexedIgnore: Bool = false) {
-        self.indexedIgnore = indexedIgnore
+    init(branch: String, files: [GitChangeGroup: [GitChangedFile]], repositoryPath: String, partial: GitWorktreePartial) {
+        self.branch = branch; self.files = files; self.repositoryPath = repositoryPath; self.partial = partial
+    }
+
+    init(branch: String, status: Data, repositoryPath: String) {
+        self.repositoryPath = repositoryPath
+        self.partial = nil
         self.branch = branch
         let fields = status.split(separator: 0)
         var files: [GitChangeGroup: [GitChangedFile]] = [:]
@@ -236,45 +279,11 @@ struct GitRepository {
 
     func workingTree() async throws -> GitWorktree {
         guard let directory else { throw GitCheckoutUnavailable() }
-        let branch = try string(["rev-parse", "--abbrev-ref", "HEAD"])
-        var info = stat()
-        if lstat(directory.appendingPathComponent(".gitignore").path, &info) == 0,
-           info.st_flags & UInt32(SF_DATALESS) != 0 {
-            return try indexedWorktree(branch: branch)
-        }
-        let status = try git(["status", "--porcelain=v1", "-z", "--untracked-files=normal"], timeout: 8)
-        return GitWorktree(branch: branch, status: status)
-    }
-
-    // Keep the cloud file intact. Avoid opening evicted files just because
-    // File Provider changed their ctime. This setting applies to one command.
-    func indexedWorktree(branch: String) throws -> GitWorktree {
-        guard let directory else { throw GitCheckoutUnavailable() }
-        let rules = try git(["show", ":.gitignore"], timeout: 8)
-        let fm = FileManager.default
-        let temp = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try fm.createDirectory(at: temp, withIntermediateDirectories: false,
-                               attributes: [.posixPermissions: 0o700])
-        defer { try? fm.removeItem(at: temp) }
-        let file = temp.appendingPathComponent("ignore")
-        try rules.write(to: file)
-        let common = ["-c", "core.trustctime=false"]
-        var status = try git(common + ["status", "--porcelain=v1", "-z", "--untracked-files=no"], timeout: 8)
-        var args = ["ls-files", "--others", "--directory", "--no-empty-directory", "-z"]
-        let global = (try? string(["config", "--path", "--get", "core.excludesFile"])) ??
-            ((ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"] ?? fm.homeDirectoryForCurrentUser
-                .appendingPathComponent(".config").path) + "/git/ignore")
-        let local = try string(["rev-parse", "--git-path", "info/exclude"])
-        for path in [global, local, file.path] where !path.isEmpty {
-            let url = URL(fileURLWithPath: path, relativeTo: directory)
-            if fm.fileExists(atPath: url.path) { args.append("--exclude-from=" + url.path) }
-        }
-        for path in try git(common + args, timeout: 8).split(separator: 0) {
-            status.append(contentsOf: "?? ".utf8)
-            status.append(contentsOf: path)
-            status.append(0)
-        }
-        return GitWorktree(branch: branch, status: status, indexedIgnore: true)
+        // The bound applies to the whole local inspection. Worktree scanning is
+        // explicitly off the main actor, and the probe never downloads placeholders.
+        return try await Task.detached(priority: .utility) {
+            try GitWorktreeProbe(root: directory).run()
+        }.value
     }
 
     private static func avatarID(email: String) -> Int64? {
@@ -333,14 +342,36 @@ struct GitRepository {
     }
 
     func worktreeDiff(for file: GitChangedFile, group: GitChangeGroup) async throws -> GitFileDiff {
-        try patch(group == .staged ? ["diff", "--cached"] : ["diff"], file: file)
+        guard group == .staged || group == .unstaged else { throw ReadFailure.placeholder }
+        guard let directory else { throw GitCheckoutUnavailable() }
+        // A formerly complete inspector may have become partial since it opened.
+        // Recheck the exact repository before permitting any worktree-content diff.
+        let checked = try await workingTree()
+        guard checked.partial == nil else { throw ReadFailure.placeholder }
+        guard checked.files[group]?.contains(file) == true else { return .init(lines: [], truncated: false) }
+        return try await Task.detached(priority: .utility) {
+            let paths = [file.oldPath, file.path].compactMap { $0 }
+            guard GitWorktreeProbe(root: directory).safeForDiff(paths: paths) else { throw ReadFailure.placeholder }
+            let repo = GitRepository(directory: directory)
+            return try repo.patch(["-c", "diff.autoRefreshIndex=false", "-c", "protocol.allow=never", "-c", "core.fsmonitor=false", "diff"] + (group == .staged ? ["--cached"] : []),
+                                  file: file, worktreeSafe: true)
+        }.value
     }
 
-    private func patch(_ arguments: [String], file: GitChangedFile) throws -> GitFileDiff {
+    private func patch(_ arguments: [String], file: GitChangedFile, worktreeSafe: Bool = false) throws -> GitFileDiff {
         let paths = [file.oldPath, file.path].compactMap { $0 }
         let patchArgs = ["--literal-pathspecs"] + arguments + ["--no-color", "--no-ext-diff", "--no-textconv"]
         let maxBytes = 512 * 1024
-        let raw = try git(patchArgs + ["--"] + paths, byteLimit: maxBytes)
+        var environment: [String: String]? = nil
+        if worktreeSafe {
+            var env = ProcessInfo.processInfo.environment
+            for key in ["GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+                        "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS"] { env.removeValue(forKey: key) }
+            env["GIT_OPTIONAL_LOCKS"] = "0"; env["GIT_NO_LAZY_FETCH"] = "1"; env["GIT_TERMINAL_PROMPT"] = "0"
+            environment = env
+        }
+        let raw = try git(patchArgs + ["--"] + paths, byteLimit: maxBytes, environment: environment,
+                          timeout: worktreeSafe ? 8 : 60)
         let lines = raw.isEmpty ? [] : String(decoding: raw, as: UTF8.self).components(separatedBy: "\n")
         return GitFileDiff(lines: Array(lines.prefix(1500)), truncated: raw.count > maxBytes || lines.count > 1500)
     }
@@ -366,8 +397,12 @@ struct GitRepository {
         let watchdog = DispatchWorkItem {
             if process.isRunning { process.terminate() }
         }
+        let kill = DispatchWorkItem {
+            if process.isRunning { Darwin.kill(process.processIdentifier, SIGKILL) }
+        }
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + .seconds(timeout), execute: watchdog)
-        defer { watchdog.cancel() }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + .seconds(timeout) + 0.3, execute: kill)
+        defer { watchdog.cancel(); kill.cancel() }
         let handle = output.fileHandleForReading
         let result: Data
         if let byteLimit {
@@ -387,7 +422,7 @@ struct GitRepository {
             result = handle.readDataToEndOfFile()
         }
         process.waitUntilExit()
-        if process.terminationReason == .uncaughtSignal && process.terminationStatus == SIGTERM {
+        if process.terminationReason == .uncaughtSignal && [SIGTERM, SIGKILL].contains(process.terminationStatus) {
             throw ReadFailure.timeout
         }
         guard process.terminationStatus == 0 else { throw GitFailure() }
