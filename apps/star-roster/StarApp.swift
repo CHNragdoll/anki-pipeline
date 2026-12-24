@@ -399,7 +399,7 @@ private struct RosterView: View {
                 }
                 .fixedSize()
                 .disabled(model.workflowActive || !model.collectionConfigured)
-                .help("运行 GitHub Actions 的 Project metrics，部署完成后自动刷新")
+                .help("立即发起新一轮采集：最新运行已完成才提交；执行中、排队或提交未知则核对并等待，不重复请求。完成后自动刷新。")
                 .accessibilityIdentifier("metrics-run-workflow")
             }
             Button { showingLog = true } label: {

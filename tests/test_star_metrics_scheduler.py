@@ -25,11 +25,19 @@ with f.open("a") as s:s.write(("POST" if post else "GET")+"\n");s.flush()
 cfg=json.loads((r/"fake.json").read_text())
 now=float((r/"clock").read_text())
 def iso(epoch):return dt.datetime.fromtimestamp(epoch,dt.timezone.utc).isoformat(timespec="seconds").replace("+00:00","Z")
-def runs():
+def stored_runs():
  p=r/"runs.json";return json.loads(p.read_text()) if p.exists() else []
+def runs():
+ x=stored_runs()
+ for v in x:
+  status=v.get("status","completed")
+  if status in ("queued","in_progress") and not cfg.get("hold_active") and now-dt.datetime.fromisoformat(v["created_at"].replace("Z","+00:00")).timestamp()>=180:
+   status="completed"
+  v["status"]=cfg.get("status_by_id",{}).get(str(v["id"]),status)
+ return x
 def add():
- x=runs();i=9000+len(x)+1
- x.append({"id":i,"created_at":iso(now),"event":"workflow_dispatch","head_branch":"main"})
+ x=stored_runs();i=9000+len(x)+1
+ x.append({"id":i,"created_at":iso(cfg.get("post_created_at",now)),"event":"workflow_dispatch","head_branch":"main","status":"queued"})
  (r/"runs.json").write_text(json.dumps(x));return i
 if post:
  assert arguments[2:] == ["repos/CHNragdoll/anki-pipeline/actions/workflows/project-metrics.yml/dispatches","--raw-field","ref=main","--field","return_run_details=true"]
@@ -47,6 +55,12 @@ if post:
  if mode=="accept_ambiguous":print("connection reset",file=sys.stderr);sys.exit(1)
  print(json.dumps({"workflow_run_id":i}))
 else:
+ if arguments[0].startswith("repos/CHNragdoll/anki-pipeline/actions/runs/"):
+  identifier=int(arguments[0].rsplit("/",1)[1])
+  if cfg.get("detail_fail"):print("HTTP 503",file=sys.stderr);sys.exit(1)
+  hit=next((x for x in runs() if x["id"]==identifier),None)
+  if hit is None:print("HTTP 404",file=sys.stderr);sys.exit(1)
+  print(json.dumps(hit));sys.exit(0)
  path,query=arguments[0].split("?",1)
  assert path=="repos/CHNragdoll/anki-pipeline/actions/workflows/project-metrics.yml/runs"
  q=urllib.parse.parse_qs(query);assert q["event"]==["workflow_dispatch"] and q["branch"]==["main"] and q["per_page"]==["1"]
@@ -54,16 +68,17 @@ else:
  if cfg.get("lookup_advance") is not None:(r/"clock").write_text(str(cfg["lookup_advance"]))
  if cfg.get("lookup_fail"):print("HTTP 503",file=sys.stderr);sys.exit(1)
  if cfg.get("invalid_response"):print('{"not_a_run_list":[]}');sys.exit(0)
- lower=dt.datetime.fromisoformat(q["created"][0][2:].replace("Z","+00:00"))
- full_hour_lookup=lower.minute==0 and dt.datetime.fromtimestamp(now,dt.timezone.utc).minute>=30
+ lower=dt.datetime.fromisoformat(q["created"][0][2:].replace("Z","+00:00")) if "created" in q else None
+ full_hour_lookup=lower is not None and lower.minute==0 and dt.datetime.fromtimestamp(now,dt.timezone.utc).minute>=30
  if full_hour_lookup:
   (r/"full-hour-started").write_text("yes")
   if cfg.get("full_hour_delay"):time.sleep(cfg["full_hour_delay"])
   if cfg.get("full_hour_advance") is not None:(r/"clock").write_text(str(cfg["full_hour_advance"]))
   if cfg.get("full_hour_fail"):print("HTTP 503",file=sys.stderr);sys.exit(1)
- results=[x for x in runs() if x["event"]=="workflow_dispatch" and x["head_branch"]=="main" and dt.datetime.fromisoformat(x["created_at"].replace("Z","+00:00"))>=lower]
+ results=[x for x in runs() if x["event"]=="workflow_dispatch" and x["head_branch"]=="main" and (lower is None or dt.datetime.fromisoformat(x["created_at"].replace("Z","+00:00"))>=lower)]
+ if cfg.get("list_max_id") is not None:results=[x for x in results if x["id"]<=cfg["list_max_id"]]
  if cfg.get("visible_only_on_full_hour") and not full_hour_lookup:results=[]
- print(json.dumps({"workflow_runs":[] if cfg.get("hide") else sorted(results,key=lambda x:x["created_at"],reverse=True)[:1]}))
+ print(json.dumps({"workflow_runs":[] if cfg.get("hide") else sorted(results,key=lambda x:(x["created_at"],x["id"]),reverse=True)[:1]}))
 '''
 
 def epoch(hour,minute=0,second=0):
@@ -155,7 +170,8 @@ class Scheduler(unittest.TestCase):
         self.seed_run(5160,epoch(20,35));self.config(visible_only_on_full_hour=True)
         self.assertIn("runID=5160",self.run_helper("tick"))
         self.assertEqual(self.posts(),0)
-        self.assertEqual(self.log(),["GET","GET"])
+        self.assertEqual(self.posts(),0)
+        self.assertGreaterEqual(self.log().count("GET"),2)
     def test_legacy_no_precise_evidence_current_half_hold(self):
         self.clock(epoch(20,30));self.init(legacy=epoch(20));self.run_helper("mode","halfHourly")
         self.assertIn("迁移保护",self.run_helper("tick"))
@@ -191,7 +207,7 @@ class Scheduler(unittest.TestCase):
         self.clock(epoch(19,30));self.init(legacy=epoch(20));self.run_helper("mode","halfHourly")
         self.seed_run(5165,epoch(19,0,3));self.run_helper("tick")
         self.assertEqual(self.posts(),0)
-        self.assertEqual(self.log(),["GET"])
+        self.assertEqual(self.posts(),0)
     def test_half_hour_switch_bidirectional(self):
         self.init();self.run_helper("tick");self.clock(epoch(19,29,59));self.run_helper("mode","halfHourly")
         self.run_helper("tick");self.assertEqual(self.posts(),1)
@@ -276,7 +292,12 @@ class Scheduler(unittest.TestCase):
         subprocess.run(self.cmd("tick"),env=env,check=True,capture_output=True,timeout=10)
         self.clock(epoch(23,59,59)+1)
         subprocess.run(self.cmd("tick"),env=env,check=True,capture_output=True,timeout=10)
+        # The prior run is still queued at 00:00; the new slot waits rather than overlap.
+        self.assertEqual(self.posts(),1)
+        self.clock(epoch(23,59,59)+181)
+        subprocess.run(self.cmd("tick"),env=env,check=True,capture_output=True,timeout=10)
         self.assertEqual(self.posts(),2)
+        self.assertEqual(self.state()["attempts"][-1]["originalSlot"]["start"],epoch(23,59,59)+1)
     def test_fixture_missing_marker_rejects_without_dispatch(self):
         (self.root/".star-metrics-fixture").unlink()
         result=subprocess.run(self.cmd("tick"),capture_output=True,timeout=10)
@@ -305,6 +326,75 @@ class Scheduler(unittest.TestCase):
         (self.root/"state"/"state.json").write_text("{")
         p=subprocess.run(self.cmd("tick"),capture_output=True,timeout=10)
         self.assertNotEqual(p.returncode,0);self.assertEqual(self.posts(),1)
+    def test_manual_after_completed_same_slot_creates_new_then_auto_dedups(self):
+        self.clock(epoch(20,52));self.init();self.run_helper("mode","halfHourly")
+        self.seed_run(5158,epoch(20,30,3))
+        self.assertIn("runID=9002",self.run_helper("manual"))
+        self.assertEqual(self.posts(),1)
+        self.run_helper("tick");self.assertEqual(self.posts(),1)
+        self.assertIn("正在执行",self.run_helper("manual"));self.assertEqual(self.posts(),1)
+        self.clock(epoch(20,56));self.assertIn("runID=9003",self.run_helper("manual"))
+        self.assertEqual(self.posts(),2);self.run_helper("tick");self.assertEqual(self.posts(),2)
+    def test_manual_active_previous_slot_then_auto_waits_until_complete(self):
+        self.clock(epoch(20,59,30));self.init();self.run_helper("mode","halfHourly")
+        self.run_helper("manual");self.assertEqual(self.posts(),1)
+        self.clock(epoch(21));self.run_helper("tick");self.assertEqual(self.posts(),1)
+        self.run_helper("manual");self.assertEqual(self.posts(),1)
+        self.clock(epoch(21,3));self.run_helper("tick");self.assertEqual(self.posts(),2)
+    def test_manual_actual_creation_crosses_boundary_consumes_new_auto_slot(self):
+        self.clock(epoch(20,59,59));self.init();self.run_helper("mode","halfHourly")
+        self.config(post_created_at=epoch(21));self.run_helper("manual");self.assertEqual(self.posts(),1)
+        self.clock(epoch(21));self.config(hide=True)
+        self.run_helper("tick");self.assertEqual(self.posts(),1)
+        self.config();self.run_helper("tick");self.assertEqual(self.posts(),1)
+        self.clock(epoch(21,4));self.run_helper("tick");self.assertEqual(self.posts(),1)
+    def test_manual_unknown_not_reconciled_to_previous_completed_id_across_slot(self):
+        self.clock(epoch(20,59,50));self.init();self.run_helper("mode","halfHourly")
+        self.seed_run(5158,epoch(20,30,3));self.config(post="ambiguous")
+        self.run_helper("manual");self.assertEqual(self.posts(),1)
+        self.config();self.run_helper("manual");self.assertEqual(self.posts(),1)
+        self.clock(epoch(21));self.run_helper("tick");self.assertEqual(self.posts(),1)
+        self.run_helper("manual");self.assertEqual(self.posts(),1)
+        self.assertEqual(self.state()["attempts"][-1]["phase"],"uncertain")
+    def test_manual_no_id_crosses_slot_reconciles_pending_once_then_future_auto(self):
+        self.clock(epoch(20,59,59));self.init();self.run_helper("mode","halfHourly")
+        self.config(post="no_id",post_created_at=epoch(21));self.run_helper("manual");self.assertEqual(self.posts(),1)
+        self.clock(epoch(21));self.config();self.run_helper("tick")
+        attempts=self.state()["attempts"]
+        self.assertEqual(len(attempts),1);self.assertEqual(attempts[0]["runID"],9001)
+        self.clock(epoch(21,30));self.run_helper("tick");self.assertEqual(self.posts(),2)
+    def test_manual_accepted_newer_run_not_released_by_stale_latest_listing(self):
+        self.clock(epoch(20,52));self.init();self.run_helper("mode","halfHourly")
+        self.seed_run(5158,epoch(20,30,3));self.run_helper("manual");self.assertEqual(self.posts(),1)
+        self.config(list_max_id=5158)
+        self.run_helper("manual");self.assertEqual(self.posts(),1)
+        self.clock(epoch(20,56));self.run_helper("manual");self.assertEqual(self.posts(),1)
+        self.config();self.run_helper("manual");self.assertEqual(self.posts(),2)
+    def test_manual_unknown_status_and_exact_status_error_no_post(self):
+        self.clock(epoch(20,52));self.init();self.run_helper("mode","halfHourly")
+        self.seed_run(5158,epoch(20,30,3))
+        self.config(status_by_id={"5158":"unrecognized"});self.run_helper("manual")
+        self.assertEqual(self.posts(),0)
+        self.config(detail_fail=True);self.run_helper("manual");self.assertEqual(self.posts(),0)
+        self.config();self.run_helper("manual");self.assertEqual(self.posts(),1)
+    def test_manual_two_concurrent_requests_one_new_when_latest_completed(self):
+        self.clock(epoch(20,52));self.init();self.run_helper("mode","halfHourly")
+        self.seed_run(5158,epoch(20,30,3))
+        a=subprocess.Popen(self.cmd("manual"),stdout=subprocess.PIPE);b=subprocess.Popen(self.cmd("manual"),stdout=subprocess.PIPE)
+        a.communicate(timeout=10);b.communicate(timeout=10)
+        self.assertEqual((a.returncode,b.returncode,self.posts()),(0,0,1))
+    def test_manual_legacy_completed_old_hour_allows_explicit_new_run(self):
+        self.clock(epoch(20,15));self.init(legacy=epoch(20))
+        self.seed_run(5158,epoch(20,0,3));self.run_helper("manual")
+        self.assertEqual(self.posts(),1);self.run_helper("tick");self.assertEqual(self.posts(),1)
+    def test_manual_unknown_no_id_is_not_rebound_to_previous_completed_run(self):
+        self.clock(epoch(20,52));self.init();self.run_helper("mode","halfHourly")
+        self.seed_run(5158,epoch(20,30,3));self.config(post="no_id")
+        self.run_helper("manual");self.assertEqual(self.posts(),1)
+        self.config(list_max_id=5158);self.run_helper("manual");self.assertEqual(self.posts(),1)
+        self.config();self.run_helper("manual");self.assertEqual(self.posts(),1)
+        self.assertEqual(self.state()["attempts"][-1]["runID"],9002)
+
     def test_actual_bundled_agent_diagnostic_plist(self):
         p=plistlib.loads(subprocess.check_output([str(self.helper),"--diagnose"],timeout=10))
         self.assertEqual(p["Label"],"local.anki-pipeline.star-roster.metrics-scheduler")

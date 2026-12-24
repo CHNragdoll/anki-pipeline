@@ -121,24 +121,47 @@ struct MetricsSchedulerRemote {
         let created_at: Date
         let event: String
         let head_branch: String
+        let status: String?
+        var running: Bool {
+            ["queued", "in_progress", "requested", "waiting", "pending"].contains(status ?? "")
+        }
+        var completed: Bool { status == "completed" }
     }
     private struct Page: Decodable { let workflow_runs: [Run] }
     private struct Accepted: Decodable { let workflow_run_id: Int64 }
 
-    func lookup(_ slot: MetricsSlot) throws -> Run? {
+    private func decodeList(_ slot: MetricsSlot?) throws -> Run? {
         var query = URLComponents()
         query.queryItems = [
             .init(name: "event", value: "workflow_dispatch"),
             .init(name: "branch", value: "main"),
             .init(name: "per_page", value: "1"),
-            .init(name: "created", value: ">=\(slot.date.ISO8601Format())"),
         ]
+        if let slot {
+            query.queryItems?.append(.init(name: "created", value: ">=\(slot.date.ISO8601Format())"))
+        }
         let data = try cli.api([Self.endpoint + "/runs?" + query.percentEncodedQuery!])
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         guard let page = try? decoder.decode(Page.self, from: data) else { throw MetricsSchedulerFailure.invalidResponse }
         guard let run = page.workflow_runs.first else { return nil }
-        guard run.id > 0, run.event == "workflow_dispatch", run.head_branch == "main", slot.contains(run.created_at)
+        guard run.id > 0, run.event == "workflow_dispatch", run.head_branch == "main",
+              slot.map({ $0.contains(run.created_at) }) ?? true
+        else { throw MetricsSchedulerFailure.invalidResponse }
+        return run
+    }
+
+    func lookup(_ slot: MetricsSlot) throws -> Run? { try decodeList(slot) }
+    func latestManual() throws -> Run? { try decodeList(nil) }
+
+    // The workflow listing is eventually consistent. Confirm the exact run's
+    // status by ID, and reject a response for a different event/branch/run.
+    func details(_ id: Int64) throws -> Run {
+        let data = try cli.api(["repos/CHNragdoll/anki-pipeline/actions/runs/\(id)"])
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let run = try? decoder.decode(Run.self, from: data), run.id == id,
+              run.event == "workflow_dispatch", run.head_branch == "main"
         else { throw MetricsSchedulerFailure.invalidResponse }
         return run
     }
@@ -166,6 +189,18 @@ struct MetricsSchedulerAttempt: Codable {
     var phase: Phase
     var runID: Int64?
     var detail: String
+    enum Origin: String, Codable { case manual, automatic }
+    // Optional fields preserve every existing persisted ledger entry.
+    var origin: Origin? = nil
+    var confirmedCreatedAt: Date? = nil
+
+    func covers(_ slot: MetricsSlot) -> Bool {
+        slot.contains(at) || confirmedCreatedAt.map { slot.contains($0) } == true
+    }
+
+    var unresolved: Bool {
+        runID == nil && [.pending, .uncertain, .accepted].contains(phase)
+    }
 }
 
 struct MetricsSchedulerState: Codable {
@@ -204,7 +239,7 @@ struct MetricsSchedulerStatus {
         guard hour.next == covered else { return nil }
         let half = MetricsCollectionMode.halfHourly.slot(at: date)
         if half.next == covered,
-           state.attempts.contains(where: { half.contains($0.at) && [.accepted, .observed].contains($0.phase) }) {
+           state.attempts.contains(where: { $0.covers(half) && [.accepted, .observed].contains($0.phase) }) {
             return nil
         }
         return covered
@@ -305,7 +340,8 @@ struct MetricsScheduler {
     // before any POST. The configuration lock covers actual submit, so an off confirmation
     // only returns after an already-in-flight submit has reached a durable outcome.
     func tick(manual: Bool = false) throws -> MetricsSchedulerOutcome {
-        try locked("dispatch.lock") {
+        let requestedAt = now()
+        return try locked("dispatch.lock") {
             guard let initial = try readSettings() else { return .init(runID: nil, message: "采集尚未配置。") }
             guard manual || initial.mode != .off else { return .init(runID: nil, message: "后台自动采集已关闭。") }
             let mode = initial.mode == .off ? initial.lastEnabledMode : initial.mode
@@ -322,7 +358,7 @@ struct MetricsScheduler {
                 if let last = state.lastCheck, state.lastCheckMode == mode,
                    mode.slot(at: last) != slot {
                     let previousSlot = mode.slot(at: last)
-                    if !state.attempts.contains(where: { previousSlot.contains($0.at) && [.accepted, .observed].contains($0.phase) }) {
+                    if !state.attempts.contains(where: { $0.covers(previousSlot) && [.accepted, .observed].contains($0.phase) }) {
                         state.log(at, "上一时间槽未确认本地采集；未伪造采集记录，GitHub 定时采集另计。")
                     }
                 }
@@ -333,44 +369,158 @@ struct MetricsScheduler {
                 try save(state, stateURL)
                 return .init(runID: id, message: message)
             }
-            let index = state.attempts.indices.reversed().first { slot.contains(state.attempts[$0].at) && state.attempts[$0].phase != .rejected }
-            if let i = index, let id = state.attempts[i].runID {
-                return try result("当前北京时间槽已有运行 ID \(id)。", id: id, log: manual)
+            let index = state.attempts.indices.reversed().first {
+                state.attempts[$0].covers(slot) && state.attempts[$0].phase != .rejected
             }
-            // Reconcile accepted-without-ID, pending (including a killed helper) and unknown POST.
-            // A successful but empty list never justifies another same-slot POST in those cases.
+            // Automatic ticks retain one submission per slot, including an
+            // intentional manual run. A deliberate manual request may start a
+            // new run only after fresh GitHub proof the latest run completed.
+            if !manual, let i = index, let id = state.attempts[i].runID {
+                return try result("当前北京时间槽已有运行 ID \(id)。", id: id, log: false)
+            }
+
+            func observe(_ run: MetricsSchedulerRemote.Run, attempt: Int? = nil) {
+                if let position = attempt ?? state.attempts.indices.first(where: { state.attempts[$0].runID == run.id }) {
+                    state.attempts[position].phase = .observed
+                    state.attempts[position].runID = run.id
+                    state.attempts[position].confirmedCreatedAt = run.created_at
+                    state.attempts[position].detail = "GitHub 运行记录核对成功。"
+                } else {
+                    state.attempts.append(.init(at: run.created_at, originalSlot: mode.slot(at: run.created_at),
+                                                phase: .observed, runID: run.id, detail: "GitHub 已有手动运行。",
+                                                confirmedCreatedAt: run.created_at))
+                }
+            }
+            func matchesNewAttempt(_ run: MetricsSchedulerRemote.Run, _ position: Int) -> Bool {
+                let intent = state.attempts[position]
+                // GitHub timestamps have whole-second precision. Crucially, the
+                // ID must be different from every earlier settled attempt.
+                return run.created_at.timeIntervalSince1970 >= floor(intent.at.timeIntervalSince1970)
+                    && !state.attempts.indices.contains { $0 != position && state.attempts[$0].runID == run.id }
+            }
+
+            // Current-slot history is mandatory; no POST follows a failed GET.
             let found: MetricsSchedulerRemote.Run?
             do { found = try remote.lookup(slot) }
             catch {
                 return try result("核对当前槽失败：\(error.localizedDescription)等待下次检查，不发送请求。")
             }
             guard slot.contains(now()) else { return try result("核对期间已跨入新时间槽；不补发旧槽。") }
-            if let found {
-                if let i = index {
-                    state.attempts[i].phase = .observed
-                    state.attempts[i].runID = found.id
-                    state.attempts[i].detail = "GitHub 运行记录核对成功。"
-                } else {
-                    state.attempts.append(.init(at: found.created_at, originalSlot: slot, phase: .observed, runID: found.id, detail: "GitHub 已有当前槽手动运行。"))
+
+            func protectedUnknown() -> Int? {
+                state.attempts.indices.reversed().first { position in
+                    let pending = state.attempts[position]
+                    return pending.unresolved && (pending.covers(slot) || pending.origin == .manual ||
+                                                   now().timeIntervalSince(pending.at) < 120)
                 }
-                return try result("当前槽已核对运行 ID \(found.id)。", id: found.id)
             }
-            if let i = index {
-                let phase = state.attempts[i].phase
-                return try result(phase == .accepted
-                    ? "GitHub 已接受当前槽请求，等待运行编号出现；不会重复提交。"
-                    : "当前槽此前提交结果未确认；只核对、不重发。")
+            // A possibly accepted request may have started in the prior slot
+            // but become visible in THIS one. Bind the distinct real ID directly
+            // to its intent BEFORE observe() can create a second ledger entry.
+            if let i = protectedUnknown(), let found {
+                if matchesNewAttempt(found, i) {
+                    observe(found, attempt: i)
+                    return try result("当前未确认请求已核对运行 ID \(found.id)，未重新提交。", id: found.id)
+                }
+                return try result("此前提交结果仍未确认；当前可见记录不是该次请求，只核对、不重发。")
             }
+            if let i = index, state.attempts[i].unresolved {
+                return try result("当前槽此前提交结果未确认；只核对、不重发。")
+            }
+            if let found {
+                observe(found)
+                if !manual {
+                    return try result("当前槽已核对运行 ID \(found.id)。", id: found.id)
+                }
+            }
+
+            // Across slot boundaries a previous active/manual unknown request
+            // must not be overlapped. This also fences a stale GitHub list after
+            // a locally accepted run. The exact status is read by run ID.
+            let latest: MetricsSchedulerRemote.Run?
+            do { latest = try remote.latestManual() }
+            catch {
+                return try result("无法核对最新采集运行：\(error.localizedDescription)尚未发送请求。")
+            }
+            guard slot.contains(now()) else { return try result("核对最新运行期间已跨入新时间槽；不补发旧槽。") }
+            var actualLatest: MetricsSchedulerRemote.Run?
+            if let latest {
+                do {
+                    let actual = try remote.details(latest.id)
+                    guard actual.created_at == latest.created_at, actual.created_at < slot.next
+                    else { throw MetricsSchedulerFailure.invalidResponse }
+                    actualLatest = actual
+                } catch {
+                    return try result("无法确认最新运行的准确状态；不发送请求。")
+                }
+                guard slot.contains(now()) else { return try result("核对运行状态期间已跨入新时间槽；不补发旧槽。") }
+            }
+
+            // A locally accepted newer ID can be absent from the latest list
+            // while GitHub indexes it. Query that exact ID, but never release
+            // merely because an older, visible run is completed.
+            let newestKnown = state.attempts.filter { $0.runID != nil }
+                .max { ($0.confirmedCreatedAt ?? $0.at) < ($1.confirmedCreatedAt ?? $1.at) }
+            if let known = newestKnown, let id = known.runID, id != actualLatest?.id {
+                let exact: MetricsSchedulerRemote.Run
+                do { exact = try remote.details(id) }
+                catch { return try result("本机已接受的较新运行状态尚未确认；不再提交。") }
+                guard slot.contains(now()) else { return try result("核对本机运行期间已跨入新时间槽；不补发旧槽。") }
+                observe(exact)
+                if exact.running { return try result("已有运行 ID \(id) 正在执行或排队，继续等待。", id: id) }
+                guard exact.completed, let actual = actualLatest, actual.created_at > exact.created_at else {
+                    return try result("GitHub 最新列表尚未覆盖本机已接受的运行；待核对一致后再采集。")
+                }
+            }
+
+            // Manual unknown attempts remain protected even after crossing
+            // a boundary; an automatic unknown immediately before the boundary
+            // is also fenced. An older automatic unknown does not prevent a
+            // distinct later automatic slot (still subject to the actual GET).
+            if let unresolved = protectedUnknown() {
+                guard let actual = actualLatest, matchesNewAttempt(actual, unresolved) else {
+                    return try result("此前提交结果仍未确认（可能跨槽）；只核对、不重发。")
+                }
+                observe(actual, attempt: unresolved)
+                if manual || slot.contains(actual.created_at) {
+                    return try result("此前未确认请求已核对运行 ID \(actual.id)，没有重新提交。", id: actual.id)
+                }
+            }
+
+            if let actual = actualLatest {
+                observe(actual)
+                if !manual && slot.contains(actual.created_at) {
+                    return try result("当前槽已有运行 ID \(actual.id)，自动采集不重复。", id: actual.id)
+                }
+                if actual.running {
+                    return try result("已有运行 ID \(actual.id) 正在执行或排队，等待完成后再采集。", id: actual.id)
+                }
+                guard actual.completed else {
+                    return try result("最新运行状态未知；尚未发送新请求。")
+                }
+                // If two manual calls were queued together, the earlier call
+                // already submitted a run after this click was made. Reuse it.
+                if manual, let prior = newestKnown, prior.origin == .manual, prior.at > requestedAt {
+                    return try result("此前手动请求已提交运行 ID \(actual.id)，本次不重复。", id: actual.id)
+                }
+            }
+
             if let covered = initial.legacyCoveredThrough, at < covered, slot.date < covered {
                 // The old marker covers an hour, not a particular submission minute. Never infer
                 // that its run was at :00. Only the exact latter half of that migrated hour can
                 // be released by fresh authoritative GitHub history. First-half/hourly, clocks
                 // that move backwards, absent/failed lookup, and unknown POST remain protected.
                 let legacyHour = MetricsCollectionMode.hourly.slot(at: at)
-                guard mode == .halfHourly, legacyHour.next == covered,
-                      slot.next == covered, slot.start == legacyHour.start + 1800 else {
-                    return try result("旧版已标记本小时提交，运行时间尚未核实；避免重复采集。")
-                }
+                if manual, let actual = actualLatest, actual.completed, legacyHour.contains(actual.created_at),
+                   legacyHour.next == covered {
+                    // This is an explicit new manual request, not an automatic
+                    // duplicate: the exact latest legacy-hour run has ended.
+                    state.log(now(), "已核实本迁移小时最新运行已完成，允许明确手动新采集。")
+                } else {
+                    guard mode == .halfHourly, legacyHour.next == covered,
+                          slot.next == covered, slot.start == legacyHour.start + 1800 else {
+                        return try result("旧版已标记本小时提交，运行时间尚未核实；避免重复采集。")
+                    }
                 // The current half-slot lookup above succeeded and was empty. Re-read the
                 // latest workflow_dispatch for the full legacy hour (filter and actual
                 // created_at are enforced by lookup). This also catches a current-half
@@ -387,20 +537,29 @@ struct MetricsScheduler {
                     return try result("旧版整小时最新运行仍未确认；当前半槽保持迁移保护，不重复提交。")
                 }
                 if slot.contains(latest.created_at) {
-                    state.attempts.append(.init(at: latest.created_at, originalSlot: slot, phase: .observed,
-                                                runID: latest.id, detail: "整小时复核发现当前半槽已有 GitHub 手动运行。"))
+                    observe(latest)
                     return try result("旧版整小时复核确认当前半槽已有运行 ID \(latest.id)。", id: latest.id)
                 }
                 guard latest.created_at < slot.date, legacyHour.contains(latest.created_at) else {
                     return try result("旧版运行实际时间与当前半槽无法确认；保持迁移保护，不发送请求。")
                 }
-                if !state.attempts.contains(where: { $0.runID == latest.id }) {
-                    state.attempts.append(.init(at: latest.created_at, originalSlot: legacyHour, phase: .observed,
-                                                runID: latest.id, detail: "GitHub 旧版运行实际创建在前半槽。"))
+                // A newly visible prior-slot run from the second lookup may be
+                // newer than the global list inspected above. Confirm it ended.
+                let completedLegacy: MetricsSchedulerRemote.Run
+                do {
+                    completedLegacy = try remote.details(latest.id)
+                    guard completedLegacy.created_at == latest.created_at else { throw MetricsSchedulerFailure.invalidResponse }
+                } catch { return try result("旧版运行结束状态无法确认；保持迁移保护，不发送请求。") }
+                guard slot.contains(now()) else { return try result("核对旧版运行状态期间已跨入新时间槽；不补发旧槽。") }
+                observe(completedLegacy)
+                guard completedLegacy.completed else {
+                    return try result("旧版前半槽运行尚未明确结束；当前半槽等待，不重复提交。",
+                                      id: completedLegacy.running ? completedLegacy.id : nil)
                 }
                 state.log(now(), "旧版整小时最新 GitHub 运行 ID \(latest.id) 确在前半槽；当前后半槽为空，允许独立采集。")
                 // Retain the legacy marker. Any further call must still pass the shared
                 // pending/accepted gate, and the settings/clock re-check immediately below.
+                }
             }
             if let lastRejected = state.attempts.last(where: { slot.contains($0.at) && $0.phase == .rejected }),
                now().timeIntervalSince(lastRejected.at) < 60 {
@@ -414,7 +573,8 @@ struct MetricsScheduler {
                     return try result("采集模式或时间槽已变化；没有发出请求。")
                 }
                 let started = now()
-                state.attempts.append(.init(at: started, originalSlot: slot, phase: .pending, detail: "已持久化提交意图。"))
+                state.attempts.append(.init(at: started, originalSlot: slot, phase: .pending, detail: "已持久化提交意图。",
+                                            origin: manual ? .manual : .automatic))
                 let i = state.attempts.count - 1
                 state.log(started, "开始\(manual ? "手动" : "后台")采集（北京时间槽 \(slot.date.ISO8601Format()) UTC）。")
                 try save(state, stateURL) // Crash after this line => pending, never blind retry.
