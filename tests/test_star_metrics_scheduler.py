@@ -55,7 +55,14 @@ else:
  if cfg.get("lookup_fail"):print("HTTP 503",file=sys.stderr);sys.exit(1)
  if cfg.get("invalid_response"):print('{"not_a_run_list":[]}');sys.exit(0)
  lower=dt.datetime.fromisoformat(q["created"][0][2:].replace("Z","+00:00"))
+ full_hour_lookup=lower.minute==0 and dt.datetime.fromtimestamp(now,dt.timezone.utc).minute>=30
+ if full_hour_lookup:
+  (r/"full-hour-started").write_text("yes")
+  if cfg.get("full_hour_delay"):time.sleep(cfg["full_hour_delay"])
+  if cfg.get("full_hour_advance") is not None:(r/"clock").write_text(str(cfg["full_hour_advance"]))
+  if cfg.get("full_hour_fail"):print("HTTP 503",file=sys.stderr);sys.exit(1)
  results=[x for x in runs() if x["event"]=="workflow_dispatch" and x["head_branch"]=="main" and dt.datetime.fromisoformat(x["created_at"].replace("Z","+00:00"))>=lower]
+ if cfg.get("visible_only_on_full_hour") and not full_hour_lookup:results=[]
  print(json.dumps({"workflow_runs":[] if cfg.get("hide") else sorted(results,key=lambda x:x["created_at"],reverse=True)[:1]}))
 '''
 
@@ -100,6 +107,11 @@ class Scheduler(unittest.TestCase):
         p=self.root/"calls";return p.read_text().splitlines() if p.exists() else []
     def posts(self):return self.log().count("POST")
     def state(self):return json.loads((self.root/"state"/"state.json").read_text())
+    def seed_run(self,identifier,created,event="workflow_dispatch"):
+        p=self.root/"runs.json";rows=json.loads(p.read_text()) if p.exists() else []
+        rows.append({"id":identifier,"event":event,"head_branch":"main",
+                     "created_at":dt.datetime.fromtimestamp(created,dt.timezone.utc).isoformat().replace("+00:00","Z")})
+        p.write_text(json.dumps(rows))
     def wait_marker(self,n,timeout=6):
         end=time.monotonic()+timeout
         while time.monotonic()<end:
@@ -120,6 +132,66 @@ class Scheduler(unittest.TestCase):
         self.run_helper("mode","halfHourly");self.clock(epoch(19,30));self.run_helper("tick")
         self.assertEqual(self.posts(),0)
         self.clock(epoch(20));self.run_helper("tick");self.assertEqual(self.posts(),1)
+    def test_legacy_exact_first_half_run_allows_new_latter_half_once(self):
+        self.clock(epoch(20,13));self.init(legacy=epoch(20))
+        self.seed_run(5158,epoch(20,0,3))
+        self.assertIn("runID=5158",self.run_helper("tick"))
+        self.run_helper("mode","halfHourly")
+        self.clock(epoch(20,29,59));self.run_helper("tick");self.assertEqual(self.posts(),0)
+        self.clock(epoch(20,30))
+        self.assertIn("runID=",self.run_helper("tick"))
+        self.run_helper("tick");self.run_helper("manual")
+        self.assertEqual(self.posts(),1)
+        self.assertIn("确在前半槽",self.run_helper("status"))
+        self.run_helper("mode","hourly");self.run_helper("tick")
+        self.assertEqual(self.posts(),1)
+    def test_legacy_actual_late_run_in_latter_half_not_duplicated(self):
+        self.clock(epoch(20,40));self.init(legacy=epoch(20));self.run_helper("mode","halfHourly")
+        self.seed_run(5159,epoch(20,35))
+        self.assertIn("runID=5159",self.run_helper("tick"))
+        self.assertEqual(self.posts(),0)
+    def test_legacy_late_run_appears_between_half_and_full_lookup(self):
+        self.clock(epoch(20,40));self.init(legacy=epoch(20));self.run_helper("mode","halfHourly")
+        self.seed_run(5160,epoch(20,35));self.config(visible_only_on_full_hour=True)
+        self.assertIn("runID=5160",self.run_helper("tick"))
+        self.assertEqual(self.posts(),0)
+        self.assertEqual(self.log(),["GET","GET"])
+    def test_legacy_no_precise_evidence_current_half_hold(self):
+        self.clock(epoch(20,30));self.init(legacy=epoch(20));self.run_helper("mode","halfHourly")
+        self.assertIn("迁移保护",self.run_helper("tick"))
+        self.run_helper("manual")
+        self.assertEqual(self.posts(),0)
+    def test_legacy_hour_lookup_fails_then_precise_evidence_allows_retry(self):
+        self.clock(epoch(20,30));self.init(legacy=epoch(20));self.run_helper("mode","halfHourly")
+        self.seed_run(5161,epoch(20,0,3));self.config(full_hour_fail=True)
+        self.assertIn("保持迁移保护",self.run_helper("tick"));self.assertEqual(self.posts(),0)
+        self.config();self.run_helper("tick")
+        self.assertEqual(self.posts(),1)
+    def test_legacy_two_processes_same_new_half_deduplicate(self):
+        self.clock(epoch(20,30));self.init(legacy=epoch(20));self.run_helper("mode","halfHourly")
+        self.seed_run(5162,epoch(20,0,3))
+        a=subprocess.Popen(self.cmd("tick"),stdout=subprocess.PIPE)
+        b=subprocess.Popen(self.cmd("manual"),stdout=subprocess.PIPE)
+        a.communicate(timeout=10);b.communicate(timeout=10)
+        self.assertEqual((a.returncode,b.returncode,self.posts()),(0,0,1))
+    def test_legacy_cross_slot_during_full_hour_lookup_never_posts_old_slot(self):
+        self.clock(epoch(20,59,59));self.init(legacy=epoch(20));self.run_helper("mode","halfHourly")
+        self.seed_run(5163,epoch(20,0,3));self.config(full_hour_advance=epoch(21))
+        self.assertIn("不补发旧槽",self.run_helper("tick"));self.assertEqual(self.posts(),0)
+        self.config();self.run_helper("tick");self.assertEqual(self.posts(),1)
+    def test_legacy_mode_changes_during_full_hour_lookup_no_post(self):
+        self.clock(epoch(20,30));self.init(legacy=epoch(20));self.run_helper("mode","halfHourly")
+        self.seed_run(5164,epoch(20,0,3));self.config(full_hour_delay=.6)
+        p=subprocess.Popen(self.cmd("tick"),stdout=subprocess.PIPE)
+        self.wait_marker("full-hour-started");self.run_helper("mode","hourly")
+        p.communicate(timeout=10)
+        self.assertEqual((p.returncode,self.posts()),(0,0))
+    def test_legacy_exact_hour_only_allows_its_latter_half(self):
+        # Clock rollback into a prior hour must not release the later legacy marker.
+        self.clock(epoch(19,30));self.init(legacy=epoch(20));self.run_helper("mode","halfHourly")
+        self.seed_run(5165,epoch(19,0,3));self.run_helper("tick")
+        self.assertEqual(self.posts(),0)
+        self.assertEqual(self.log(),["GET"])
     def test_half_hour_switch_bidirectional(self):
         self.init();self.run_helper("tick");self.clock(epoch(19,29,59));self.run_helper("mode","halfHourly")
         self.run_helper("tick");self.assertEqual(self.posts(),1)
@@ -256,6 +328,11 @@ class Scheduler(unittest.TestCase):
             self.assertEqual(raw[:8],b"\x89PNG\r\n\x1a\n")
             self.assertGreater(len(raw),10000)
         self.assertEqual(len({(self.root/r["nativeViewSnapshot"]).read_bytes() for r in rows}),3)
+        self.assertEqual(receipt["legacyProtectionUntilUTC"],"2026-12-24T12:00:00Z")
+        migration=(self.root/receipt["legacyProtectionSnapshot"]).read_bytes()
+        self.assertEqual(migration[:8],b"\x89PNG\r\n\x1a\n")
+        self.assertGreater(len(migration),10000)
+        self.assertNotEqual(migration,(self.root/"halfHourly.png").read_bytes())
         self.assertEqual(self.log(),[])
 
     @unittest.skipUnless(os.getenv("STAR_METRICS_TEST_LAUNCHD")=="1","Opt-in isolated launchd smoke, no real app/credentials")

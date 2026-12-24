@@ -69,6 +69,7 @@ private final class RosterModel: ObservableObject {
     @Published private(set) var collectionAgentHealthy = false
     @Published private(set) var collectionAgentStatus = "正在读取后台采集设置…"
     @Published private(set) var collectionLastCheck: Date?
+    @Published private(set) var collectionMigrationUntil: Date?
     @Published private(set) var collectionEvents: [MetricsSchedulerState.Entry] = []
     private var observingScheduler = false
     private var lastFollowedSchedulerRun: Int64?
@@ -76,7 +77,9 @@ private final class RosterModel: ObservableObject {
     private func updateSchedulerStatus(_ status: MetricsSchedulerStatus?) {
         guard let status else { return }
         collectionMode = status.settings.mode
-        nextCollection = status.settings.mode == .off ? nil : status.settings.mode.slot(at: .now).next
+        let date = Date.now
+        nextCollection = status.settings.mode == .off ? nil : status.settings.mode.slot(at: date).next
+        collectionMigrationUntil = status.legacyHalfHourProtection(at: date)
         collectionLastCheck = status.state.lastCheck
         collectionEvents = status.state.events
         if let runID = status.latestRunID {
@@ -297,7 +300,11 @@ private struct RosterView: View {
     private var collectionHelp: String {
         let information = "北京时间 :00 或 :00/:30。登录后由后台任务采集，退出 App 或关闭窗口仍有效。休眠唤醒只核对当前槽，关机不采。"
         guard let next = model.nextCollection else { return information }
-        return "\(information) 下次槽：\(next.formatted(MetricsTimeZone.beijing.clock))。"
+        let base = "\(information) 下次槽：\(next.formatted(MetricsTimeZone.beijing.clock))。"
+        if let covered = model.collectionMigrationUntil {
+            return "\(base) 旧版迁移保护至 \(covered.formatted(MetricsTimeZone.beijing.clock))，半点先核对旧运行实际时间，若证实前半槽已采且当前半槽为空才提交。"
+        }
+        return base
     }
 
     private var clock: Date.VerbatimFormatStyle { timeZone.clock }
@@ -313,6 +320,7 @@ private struct RosterView: View {
                 MetricsCollectionStatusStrip(status: model.collectionAgentStatus,
                     configured: model.collectionConfigured, healthy: model.collectionAgentHealthy,
                     changing: model.collectionChanging, next: model.nextCollection, last: model.collectionLastCheck,
+                    migrationUntil: model.collectionMigrationUntil,
                     retry: { Task { await model.changeCollectionMode(model.collectionMode) } })
                 if let status = model.workflowStatus {
                     workflowNotice(status)

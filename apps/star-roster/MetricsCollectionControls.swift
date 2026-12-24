@@ -27,23 +27,31 @@ struct MetricsCollectionStatusStrip: View {
     let changing: Bool
     let next: Date?
     let last: Date?
+    var migrationUntil: Date? = nil
     let retry: () -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "clock.arrow.circlepath")
-            Text(status)
-            if changing { ProgressView().controlSize(.small) }
-            if configured && !changing && !healthy {
-                Button("重试后台", action: retry)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Image(systemName: "clock.arrow.circlepath")
+                Text(status)
+                if changing { ProgressView().controlSize(.small) }
+                if configured && !changing && !healthy {
+                    Button("重试后台", action: retry)
+                }
+                if let next {
+                    Text("下次槽 \(next.formatted(MetricsTimeZone.beijing.clock)) 北京时间")
+                }
+                if let last {
+                    Text("最近核对 \(last.formatted(MetricsTimeZone.beijing.clock))")
+                }
+                Spacer()
             }
-            if let next {
-                Text("下次槽 \(next.formatted(MetricsTimeZone.beijing.clock)) 北京时间")
+            if let migrationUntil {
+                Text("旧版迁移保护至 \(migrationUntil.formatted(MetricsTimeZone.beijing.clock)) 北京时间：半点先核对旧运行实际时间；证实前半槽已采且当前半槽为空才提交，证据不足不重发。")
+                    .lineLimit(2)
+                    .accessibilityIdentifier("metrics-legacy-migration-protection")
             }
-            if let last {
-                Text("最近核对 \(last.formatted(MetricsTimeZone.beijing.clock))")
-            }
-            Spacer()
         }
         .font(.caption)
         .foregroundStyle(.secondary)
@@ -82,10 +90,11 @@ enum MetricsSchedulerUIFixture {
                     .padding(.horizontal, 24)
                 MetricsCollectionStatusStrip(status: model.mode == .off ? "后台自动采集已关闭。" : "用户后台任务已登记；退出 App 后仍可采集（隔离验证）",
                     configured: true, healthy: true, changing: false,
-                    next: model.mode == .off ? nil : model.mode.slot(at: at).next, last: at, retry: {})
+                    next: model.mode == .off ? nil : model.mode.slot(at: at).next, last: at,
+                    migrationUntil: (try? model.scheduler.status())?.legacyHalfHourProtection(at: at), retry: {})
             }
             .padding(.vertical, 16)
-            .frame(width: 720, height: 160, alignment: .topLeading)
+            .frame(width: 720, height: (try? model.scheduler.status())?.legacyHalfHourProtection(at: at) == nil ? 160 : 190, alignment: .topLeading)
             .background(Color(nsColor: .windowBackgroundColor))
         }
     }
@@ -105,11 +114,9 @@ enum MetricsSchedulerUIFixture {
         var rows: [[String: String]] = []
         // Real AppKit hosted controls, actual separate settings files, snapshots for three modes.
         // The programmatic model choice uses the same selection handler as the live picker.
-        for mode in [MetricsCollectionMode.hourly, .halfHourly, .off] {
-            try model.choose(mode)
-            guard try scheduler.status()?.settings.mode == mode else { throw MetricsSchedulerFailure.storage }
+        func capture(_ model: Model, name: String, height: CGFloat = 160) throws {
             let hosting = NSHostingView(rootView: FixtureView(model: model, at: now))
-            hosting.frame = CGRect(x: 0, y: 0, width: 720, height: 160)
+            hosting.frame = CGRect(x: 0, y: 0, width: 720, height: height)
             let window = NSWindow(contentRect: hosting.frame, styleMask: [.borderless], backing: .buffered, defer: false)
             window.contentView = hosting
             hosting.needsLayout = true
@@ -118,13 +125,32 @@ enum MetricsSchedulerUIFixture {
             guard let bitmap = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else { throw MetricsSchedulerFailure.storage }
             hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
             guard let png = bitmap.representation(using: .png, properties: [:]) else { throw MetricsSchedulerFailure.storage }
-            let name = mode.rawValue + ".png"
             try png.write(to: root.appendingPathComponent(name), options: .atomic)
-            rows.append(["mode": mode.rawValue, "label": mode.label, "nextBeijingSlotUTC": mode == .off ? "" : mode.slot(at: now).next.ISO8601Format(), "nativeViewSnapshot": name])
             window.close()
         }
+        for mode in [MetricsCollectionMode.hourly, .halfHourly, .off] {
+            try model.choose(mode)
+            guard try scheduler.status()?.settings.mode == mode else { throw MetricsSchedulerFailure.storage }
+            let name = mode.rawValue + ".png"
+            try capture(model, name: name)
+            rows.append(["mode": mode.rawValue, "label": mode.label, "nextBeijingSlotUTC": mode == .off ? "" : mode.slot(at: now).next.ISO8601Format(), "nativeViewSnapshot": name])
+        }
+        // Exercise the exact same live migration notice using another real isolated
+        // settings file (no gh executable, no network, no user settings).
+        let migrated = MetricsScheduler(root: root.appendingPathComponent("migration-state"),
+                                        cli: .init(executable: nil), now: { now })
+        let oldHour = MetricsCollectionMode.hourly.slot(at: now)
+        let legacy = try migrated.initialize(legacyEnabled: true, legacyHour: oldHour.date)
+        let migrationModel = Model(scheduler: migrated, initial: legacy.mode)
+        try migrationModel.choose(.halfHourly)
+        guard let until = try migrated.status()?.legacyHalfHourProtection(at: now),
+              until == oldHour.next else { throw MetricsSchedulerFailure.storage }
+        let migrationName = "legacy-half-hour-protection.png"
+        try capture(migrationModel, name: migrationName, height: 190)
         let result = try JSONSerialization.data(withJSONObject: ["fixture": true, "productionAccess": false,
-            "nativeAppKitHostedViews": rows, "actualSettingsModePersisted": true, "noGH": true], options: [.prettyPrinted, .sortedKeys])
+            "nativeAppKitHostedViews": rows, "actualSettingsModePersisted": true, "noGH": true,
+            "legacyProtectionUntilUTC": until.ISO8601Format(), "legacyProtectionSnapshot": migrationName],
+            options: [.prettyPrinted, .sortedKeys])
         try result.write(to: root.appendingPathComponent("ui-receipt.json"), options: .atomic)
         print(String(decoding: result, as: UTF8.self))
     }

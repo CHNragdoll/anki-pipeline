@@ -43,7 +43,7 @@ Star 名单及加密的 Fork 快照需要 GPG 和维护者已有的解密文件 
 
 后台 helper 与「立即采集」共享本机跨进程锁和持久时间槽记录。每次先核对 GitHub 当前槽的手动运行（不把远端 schedule 当作手动运行）；已接受、尚未返回运行 ID 或结果不明确均只核对、不重复提交。明确拒绝可在当前槽内稍后重新核对再重试。关闭会停止自动提交、卸载自己的 LaunchAgent，手动入口仍可用且共享相同去重门；已送达 GitHub 的请求不会被取消。
 
-后台状态与最近核对时间显示在项目数据页；日志面板含独立、限长的后台日志。用户级任务名 `local.anki-pipeline.star-roster.metrics-scheduler`，设置与运行记录位于 `~/Library/Application Support/Star Roster/MetricsScheduler`。诊断可使用 `launchctl print gui/$(id -u)/local.anki-pipeline.star-roster.metrics-scheduler` 或 Console 的 `local.anki-pipeline.star-roster` / `Metrics scheduler`。后台继续使用本机已登录 GitHub CLI（gh），不读取或写入任何 token；未登录、网络不可用时会记录并等待下次核对。升级前应退出旧版 App 并保留已签名旧应用备份，避免旧版进程与新 helper 并行（旧版不遵循新共享锁）。若旧版仅记录了已提交小时、不能确定具体分钟，迁移期间保守去重该旧小时（即使切换半小时）；下一小时按新设置正常运行。“已接受”仅指 GitHub 收到请求，不表示工作流最终采集或部署成功；最终结论通过 App 运行记录查看。回退旧版前，先在新版选择关闭以卸载其后台任务，再退出新版并恢复旧应用备份。
+后台状态与最近核对时间显示在项目数据页；日志面板含独立、限长的后台日志。用户级任务名 `local.anki-pipeline.star-roster.metrics-scheduler`，设置与运行记录位于 `~/Library/Application Support/Star Roster/MetricsScheduler`。诊断可使用 `launchctl print gui/$(id -u)/local.anki-pipeline.star-roster.metrics-scheduler` 或 Console 的 `local.anki-pipeline.star-roster` / `Metrics scheduler`。后台继续使用本机已登录 GitHub CLI（gh），不读取或写入任何 token；未登录、网络不可用时会记录并等待下次核对。升级前应退出旧版 App 并保留已签名旧应用备份，避免旧版进程与新 helper 并行（旧版不遵循新共享锁）。若旧版仅记录了已提交小时、不能确定具体分钟，迁移期前半槽仍受保护；若切换半小时，后半槽先核对当前槽及旧整小时最新 GitHub 手动运行的实际创建时间，只有确证最新运行在前半槽且当前半槽为空才独立采集。若运行在当前半槽则登记已有运行，查询失败或暂无可信证据仍保守不重发，界面明确显示迁移保护。下一小时按新设置正常运行。“已接受”仅指 GitHub 收到请求，不表示工作流最终采集或部署成功；最终结论通过 App 运行记录查看。回退旧版前，先在新版选择关闭以卸载其后台任务，再退出新版并恢复旧应用备份。
 
 开发回归（只用 fake gh 与合成北京时间，不访问真实远端）：
 

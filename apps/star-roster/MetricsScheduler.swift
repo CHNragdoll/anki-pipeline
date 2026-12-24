@@ -194,6 +194,21 @@ struct MetricsSchedulerStatus {
         state.attempts.filter { $0.runID != nil && ($0.phase == .accepted || $0.phase == .observed) }
             .max(by: { $0.at < $1.at })?.runID
     }
+
+    // An old hour marker has no submission minute. Before its latter half is
+    // reconciled, the next half-hour is a check boundary, not a guaranteed POST.
+    func legacyHalfHourProtection(at date: Date) -> Date? {
+        guard settings.mode == .halfHourly, let covered = settings.legacyCoveredThrough,
+              date < covered else { return nil }
+        let hour = MetricsCollectionMode.hourly.slot(at: date)
+        guard hour.next == covered else { return nil }
+        let half = MetricsCollectionMode.halfHourly.slot(at: date)
+        if half.next == covered,
+           state.attempts.contains(where: { half.contains($0.at) && [.accepted, .observed].contains($0.phase) }) {
+            return nil
+        }
+        return covered
+    }
 }
 
 struct MetricsSchedulerOutcome {
@@ -347,9 +362,45 @@ struct MetricsScheduler {
                     : "当前槽此前提交结果未确认；只核对、不重发。")
             }
             if let covered = initial.legacyCoveredThrough, at < covered, slot.date < covered {
-                // Old App stored the hour, not the actual submission minute. Conservatively suppress
-                // that legacy hour (including a half-hour switch) unless GitHub proved a run above.
-                return try result("旧版已标记本小时提交，运行记录暂未出现；避免重复采集。")
+                // The old marker covers an hour, not a particular submission minute. Never infer
+                // that its run was at :00. Only the exact latter half of that migrated hour can
+                // be released by fresh authoritative GitHub history. First-half/hourly, clocks
+                // that move backwards, absent/failed lookup, and unknown POST remain protected.
+                let legacyHour = MetricsCollectionMode.hourly.slot(at: at)
+                guard mode == .halfHourly, legacyHour.next == covered,
+                      slot.next == covered, slot.start == legacyHour.start + 1800 else {
+                    return try result("旧版已标记本小时提交，运行时间尚未核实；避免重复采集。")
+                }
+                // The current half-slot lookup above succeeded and was empty. Re-read the
+                // latest workflow_dispatch for the full legacy hour (filter and actual
+                // created_at are enforced by lookup). This also catches a current-half
+                // run that became visible between the two GETs.
+                let latest: MetricsSchedulerRemote.Run?
+                do { latest = try remote.lookup(legacyHour) }
+                catch {
+                    return try result("核对旧版整小时运行时间失败：\(error.localizedDescription)保持迁移保护，不发送请求。")
+                }
+                guard slot.contains(now()) else {
+                    return try result("核对旧版运行期间已跨入新时间槽；不补发旧槽。")
+                }
+                guard let latest else {
+                    return try result("旧版整小时最新运行仍未确认；当前半槽保持迁移保护，不重复提交。")
+                }
+                if slot.contains(latest.created_at) {
+                    state.attempts.append(.init(at: latest.created_at, originalSlot: slot, phase: .observed,
+                                                runID: latest.id, detail: "整小时复核发现当前半槽已有 GitHub 手动运行。"))
+                    return try result("旧版整小时复核确认当前半槽已有运行 ID \(latest.id)。", id: latest.id)
+                }
+                guard latest.created_at < slot.date, legacyHour.contains(latest.created_at) else {
+                    return try result("旧版运行实际时间与当前半槽无法确认；保持迁移保护，不发送请求。")
+                }
+                if !state.attempts.contains(where: { $0.runID == latest.id }) {
+                    state.attempts.append(.init(at: latest.created_at, originalSlot: legacyHour, phase: .observed,
+                                                runID: latest.id, detail: "GitHub 旧版运行实际创建在前半槽。"))
+                }
+                state.log(now(), "旧版整小时最新 GitHub 运行 ID \(latest.id) 确在前半槽；当前后半槽为空，允许独立采集。")
+                // Retain the legacy marker. Any further call must still pass the shared
+                // pending/accepted gate, and the settings/clock re-check immediately below.
             }
             if let lastRejected = state.attempts.last(where: { slot.contains($0.at) && $0.phase == .rejected }),
                now().timeIntervalSince(lastRejected.at) < 60 {
@@ -358,6 +409,7 @@ struct MetricsScheduler {
             return try locked("settings.lock") {
                 guard let current = try readSettings(), manual || current.mode != .off,
                       (current.mode == .off ? current.lastEnabledMode : current.mode) == mode,
+                      current.legacyCoveredThrough == initial.legacyCoveredThrough,
                       slot.contains(now()) else {
                     return try result("采集模式或时间槽已变化；没有发出请求。")
                 }
