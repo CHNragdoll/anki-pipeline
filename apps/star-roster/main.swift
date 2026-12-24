@@ -2,7 +2,16 @@ import Darwin
 import Foundation
 import SwiftUI
 
-if CommandLine.arguments.dropFirst().first == "--verify" {
+if CommandLine.arguments.dropFirst().first == "--metrics-ui-fixture" {
+    guard CommandLine.arguments.count == 3 else { exit(64) }
+    do {
+        try MainActor.assumeIsolated { try MetricsSchedulerUIFixture.run(CommandLine.arguments[2]) }
+        exit(EXIT_SUCCESS)
+    } catch {
+        print("Isolated scheduler UI verification failed: \(error.localizedDescription)")
+        exit(EXIT_FAILURE)
+    }
+} else if CommandLine.arguments.dropFirst().first == "--verify" {
     Task {
         do {
             let roster = try await Archive().load()

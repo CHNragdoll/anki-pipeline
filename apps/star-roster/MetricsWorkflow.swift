@@ -209,77 +209,8 @@ struct MetricsWorkflow {
         }
     }
 
-    private struct DispatchResponse: Decodable {
-        let workflowRunID: Int64
-
-        enum CodingKeys: String, CodingKey {
-            case workflowRunID = "workflow_run_id"
-        }
-    }
-
-    static func dispatch(onRecovery: @MainActor (RequestError) -> Void) async throws -> Int64 {
-        let startedAt = Date.now
-        for delay in [5, 20, 0] {
-            try Task.checkCancellation()
-            do {
-                return try await submit()
-            } catch let error as RequestError {
-                logger.error("Dispatch failed: \(error.localizedDescription, privacy: .public)")
-                if case .noRunID = error {
-                    await onRecovery(error)
-                    // GitHub accepted the POST. Only look it up, even if it takes time to appear.
-                    for lookupDelay in [2, 5, 15] {
-                        try await Task.sleep(for: .seconds(lookupDelay))
-                        if let run = try? await latestManualRun(since: startedAt) { return run }
-                    }
-                    throw error
-                }
-                guard error.isTransient else { throw error }
-                await onRecovery(error)
-                try await Task.sleep(for: .seconds(delay == 0 ? 5 : delay))
-                // A timed-out POST may still have succeeded. Require a successful lookup
-                // before sending another POST.
-                if let run = try await reconcileDispatch(since: startedAt, submission: error) {
-                    return run
-                }
-                if delay == 0 { throw error }
-            }
-        }
-        preconditionFailure("Dispatch retry loop exhausted")
-    }
-
-    private static func reconcileDispatch(since: Date, submission: RequestError) async throws -> Int64? {
-        do {
-            return try await latestManualRun(since: since)
-        } catch {
-            try await Task.sleep(for: .seconds(15))
-            do {
-                return try await latestManualRun(since: since)
-            } catch {
-                try Task.checkCancellation()
-                throw DispatchUnconfirmed(submission: submission, lookup: error)
-            }
-        }
-    }
-
-    private struct DispatchUnconfirmed: LocalizedError {
-        let submission: RequestError
-        let lookup: Error
-        var errorDescription: String? {
-            "\(submission.localizedDescription)无法核对运行记录（\(lookup.localizedDescription)），已停止重试。"
-        }
-    }
-
-    private static func submit() async throws -> Int64 {
-        let data = try await request([
-            "--method", "POST", "repos/\(repository)/actions/workflows/\(workflow)/dispatches",
-            "--raw-field", "ref=main", "--field", "return_run_details=true",
-        ])
-        guard let response = try? JSONDecoder().decode(DispatchResponse.self, from: data),
-              response.workflowRunID > 0 else { throw RequestError.noRunID }
-        return response.workflowRunID
-    }
-
+    // All dispatches now go through MetricsScheduler's persistent interprocess slot gate.
+    // This workflow client is read-only: status, result, export, and history.
     static func latestManualRun(since: Date? = nil) async throws -> Int64? {
         var components = URLComponents()
         components.queryItems = [

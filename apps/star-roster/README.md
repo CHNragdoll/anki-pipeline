@@ -39,7 +39,20 @@ Star 名单及加密的 Fork 快照需要 GPG 和维护者已有的解密文件 
 
 「项目数据」按分析、流量与下载、Star 与仓库分为三组 13 个模块。运营图谱含六组 47 个图表；模型页提供 Star 日内、今日下载及未来 7 天预测（可选择下载栏目）。预测模块与图谱使用 App 内置的 JavaScript 资源，缺采日不填零。
 
-「整点采集」仅在 App 运行期间按北京时间整点调度，错过整点时检查本小时的手动运行记录再补采；请求结果不明确时先核对运行记录，避免盲目重发。若已有独立定时采集器，可关闭该开关，避免并行调度。整点开关和现有凭据均保存在本机，不随源码发布。
+「自动采集」可选择 **关闭 / 每小时整点 / 每半小时**，固定北京时间 :00 或 :00/:30，与图表显示时区无关。升级时保留原整点开关（原关闭仍关闭，原开启仍整点）。首次打开新版会登记当前 macOS 登录用户的 LaunchAgent；退出 App 或关闭窗口后仍可采集。睡眠时不承诺整点执行，唤醒后只核对并补当前时间槽，不补造已错过的历史；关机或注销时不会采集。GitHub 原 :23 定时任务仍独立运行不变。
+
+后台 helper 与「立即采集」共享本机跨进程锁和持久时间槽记录。每次先核对 GitHub 当前槽的手动运行（不把远端 schedule 当作手动运行）；已接受、尚未返回运行 ID 或结果不明确均只核对、不重复提交。明确拒绝可在当前槽内稍后重新核对再重试。关闭会停止自动提交、卸载自己的 LaunchAgent，手动入口仍可用且共享相同去重门；已送达 GitHub 的请求不会被取消。
+
+后台状态与最近核对时间显示在项目数据页；日志面板含独立、限长的后台日志。用户级任务名 `local.anki-pipeline.star-roster.metrics-scheduler`，设置与运行记录位于 `~/Library/Application Support/Star Roster/MetricsScheduler`。诊断可使用 `launchctl print gui/$(id -u)/local.anki-pipeline.star-roster.metrics-scheduler` 或 Console 的 `local.anki-pipeline.star-roster` / `Metrics scheduler`。后台继续使用本机已登录 GitHub CLI（gh），不读取或写入任何 token；未登录、网络不可用时会记录并等待下次核对。升级前应退出旧版 App 并保留已签名旧应用备份，避免旧版进程与新 helper 并行（旧版不遵循新共享锁）。若旧版仅记录了已提交小时、不能确定具体分钟，迁移期间保守去重该旧小时（即使切换半小时）；下一小时按新设置正常运行。“已接受”仅指 GitHub 收到请求，不表示工作流最终采集或部署成功；最终结论通过 App 运行记录查看。回退旧版前，先在新版选择关闭以卸载其后台任务，再退出新版并恢复旧应用备份。
+
+开发回归（只用 fake gh 与合成北京时间，不访问真实远端）：
+
+```sh
+python3 tests/test_star_metrics_scheduler.py -v
+# 仅在测试用户会话，额外用唯一临时 label 实测 launchd；测试后卸载。
+STAR_METRICS_TEST_LAUNCHD=1 python3 tests/test_star_metrics_scheduler.py -v
+```
+
 
 「Git 记录」的工作区检查独立于提交历史。工作区或远端同步超时时保留可读的历史并显示状态；iCloud 尚未下载的 .gitignore 可以使用 Git 索引中的规则，避免以空的工作区误判。
 

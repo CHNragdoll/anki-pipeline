@@ -144,7 +144,7 @@ flowchart LR
   subgraph metrics[项目数据与首页展示]
     direction LR
     MetricsAPI["GitHub 官方数据<br/>Releases / Traffic / Stars / Forks / Languages"]
-    MetricsJob["每小时定时或手动采集<br/>project-metrics.yml"]
+    MetricsJob["GitHub 独立 :23 定时／手动采集<br/>project-metrics.yml"]
     MetricsCollect["PDF／APKG 资产去重与书籍范围读取<br/>project_metrics.py"]
     MetricsLists["完整 Star／Fork 名单与差分<br/>逐次加密归档"]
     MetricsHistory["逐日归档与公开运行快照<br/>project-metrics / history.json / snapshot.json"]
@@ -155,6 +155,8 @@ flowchart LR
     MetricsPages["GitHub Pages 官网与 /analystic/<br/>同批 artifact / OIDC 部署"]
     MetricsLocalGit["本地 Git 检出<br/>提交图、分支与差异"]
     MetricsMac["Star 记录 macOS App<br/>官网访问／项目数据／下载栏目／Star／Fork／Git 历史"]
+    MetricsLocalScheduler["登录用户 launchd 后台任务<br/>北京时间 :00 或 :00／:30；退出 App 仍运行"]
+    MetricsSlotGate["本机共享持久时间槽门禁<br/>跨进程锁／先核对／未知不重发"]
     MetricsSearch["Google Search Console API<br/>日期／落地页／搜索词"]
     MetricsAnalytics["GA4 与 Analytics Data API<br/>浏览、访客、来源及下载点击"]
     MetricsPages -->|访客同意后统计| MetricsAnalytics
@@ -169,6 +171,10 @@ flowchart LR
     MetricsHistory -->|公开运行快照| MetricsMac
     MetricsLists -->|授权后在本机解密| MetricsMac
     MetricsLocalGit --> MetricsMac
+    MetricsMac -->|三档设置| MetricsLocalScheduler
+    MetricsMac -->|立即采集| MetricsSlotGate
+    MetricsLocalScheduler -->|当前槽核对| MetricsSlotGate
+    MetricsSlotGate -->|确认未提交后 gh| MetricsJob
     MetricsJob --> MetricsPages
     MetricsCollect --> MetricsDashboard
     MetricsHistory --> MetricsSlots --> MetricsDashboard
@@ -181,8 +187,8 @@ flowchart LR
   end
   Release --> MetricsCollect
   Maintainer --> MetricsJob
-  class MetricsAPI,MetricsJob,MetricsSearch,MetricsAnalytics host;
-  class MetricsCollect,MetricsHistory,MetricsLists,MetricsLocalGit,MetricsSlots data;
+  class MetricsAPI,MetricsJob,MetricsSearch,MetricsAnalytics,MetricsLocalScheduler host;
+  class MetricsCollect,MetricsHistory,MetricsLists,MetricsLocalGit,MetricsSlots,MetricsSlotGate data;
   class MetricsSVG,MetricsHome,MetricsDashboard,MetricsPages,MetricsMac delivery;
   style metrics fill:#f2f7ff,stroke:#dde6f1,color:#48617c
   classDef source fill:#fef0d4,stroke:#d5a75e,color:#614217,stroke-width:1px;

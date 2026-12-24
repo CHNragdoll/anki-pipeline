@@ -603,7 +603,7 @@ Web 和 Anki 均由同一 PostgreSQL 内容投影生成。2024 年选择题来�
 
 项目数据采集新增 Fork 名单对比。Star 与 Fork 的完整名单和差分逐次加密归档，仅公开汇总统计。该采集链路基于 `9c31ed8` 加本次变更。
 
-macOS「Star 记录」读取公开统计站、GitHub API、运行快照和本地 Git 检出。加密归档有授权时在本机解密。图中的桌面端链路基于 `0e4b29d` 加本次新增的 [macOS 源码](apps/star-roster/README.md)。
+macOS「Star 记录」读取公开统计站、GitHub API、运行快照和本地 Git 检出。加密归档有授权时在本机解密。桌面端支持登录用户级后台自动采集：北京时间每小时整点、每半小时或关闭，退出 App 后仍可运行；本机持久时间槽门禁协调后台与立即采集，休眠唤醒只核对当前槽，GitHub 原定时采集不变。图中桌面采集链路基于 `8196b892` 加本次 [macOS 修复](apps/star-roster/README.md)。
 
 做题本按各科《真题与详解》核对作答空间，沿用各科固定 Release 分发。首页下载表由 [Pages 生成脚本](scripts/render_exam_pages.py) 读取，并生成资料官网、各科及做题本下载专题。
 
