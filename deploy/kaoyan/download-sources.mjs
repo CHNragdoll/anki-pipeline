@@ -20,6 +20,8 @@ function queryAsset(url) {
 function shouldCount(request) {
   const h=request.headers;
   return h.get("Sec-GPC")!=="1" && h.get("DNT")!=="1" &&
+    (request.method!=="GET" || (!h.has("Sec-Fetch-Dest") || ["document","empty"].includes(h.get("Sec-Fetch-Dest")))) &&
+    (request.method!=="GET" || !h.has("Sec-Fetch-Mode") || h.get("Sec-Fetch-Mode")==="navigate") &&
     !/prefetch|preview|prerender/i.test([h.get("Purpose"),h.get("Sec-Purpose"),h.get("X-Purpose")].join(" ")) &&
     !/bot\b|crawler|spider|slackbot|facebookexternalhit|discordbot|whatsapp|linkpreview/i.test(h.get("User-Agent") || "");
 }
@@ -42,31 +44,82 @@ async function catalog() {
   cache={until:Date.now()+300_000, value};
   return value;
 }
-async function record(db, key, source, date) {
+const second = ms => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+const pageSize=500;
+async function record(db, key, source, received) {
   const meta=(await catalog()).get(key);
-  if (!meta) return; // Never create unbounded arbitrary asset keys.
+  if (!meta) return;
   const [release, filename]=key.split("/");
-  await db.prepare(`INSERT INTO download_source_day(day,source,release,asset,subject,coverage,requests)
-    VALUES(?,?,?,?,?,?,1) ON CONFLICT(day,source,release,asset) DO UPDATE SET requests=requests+1`)
-    .bind(date,source,release,filename,...meta).run();
+  // One transaction: never expose a timed request twice or without its daily total.
+  await db.batch([
+    db.prepare(`INSERT INTO download_source_day(day,source,release,asset,subject,coverage,requests)
+      VALUES(?,?,?,?,?,?,1) ON CONFLICT(day,source,release,asset) DO UPDATE SET requests=requests+1`)
+      .bind(day(received),source,release,filename,...meta),
+    db.prepare(`INSERT INTO download_source_second(received_at,source,release,asset,committed_at,requests)
+      VALUES(?,?,?,?,strftime('%Y-%m-%dT%H:%M:%SZ','now'),1)
+      ON CONFLICT(received_at,source,release,asset,committed_at) DO UPDATE SET requests=requests+1`)
+      .bind(second(received),source,release,filename)
+  ]);
 }
 function enqueue(request, env, ctx, key, source) {
   if (env?.DOWNLOAD_ATTRIBUTION_ENABLED !== "1" || !env?.DOWNLOAD_SOURCES_DB ||
       !ctx?.waitUntil || !shouldCount(request)) return;
-  // Capture the event's day before any asynchronous I/O. Metrics storage is never in the download path.
-  ctx.waitUntil(record(env.DOWNLOAD_SOURCES_DB,key,source,day(Date.now())).catch(()=>{}));
+  ctx.waitUntil(record(env.DOWNLOAD_SOURCES_DB,key,source,Date.now()).catch(()=>{}));
 }
-async function readReport(db, end) {
-  const start=day(Date.parse(end+"T00:00:00+08:00")-29*86400_000);
-  const rows=[];
-  for (let offset=0; ; offset+=500) {
-    const {results}=await db.prepare(`SELECT day,source,release,asset,subject,coverage,requests FROM download_source_day
-      WHERE day BETWEEN ? AND ? ORDER BY day,source,release,asset LIMIT 500 OFFSET ?`).bind(start,end,offset).all();
-    rows.push(...results);
-    if (results.length<500) break;
-    if (rows.length>60_000) throw new Error("report exceeds limit");
+const isoRE=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+function validDay(v) {return typeof v==="string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10)===v;}
+function cursorData(url) {
+  if (!url.search || url.search==="?detail=1") return null;
+  if(url.searchParams.size!==1 || !url.searchParams.has("cursor")) throw Error("bad cursor");
+  const raw=url.searchParams.get("cursor");
+  if(!/^[A-Za-z0-9_-]{1,800}$/.test(raw)) throw Error("bad cursor");
+  const v=JSON.parse(atob(raw.replace(/-/g,"+").replace(/_/g,"/")));
+  if(!Array.isArray(v)||v.length!==6||!v.every(x=>typeof x==="string")||
+     (v[5]!=="" && !validDay(v[5]))||
+     !isoRE.test(v[0])||!Number.isFinite(Date.parse(v[0]))||!isoRE.test(v[1])||
+     !["website","readme","legacy"].includes(v[2])||!fileRE.test(v[3]+"/"+v[4])) throw Error("bad cursor");
+  return v;
+}
+const encodeCursor = v=>btoa(JSON.stringify(v)).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");
+async function readReport(db, cursor, detailed, partition) {
+  const asOf=cursor?.[0] ?? (await db.prepare("SELECT strftime('%Y-%m-%dT%H:%M:%SZ','now','-1 second') AS cutoff").all()).results[0].cutoff;
+  const end=partition||day(Date.parse(asOf)), endMs=Date.parse(end+"T00:00:00+08:00");
+  const first=second(endMs-(partition?0:29)*86400_000), until=second(endMs+86400_000), start=day(Date.parse(first));
+  const base={version:1,zone:"Asia/Shanghai",start,end,asOf,collectedAt:asOf};
+  if(!cursor) {
+    const rows=[];
+    let after=["","","",""];
+    for (;;) {
+      // Daily totals remain authoritative, including date-only records from the old Worker.
+      // Remove increments committed after our closed-second cutoff from the live totals.
+      const {results}=await db.prepare(`WITH later AS (
+        SELECT date(received_at,'+8 hours') AS day, source,release,asset,sum(requests) AS n FROM download_source_second
+        WHERE received_at>=? AND received_at<? AND committed_at>? GROUP BY 1,2,3,4)
+        SELECT d.day,d.source,d.release,d.asset,d.subject,d.coverage,d.requests-coalesce(l.n,0) AS requests
+        FROM download_source_day d LEFT JOIN later l USING(day,source,release,asset)
+        WHERE d.day BETWEEN ? AND ? AND (d.day,d.source,d.release,d.asset)>(?,?,?,?)
+        AND d.requests>coalesce(l.n,0) ORDER BY d.day,d.source,d.release,d.asset LIMIT 500`)
+        .bind(first,until,asOf,start,end,...after).all();
+      rows.push(...results);
+      if(rows.length>60_000) throw Error("use single-day export");
+      if(results.length<500) break;
+      const r=results.at(-1);after=[r.day,r.source,r.release,r.asset];
+    }
+    base.rows=rows;
+    if(!detailed) {delete base.asOf;return base;}
+    base.timedRequests=(await db.prepare(`SELECT coalesce(sum(requests),0) AS n FROM download_source_second
+      WHERE received_at>=? AND received_at<? AND committed_at<=?`).bind(first,until,asOf).all()).results[0].n;
   }
-  return {version:1, zone:"Asia/Shanghai", start,end,collectedAt:new Date().toISOString(),rows};
+  const args=[first,until,asOf,...(cursor?cursor.slice(1,5):[])];
+  const {results}=await db.prepare(`SELECT s.received_at AS occurredAt,s.source,s.release,s.asset,d.subject,d.coverage,sum(s.requests) AS requests
+    FROM download_source_second s JOIN download_source_day d ON d.day=date(s.received_at,'+8 hours') AND
+    (d.source,d.release,d.asset)=(s.source,s.release,s.asset)
+    WHERE s.received_at>=? AND s.received_at<? AND s.committed_at<=?
+    ${cursor?"AND (s.received_at,s.source,s.release,s.asset)<(?,?,?,?)":""}
+    GROUP BY s.received_at,s.source,s.release,s.asset ORDER BY s.received_at DESC,s.source DESC,s.release DESC,s.asset DESC LIMIT 501`)
+    .bind(...args).all();
+  const events=results.slice(0,pageSize), last=events.at(-1), more=results.length>pageSize;
+  return {...base,events,eventsTruncated:more,eventsNext:more?encodeCursor([asOf,last.occurredAt,last.source,last.release,last.asset,partition||""]):null};
 }
 export async function downloadSourceRoute(request, env, ctx) {
   const url=new URL(request.url), path=url.pathname;
@@ -78,8 +131,9 @@ export async function downloadSourceRoute(request, env, ctx) {
     if (!enabled) return response(503);
     try {
       await env.DOWNLOAD_SOURCES_DB.prepare("SELECT day FROM download_source_day LIMIT 1").all();
+      await env.DOWNLOAD_SOURCES_DB.prepare("SELECT received_at FROM download_source_second LIMIT 1").all();
       await catalog();
-      return response(200,{"X-Download-Source-Version":"1"},head?null:"ready");
+      return response(200,{"X-Download-Source-Version":"1","X-Download-Channel-Gateway":"2"},head?null:"ready");
     } catch {return response(503);}
   }
   if (path===api+"report") {
@@ -87,14 +141,21 @@ export async function downloadSourceRoute(request, env, ctx) {
     if (!env?.DOWNLOAD_SOURCE_REPORT_TOKEN || request.headers.get("Authorization")!=="Bearer "+env.DOWNLOAD_SOURCE_REPORT_TOKEN)
       return response(401);
     if (!enabled) return response(503);
-    try {return response(200,{"Content-Type":"application/json; charset=utf-8"},JSON.stringify(await readReport(env.DOWNLOAD_SOURCES_DB,day(Date.now()))));}
+    let cursor=null,partition="";
+    try {
+      if(url.searchParams.size===2 && url.searchParams.get("detail")==="1" && url.searchParams.has("day")) {
+        partition=url.searchParams.get("day"); if(!validDay(partition)||partition>day(Date.now())) return response(400);
+      } else {cursor=cursorData(url); if(cursor) partition=cursor[5];}
+    } catch {return response(400);}
+    try {return response(200,{"Content-Type":"application/json; charset=utf-8"},JSON.stringify(await readReport(env.DOWNLOAD_SOURCES_DB,cursor,Boolean(url.search),partition)));}
     catch {return response(503);}
   }
-  if (path===api+"readme") {
+  const channel=path.slice(api.length);
+  if (["readme","website","legacy"].includes(channel)) {
     if (!head&&!get) return response(405,{Allow:"GET, HEAD"});
     const key=queryAsset(url);
     if (!key) return response(400);
-    if (get) enqueue(request,env,ctx,key,"readme");
+    if (get) enqueue(request,env,ctx,key,channel);
     return response(302,{Location:gh+key}); // Even when D1, the catalog or counting is unavailable.
   }
   if (path===api+"click") {

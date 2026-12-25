@@ -8,7 +8,7 @@ const script = fs.readFileSync(path.join(__dirname, "../scripts/exam_download_an
 const key = "anki-pipeline-analytics-v2";
 
 function browser({ allowed = false, privacy = false, stored = null, gpc = false, dnt = false,
-  inaccessibleStorage = false, source = false, origin = "https://kaoyan.dad.ac.cn", path = "/catalog/math/", ga = true } = {}) {
+  inaccessibleStorage = false, source = false, origin = "https://kaoyan.dad.ac.cn", path = "/catalog/math/", ga = true, iframe=false, channelChoice=null, writeFails=false } = {}) {
   const hooks = {};
   const tail = {};
   const controls = {};
@@ -19,10 +19,14 @@ function browser({ allowed = false, privacy = false, stored = null, gpc = false,
       addEventListener: (event, fn) => { hooks[name + "." + event] = fn; }
     };
   }
+  const href="https://github.com/CHNragdoll/anki-pipeline/releases/download/math-exams/test.pdf";
+  const anchor={href,dataset:{downloadSlot:"math1.questions"},pathname:new URL(href).pathname};
+  const sourceOpt={addEventListener:(_,fn)=>hooks.sourceChoice=fn};
   let loaded = [];
   const window = {
     addEventListener: (event, fn) => { tail[event] = fn; },
   };
+  window.self=window;window.top=iframe?{}:window;
   const document = {
     currentScript: { dataset: {
       measurementId: ga ? "G-TEST" : "", sourceTracking: source ? "1" : "",
@@ -30,15 +34,17 @@ function browser({ allowed = false, privacy = false, stored = null, gpc = false,
       analyticsPrivacyBlock: privacy ? "true" : ""
     }},
     referrer: "https://example.org/search?q=not-public",
-    getElementById: name => controls[name.replace("download-analytics-", "")],
+    getElementById: name => name==="download-source-allowed"?sourceOpt:controls[name.replace("download-analytics-", "")],
+    querySelectorAll:()=>[anchor],
     createElement: name => ({ name }),
     head: { append: tag => loaded.push(tag) },
     addEventListener: (event, fn) => { hooks[event] = fn; }
   };
   const storage = new Map(stored === null ? [] : [[key, stored]]);
+  if(channelChoice!==null) storage.set("anki-pipeline-anonymous-download-channel",channelChoice);
   const localStorage = {
     getItem: key => { if (inaccessibleStorage) throw Error("blocked"); return storage.get(key) ?? null; },
-    setItem: (key, value) => { if (inaccessibleStorage) throw Error("blocked"); storage.set(key, value); }
+    setItem: (key, value) => { if (inaccessibleStorage || writeFails) throw Error("blocked"); storage.set(key, value); }
   };
   const navigator = { globalPrivacyControl: gpc, doNotTrack: dnt ? "1" : null };
   const pings=[];
@@ -64,7 +70,8 @@ function browser({ allowed = false, privacy = false, stored = null, gpc = false,
     else storage.set(key, newValue);
     tail.storage({key, newValue});
   };
-  return {pings, window, controls, navigator, loaded, storage, events, downloads, click, setFull,
+  const setChannel=(checked)=>{sourceOpt.checked=checked;hooks.sourceChoice();};
+  return {pings, anchor, setChannel, window, controls, navigator, loaded, storage, events, downloads, click, setFull,
     chooseLimited, reject, rejectTop, storageEvent, pageShow: (persisted = false) => tail.pageshow({persisted})};
 }
 function adsDenied(consent) {
@@ -170,20 +177,26 @@ test("GPC, DNT, server privacy signal override previous permission; unreadable p
   assert.equal(c.downloads().length,1);
 });
 
-test("source telemetry is optional, trusted, origin-scoped, consent-aware, and never replaces the actual href", () => {
-  const href="https://github.com/CHNragdoll/anki-pipeline/releases/download/math-exams/test.pdf";
-  const a={href,dataset:{downloadSlot:"math1.questions"},pathname:new URL(href).pathname};
-  const event={isTrusted:true,target:{closest:()=>a},preventDefault(){throw Error("intercepted navigation")}};
-  for(const options of [{}, {origin:"https://chnragdoll.github.io",path:"/anki-pipeline/math/"}]) {
-    const b=browser({source:true,stored:"yes",ga:false,...options});
-    b.click("click",event); b.click("click",event);
-    assert.equal(b.pings.length,1); assert.equal(a.href,href);
-    assert.equal(new URL(b.pings[0][0]).searchParams.get("asset"),href);
-    assert.equal(b.pings[0][1].credentials,"omit"); assert.equal(b.pings[0][1].keepalive,true);
-    assert.equal(b.loaded.length,0); // Source-only configuration does not load Google.
+test("selected channel is independent from GA4, keeps native links and has no separate beacon", () => {
+  const direct="https://github.com/CHNragdoll/anki-pipeline/releases/download/math-exams/test.pdf";
+  for(const [options,chan] of [[{},"website"],[{origin:"https://chnragdoll.github.io",path:"/anki-pipeline/math/"},"legacy"]]){
+    const b=browser({source:true,...options});const target=new URL(b.anchor.href);
+    assert.equal(target.pathname,"/api/download-source/"+chan);
+    assert.equal(target.searchParams.get("asset"),direct);assert.equal(b.anchor.dataset.channelOriginal,direct);
+    b.click("click",{isTrusted:true,target:{closest:()=>b.anchor}});b.click("auxclick",{isTrusted:true,target:{closest:()=>b.anchor}});
+    assert.equal(b.pings.length,0);assert.equal(b.loaded.length,0);
+    b.reject();assert.equal(b.anchor.href,target.href); // GA4-only control
+    b.setChannel(false);assert.equal(b.anchor.href,direct);
+    b.setFull(true);assert.equal(b.anchor.href,direct); // GA consent cannot re-enable first-party counts
+    b.setChannel(true);assert.equal(b.anchor.href,target.href);
+    b.rejectTop();assert.equal(b.anchor.href,direct); // explicit generic rejection stops both
   }
-  for (const options of [{dnt:true},{gpc:true},{source:false},{stored:"no"},{stored:null},
-    {origin:"https://chnragdoll.github.io",path:"/another-project/"}]) {
-    const b=browser({source:true,stored:"yes",...options});b.click("click",event);assert.equal(b.pings.length,0);
+  const veto=browser({source:true,channelChoice:"yes",writeFails:true});
+  veto.rejectTop();veto.pageShow(true);assert.equal(veto.anchor.href,direct);
+  const veto2=browser({source:true,channelChoice:"yes",writeFails:true});veto2.setChannel(false);veto2.pageShow(true);
+  assert.equal(veto2.anchor.href,direct);
+  for(const opt of [{dnt:true},{gpc:true},{source:false},{stored:"no"},{inaccessibleStorage:true},{privacy:true},{iframe:true},
+    {channelChoice:"no"}, {origin:"https://chnragdoll.github.io",path:"/unrelated/"}]){
+    const b=browser({source:true,...opt});assert.equal(b.anchor.href,direct,JSON.stringify(opt));assert.equal(b.pings.length,0);
   }
 });
