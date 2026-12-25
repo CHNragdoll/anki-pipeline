@@ -25,7 +25,7 @@ test('owner bundle and actual Worker enforce browser delivery, CSP, and 14 dashb
  const {default:worker,files}=await import(pathToFileURL(workerPath).href);
  const ownerEmail='owner@example.invalid',aud='fixture-aud',slots={a:{release:index.release,blobs},b:{release:'0'.repeat(32),blobs}};
  let auth='owner',reads=0,requests=[],responses=[];
- const env={OWNER_EMAIL:ownerEmail,OWNER_ACCESS_AUD:aud,OWNER_REPORTS:{get:async key=>{reads++;assert.equal(key,'owner/v1/current');return structuredClone(index);},getWithMetadata:async key=>{reads++;const [,slot,name]=/^owner\/v1\/slot-([ab])\/([^/]+)$/.exec(key);const entry=slots[slot];return {value:entry.blobs[name]?new Response(entry.blobs[name]).body:null,metadata:{release:entry.release}};}}};
+ const env={OWNER_AUTH_MODE:'access',OWNER_EMAIL:ownerEmail,OWNER_ACCESS_AUD:aud,OWNER_REPORTS:{get:async key=>{reads++;assert.equal(key,'owner/v1/current');return structuredClone(index);},getWithMetadata:async key=>{reads++;const [,slot,name]=/^owner\/v1\/slot-([ab])\/([^/]+)$/.exec(key);const entry=slots[slot];return {value:entry.blobs[name]?new Response(entry.blobs[name]).body:null,metadata:{release:entry.release}};}}};
  // The trusted context is controlled by the fixture outside the HTTP request. Client headers cannot unlock it.
  const context=()=>auth==='owner'?{access:{aud,getIdentity:async()=>({email:ownerEmail})}}:auth==='wrong-aud'?{access:{aud:'unrelated',getIdentity:async()=>({email:ownerEmail})}}:auth==='other'?{access:{aud,getIdentity:async()=>({email:'other@example.invalid'})}}:{};
  const server=http.createServer(async(req,res)=>{const route=new URL(req.url,'http://127.0.0.1').pathname;requests.push(route);try{

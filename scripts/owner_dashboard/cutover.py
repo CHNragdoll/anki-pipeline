@@ -24,21 +24,44 @@ def mode(requested,latched,web=False,app=False,backup=False,prev=False):
     m=requested or "legacy"
     if m not in {"legacy","stage","private"}:raise ValueError("unknown mode; no public fallback")
     if latched and m!="private":raise ValueError("privacy already active; refusing public downgrade")
-    if m=="stage" and not web:raise ValueError("verify owner and unrelated identities on the synthetic private site first")
+    if m=="stage" and not web:raise ValueError("verify the owner and unrelated identities on the synthetic private site first")
     if m=="private" and not (web and app and backup and prev):raise ValueError("owner login, real App validation, backup and staged artifact must be confirmed before cutover")
     return m
 
+AUTH_ENTRY={"/","/analystic","/analystic/"}
+AUTH_DATA=("/ui/owner-dashboard.css","/ui/owner-dashboard.js","/report/",
+           "/report/history.json","/report/snapshot.json","/api/v1/manifest",
+           "/api/v1/snapshot","/api/v1/history","/api/v1/download-sources",
+           "/api/v1/cloudflare","/api/v1/search-console","/api/v1/ga4",
+           "/api/v1/reconciliation","/api/v1/forks","/api/v1/git")
+
+def checked_denial(provider,path,method,exc):
+    if provider=="github":
+        expected=401 if path in AUTH_ENTRY else 403
+        if exc.code!=expected or "no-store" not in exc.headers.get("Cache-Control","").lower():
+            raise ValueError("expected owner-only GitHub denial, not another provider or stale public page")
+        data=exc.read(8193)
+        if path in AUTH_ENTRY and method=="GET":
+            if len(data)>8192 or b'<form action="/auth/login" method="post">' not in data or b'metrics-data' in data or "text/html" not in exc.headers.get("Content-Type","").lower():
+                raise ValueError("anonymous entry is not the reviewed data-free login")
+        elif data:raise ValueError("anonymous report/data/HEAD response must be empty")
+        return
+    if provider!="access":raise ValueError("unreviewed owner identity provider")
+    if exc.code in {401,403}:return
+    p=urlsplit(exc.headers.get("Location",""))
+    if exc.code not in {302,303,307} or p.scheme!="https" or not (p.hostname or "").endswith(".cloudflareaccess.com") or not p.path.startswith("/cdn-cgi/access/login/"):
+        raise ValueError("anonymous route did not return the expected Access gate")
+
 def deny_check(url):
-    base=host_url(url);client=build_opener(NoRedirect())
-    for path in ("/","/analystic/","/ui/owner-dashboard.js","/report/","/api/v1/manifest","/api/v1/snapshot","/api/v1/history","/api/v1/download-sources"):
+    base=host_url(url);provider=os.environ.get("OWNER_WEB_AUTH_PROVIDER","")
+    if provider not in {"github","access"}:raise ValueError("explicit verified web authentication provider required")
+    client=build_opener(NoRedirect())
+    for path in (*sorted(AUTH_ENTRY),*AUTH_DATA):
         for method in ("GET","HEAD"):
             try:
-                with client.open(Request(base+path,method=method),timeout=10) as _resp: raise ValueError("anonymous private route was not denied")
+                with client.open(Request(base+path,method=method),timeout=10) as _resp:raise ValueError("anonymous private route was not denied")
             except HTTPError as exc:
-                if exc.code in {401,403}:continue
-                p=urlsplit(exc.headers.get("Location",""))
-                if exc.code not in {302,303,307} or p.scheme!="https" or not (p.hostname or "").endswith(".cloudflareaccess.com") or not p.path.startswith("/cdn-cgi/access/login/"):
-                    raise ValueError("anonymous route did not return the expected Access gate") from None
+                with exc:checked_denial(provider,path,method,exc)
 
 def git_ref(path):
     return subprocess.run(["git","cat-file","-e",REF+":"+path],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0

@@ -1,3 +1,4 @@
+import {githubGate} from "./github-auth.mjs";
 // Separate Worker: never falls through to the public catalog/Pages origin.
 // Access authenticates at the edge; identity is obtained only from the runtime.
 export const files = Object.freeze({
@@ -16,7 +17,7 @@ const route = new Map([["/","shell"],["/analystic/","shell"],["/analystic","shel
   ["/report/history.json","history"],["/report/snapshot.json","snapshot"]]);
 const noCache = {"Cache-Control":"private, no-store, max-age=0","CDN-Cache-Control":"no-store",
   "Cloudflare-CDN-Cache-Control":"no-store","Vary":"Cookie","Referrer-Policy":"no-referrer",
-  "X-Content-Type-Options":"nosniff","X-Robots-Tag":"noindex, nofollow, noarchive",
+  "X-Content-Type-Options":"nosniff","Strict-Transport-Security":"max-age=31536000","X-Robots-Tag":"noindex, nofollow, noarchive",
   "Permissions-Policy":"camera=(), microphone=(), geolocation=()", "Cross-Origin-Resource-Policy":"same-origin"};
 const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; object-src 'none'";
 function reply(status, body=null, extra={}) {
@@ -43,7 +44,10 @@ async function isOwner(env, ctx) {
 }
 export default {async fetch(request,env,ctx) {
   // Check even for static, HEAD, errors or invalid routes; never read storage first.
-  if (!(await isOwner(env,ctx))) return reply(403);
+  let expires;
+  if(env?.OWNER_AUTH_MODE==="github"){
+    const verdict=await githubGate(request,env,reply);if(!Number.isSafeInteger(verdict))return verdict;expires=verdict;
+  }else if(env?.OWNER_AUTH_MODE!=="access"||!(await isOwner(env,ctx)))return reply(403);
   if (!["GET","HEAD"].includes(request.method)) return reply(405,null,{Allow:"GET, HEAD"});
   const key=route.get(new URL(request.url).pathname);
   if (!key) return reply(404);
@@ -54,6 +58,7 @@ export default {async fetch(request,env,ctx) {
     if (!valid(index)) return reply(503);
     if (key==="manifest") {
       const out={version:1,generatedAt:index.generatedAt,available:index.available.filter(k=>!["shell","css","js"].includes(k))};
+      if(env.OWNER_AUTH_MODE==="github"){out.authentication="github";out.sessionExpiresAt=expires*1000;}
       out.summary=Object.fromEntries(["stars","forks","pdfDownloads","ankiDownloads"].filter(k=>Number.isSafeInteger(index.summary?.[k]) && index.summary[k]>=0).map(k=>[k,index.summary[k]]));
       if (Number.isSafeInteger(index.reportBytes) && index.reportBytes>0) out.reportBytes=index.reportBytes;
       return reply(200,request.method==="HEAD"?null:JSON.stringify(out),{"Content-Type":"application/json"});

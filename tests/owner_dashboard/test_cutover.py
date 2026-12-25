@@ -1,4 +1,5 @@
-import gzip,hashlib,json,os,re,shutil,subprocess,tempfile,unittest,zipfile
+import gzip,hashlib,io,json,os,re,shutil,subprocess,tempfile,unittest,zipfile
+from urllib.error import HTTPError
 from pathlib import Path
 from unittest.mock import patch
 from scripts.owner_dashboard import archive,bundle,cutover
@@ -14,6 +15,29 @@ class Tests(unittest.TestCase):
         self.assertEqual(cutover.host_url("https://stats.dad.ac.cn/"),"https://stats.dad.ac.cn")
         for url in ["https://kaoyan.dad.ac.cn/","https://other.dad.ac.cn/","https://stats.dad.ac.cn/?q=private","https://stats.dad.ac.cn:456/"]:
             with self.assertRaises(ValueError):cutover.host_url(url)
+ def test_explicit_provider_denial(self):
+    url="https://stats.dad.ac.cn/"
+    def err(code,body=b"",headers=None):
+        return HTTPError(url,code,"synthetic",headers or {"Cache-Control":"private, no-store","Content-Type":"text/html"},io.BytesIO(body))
+    login=b'<form action="/auth/login" method="post"></form>'
+    cutover.checked_denial("github","/","GET",err(401,login))
+    cutover.checked_denial("github","/","HEAD",err(401))
+    cutover.checked_denial("github","/api/v1/history","GET",err(403))
+    access={"Location":"https://fixture.cloudflareaccess.com/cdn-cgi/access/login/test"}
+    cutover.checked_denial("access","/","GET",err(302,headers=access))
+    for provider,path,method,response in (
+        ("github","/","GET",err(401,b'old report')),
+        ("github","/","GET",err(401,login+b'metrics-data')),
+        ("github","/","GET",err(302,headers=access)),
+        ("github","/report/","GET",err(403,b'secret')),
+        ("github","/report/","GET",err(401)),
+        ("github","/","HEAD",err(401,login)),
+        ("github","/","GET",err(401,login,headers={"Cache-Control":"public"})),
+        ("","/","GET",err(403)),
+    ):
+        with response,self.assertRaises(ValueError):cutover.checked_denial(provider,path,method,response)
+    with patch.dict(os.environ,{"OWNER_ALLOWED_DASHBOARD_HOST":"stats.dad.ac.cn","OWNER_WEB_AUTH_PROVIDER":""}):
+        with self.assertRaises(ValueError):cutover.deny_check(url)
  def test_plain_retirement_requires_migration(self):
     with tempfile.TemporaryDirectory() as t,patch.dict(os.environ,{"RUNNER_TEMP":"","OWNER_ALLOWED_DASHBOARD_HOST":"stats.dad.ac.cn"}):
         os.environ["RUNNER_TEMP"]=t;p=Path(t)/"project-metrics-publish";p.mkdir();subprocess.run(["git","init","-q",str(p)],check=True)

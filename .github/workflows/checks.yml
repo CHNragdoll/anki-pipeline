@@ -36,7 +36,7 @@ jobs:
         run: |
           command -v gpg >/dev/null
           python3 -m unittest discover -s tests/owner_dashboard -v
-          node --test deploy/owner-dashboard/worker.test.mjs
+          node --test deploy/owner-dashboard/*.test.mjs
       - name: Check private dashboard in a fresh, local Chromium session
         if: matrix.python == '3.13'
         run: |

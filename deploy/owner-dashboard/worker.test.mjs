@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {gzipSync} from 'node:zlib';import worker,{files} from './worker.mjs';
 const release="a".repeat(32), addr="me@example.invalid", ctx={access:{aud:"fixture-aud",getIdentity:async()=>({email:addr})}};
-function fixture(){const state={reads:0,tag:release,slot:"a"};return [state,{OWNER_EMAIL:addr,OWNER_ACCESS_AUD:"fixture-aud",OWNER_REPORTS:{
+function fixture(){const state={reads:0,tag:release,slot:"a"};return [state,{OWNER_AUTH_MODE:'access',OWNER_EMAIL:addr,OWNER_ACCESS_AUD:"fixture-aud",OWNER_REPORTS:{
   get:async id=>{state.reads++;assert.equal(id,"owner/v1/current");return {version:1,slot:state.slot,release,generatedAt:"2026-01-02T03:04:05Z",available:Object.keys(files).filter(x=>x!=="ga4"),reportScriptHashes:["sha256-"+"A".repeat(43)+"="],summary:{stars:42,arbitrary:1},reportBytes:356};},
   getWithMetadata:async id=>{state.reads++;assert.match(id,/^owner\/v1\/slot-a\/[^/]+$/);return {value:new Response(gzipSync("sample")).body,metadata:{release:state.tag}}}
 }}]}

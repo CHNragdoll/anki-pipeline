@@ -62,6 +62,7 @@ jobs:
     timeout-minutes: 10
     env:
       OWNER_DASHBOARD_MODE: ${{ vars.OWNER_DASHBOARD_MODE }}
+      OWNER_WEB_AUTH_PROVIDER: ${{ vars.OWNER_WEB_AUTH_PROVIDER }}
       OWNER_ALLOWED_DASHBOARD_HOST: ${{ vars.OWNER_ALLOWED_DASHBOARD_HOST }}
       OWNER_DASHBOARD_URL: ${{ vars.OWNER_DASHBOARD_URL }}
       PAGES_ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
@@ -420,6 +421,7 @@ jobs:
       contents: read
       actions: read
     env:
+      OWNER_WEB_AUTH_PROVIDER: ${{ vars.OWNER_WEB_AUTH_PROVIDER }}
       OWNER_ALLOWED_DASHBOARD_HOST: ${{ vars.OWNER_ALLOWED_DASHBOARD_HOST }}
       OWNER_DASHBOARD_URL: ${{ vars.OWNER_DASHBOARD_URL }}
     steps:

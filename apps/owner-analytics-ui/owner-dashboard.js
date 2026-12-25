@@ -25,7 +25,7 @@ const btn = (txt,fn,cls) => {const b=el('button',txt,cls); b.type='button'; b.ad
 const num = n=>Number.isSafeInteger(n)&&n>=0?n.toLocaleString('zh-CN'):'—';
 const stamp = s=>typeof s==='string'&&Number.isFinite(Date.parse(s))?new Intl.DateTimeFormat('zh-CN',{dateStyle:'short',timeStyle:'medium',timeZone:$('zone').value}).format(new Date(s)):'未知';
 const byID=new Map(modules.map(m=>[m[0],m]));
-let manifest=null, panel=null, revision=0, epoch=0, frame=null, frameLoaded=false, frameTimer=null, details=false, tab='', controller=null, hiddenNodes=[], cancelled=false;
+let manifest=null, panel=null, revision=0, epoch=0, frame=null, frameLoaded=false, frameTimer=null, details=false, tab='', controller=null, hiddenNodes=[], cancelled=false, expiryTimer=null;
 function selectBox(label,options,picked,fn) {
  const wrapper=el('label',label);const sel=el('select');for(const [value,title] of options){const o=el('option',title);o.value=value;sel.append(o)}sel.value=picked;sel.addEventListener('change',()=>fn(sel.value));wrapper.append(sel);return wrapper;
 }
@@ -36,21 +36,29 @@ function buildNav(){
  let last;for(const [id,label,group] of modules){if(group!==last){$('modules').append(el('h2',group));last=group;}const a=el('a',label);a.href='#'+id;a.dataset.module=id;$('modules').append(a);}
 }
 function clearFrame(){clearTimeout(frameTimer);hiddenNodes=[];if(frame){frame.remove();frame=null;}frameLoaded=false;$('report-host').hidden=true;}
-function clearPrivate(){controller?.abort();controller=null;manifest=null;revision++;epoch++;clearFrame();$('content').replaceChildren();$('asof').textContent='';}
+function clearPrivate(){clearTimeout(expiryTimer);controller?.abort();controller=null;manifest=null;$('owner-logout').hidden=true;revision++;epoch++;clearFrame();$('content').replaceChildren();$('asof').textContent='';}
 async function json(key,signal){
  const r=await fetch('/api/v1/'+key,{credentials:'same-origin',cache:'no-store',redirect:'error',signal,headers:{Accept:'application/json'}});
  if(!r.ok){const e=new Error('HTTP');e.status=r.status;throw e;}
  if(!/application\/json/i.test(r.headers.get('Content-Type')||''))throw new Error('非 JSON 归档');
  return r.json();
 }
+function authExpired(){
+ clearPrivate();message('需要维护者身份验证','请重新登录并刷新。本页已清除载入的报表。');
+ const a=el('a','返回登录页');a.href='/';$('status').append(a);
+}
+function checkExpiry(){if(manifest?.authentication==='github'&&Date.now()>=manifest.sessionExpiresAt)authExpired();}
 function errorView(e){
- if(e.status===401||e.status===403){clearPrivate();message('需要维护者身份验证','请重新登录并刷新。本页已清除载入的报表。');}
+ if(e.status===401||e.status===403){authExpired();}
  else if(e.status===404)message('没有此项归档','该数据尚未接入或还没有采集记录；未知不等于零。');
  else {clearFrame(); message('本次读取未完成','网络、登录状态或归档格式不符合预期。请点击「刷新归档」重试。');}
 }
 async function begin(){
  clearPrivate();cancelled=false;const mine=epoch;const ac=new AbortController();controller=ac;const timer=setTimeout(()=>ac.abort(),25000);setLoading('正在读取归档目录');
- try{const m=await json('manifest',ac.signal);if(mine!==epoch)return;if(m.version!==1||!Array.isArray(m.available)||!m.available.every(x=>typeof x==='string')||typeof m.generatedAt!=='string'||!Number.isFinite(Date.parse(m.generatedAt)))throw Error('归档目录版本不符');manifest=m;await change();}
+ try{const m=await json('manifest',ac.signal);if(mine!==epoch)return;if(m.version!==1||!Array.isArray(m.available)||!m.available.every(x=>typeof x==='string')||typeof m.generatedAt!=='string'||!Number.isFinite(Date.parse(m.generatedAt)))throw Error('归档目录版本不符');if(m.authentication==='github'){
+ if(!Number.isSafeInteger(m.sessionExpiresAt)||m.sessionExpiresAt<=Date.now()||m.sessionExpiresAt>Date.now()+3660000){authExpired();return;}
+ expiryTimer=setTimeout(authExpired,m.sessionExpiresAt-Date.now());
+ }manifest=m;$('owner-logout').hidden=m.authentication!=='github';await change();}
  catch(e){if(mine===epoch)errorView(e);}finally{clearTimeout(timer);}
 }
 function cardset(rows){
@@ -149,6 +157,8 @@ async function change(){
  catch(e){if(rev===revision)errorView(e);}finally{clearTimeout(timer);}
 }
 buildNav();$('zone').addEventListener('change',()=>{if(manifest)change();});$('refresh').addEventListener('click',begin);
+$('owner-logout').addEventListener('click',async()=>{clearPrivate();try{const r=await fetch('/auth/logout',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'same-origin'});if(!r.ok)throw Error('logout');location.replace('/');}catch{message('退出未确认','请重新加载后再退出；当前报表已经清除。');}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkExpiry();});
 window.addEventListener('hashchange',()=>{if(manifest)change();});window.addEventListener('pagehide',()=>{cancelled=true;clearPrivate();});window.addEventListener('pageshow',e=>{if(e.persisted&&cancelled)begin();});
 begin();
 })();

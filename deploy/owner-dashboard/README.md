@@ -7,16 +7,77 @@ private bundle simply because a login page exists at another URL.
 
 ## What is private
 
-The Worker has no fallback origin. Cloudflare Access must protect the entire
-dedicated Worker (or every hostname/path). Use one approved owner mailbox, OTP
-only, no bypass/everyone/service-token policies. Configure the matching expected
-Access application audience and mailbox as Worker secrets `OWNER_ACCESS_AUD`
-and `OWNER_EMAIL`; do not put the mailbox or OTP in a public commit. Runtime
-`ctx.access.getIdentity()` and the expected audience are checked on *every*
-GET/HEAD, including HTML, assets and JSON, before any KV read. User-supplied
-identity headers are not credentials. No Cloudflare Access identity means 403,
-including on a misconfigured route. Never deploy static `[assets]` or a service
-binding for these routes. Disable both `workers_dev` and `preview_urls`.
+The Worker has no fallback origin, and requires an explicit single authentication
+mode. `OWNER_AUTH_MODE=github` is the no-billing recommendation. Missing/unknown
+mode, missing configuration, wrong host, wrong account or an invalid session
+denies before **any** report KV read. Do not trust identity headers or change
+auth providers on failed login. Do not deploy static `[assets]` or a service
+binding for these routes. Disable `workers_dev`, `preview_urls`, and all request
+logs, traces, and Logpush for this dedicated Worker.
+
+### GitHub owner login (on the existing free Workers/KV plan)
+
+1. In the verified project owner's GitHub personal settings → Developer
+   settings → OAuth Apps → New OAuth App, register a fresh identity-only
+   application. Its homepage is the exact reviewed dedicated HTTPS stats host
+   in this project zone; its one callback is that same host plus
+   `/auth/callback`. Leave device flow and callback wildcards disabled;
+   enable expiring user tokens. Do not install a paid Marketplace application.
+   GitHub's documented creation workflow does not require a billing method.
+2. Read the existing authorized `GET /user` and the target repository's
+   `owner.id`. Check the exact matching **numeric** ID. Do not assume a handle
+   or an email is immutable. Configure dedicated Worker variables
+   `OWNER_AUTH_MODE=github`, `OWNER_ORIGIN=https://<dedicated-host>` (no slash),
+   `OWNER_GITHUB_ID=<verified number as a string>`, and
+   `OWNER_GITHUB_CLIENT_ID=<new application ID>`. Set the new
+   `OWNER_GITHUB_CLIENT_SECRET` and independent `OWNER_SESSION_KEY` as Worker
+   secrets. Generate the latter from 32 cryptographically random bytes
+   encoded as 64 lowercase hex digits. Never put secrets into Git,
+   CI report publisher credentials, chat, application HTML, or logs.
+3. The no-data entry is HTTP 401; the login form POST validates the exact
+   Origin. State and S256 PKCE are browser-bound by a signed 5-minute
+   `__Host-` Secure, HttpOnly, SameSite=Lax cookie. The callback is fixed,
+   verifies state before exchange, and permits only the exact code
+   and state parameters. It exchanges server-side at GitHub, optionally
+   asks `offline_access` **solely** for expiring tokens (no API scopes),
+   independently verifies the returned zero-scope token against `GET /user`,
+   then compares the immutable owner ID. A broader user/repo/email scope,
+   wrong owner, redirect or failed identity query cannot grant access.
+   The server never serializes or persists access or refresh tokens.
+4. A fresh HMAC-signed browser session expires after one hour and is
+   bound to the configured origin, OAuth app and numeric owner.
+   Every request verifies it before reading storage. No token in
+   JS, URL or localStorage. Logout is an exact-origin POST clearing
+   cookies and the UI; timers and visibility checks also wipe expired
+   chart content. GitHub makes authorization codes single-use; the
+   stateless signed state cookie is not a separate atomic replay store.
+   A copied signed session is usable until expiry or key rotation.
+   Rotate `OWNER_SESSION_KEY` to invalidate all sessions immediately;
+   revoke the affected dedicated OAuth app if needed, not unrelated tokens.
+5. Initially publish only fictional year-2000 test data. Test real owner
+   login and a genuinely unrelated authorized identity (or explicitly note
+   that only an independent simulation was possible; never solicit an
+   unapproved person's credentials), invalid state, callback replay, logout,
+   fresh anonymous browser and direct GET/HEAD of all report assets.
+   Confirm no provider extra scopes. Test HTTPS host/alias denial and
+   no-store. Do not enable genuine report uploads before these checks.
+
+GitHub references: [register an OAuth app](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app),
+[web flow and PKCE](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps),
+[minimal scopes](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps),
+[stable identity](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/best-practices-for-creating-an-oauth-app).
+The [free Workers/KV quota](https://developers.cloudflare.com/kv/platform/pricing/)
+fails closed at its limits; this path does not register the Zero Trust plan
+or require accepting a new billing agreement.
+
+### Optional separately approved Cloudflare Access
+
+Use `OWNER_AUTH_MODE=access` **instead** only after reviewing the whole-host
+Access policy. Restrict to one approved email and OTP, no bypass/everyone/
+service token. Store the exact `OWNER_ACCESS_AUD` and `OWNER_EMAIL` as Worker
+secrets. Runtime `ctx.access.getIdentity()` and audience are checked per
+protected request. Never enable Access's billing onboarding absent approval.
+There is no automatic fallback between providers.
 
 Attach a dedicated, non-public KV namespace as `OWNER_REPORTS`. No public
 listing, service worker, CORS sharing, public CDN cache, request logs containing
@@ -74,9 +135,9 @@ the pointer and confirm it. A new namespace should be entirely empty.
 
 ## Cutover gates (not performed by the above)
 
-1. Deploy the private Worker separately, with OTP and the exact one-person
-   policy configured first. Anonymous GET/HEAD on the report, JSON, styles,
-   the login alias and alternative hostnames must produce only Access's login
+1. Deploy the private Worker separately, with the selected owner-auth mode and
+   exact one-person policy configured first. Anonymous GET/HEAD on the report, JSON, styles,
+   the login alias and alternative hostnames must produce only the reviewed login
    or denial, never dashboard bytes. Wrong-account session denied; real owner
    login and authenticated dashboard data must work. Re-test anonymously after
    viewing an authorized report. Keep operators' real identities out of logs.
@@ -116,7 +177,7 @@ Tests:
     node --test deploy/owner-dashboard/worker.test.mjs
     node --test apps/owner-analytics-ui/tests/browser.cjs
 
-Local fixtures or layout tests cannot prove that production Access, real owner
+Local fixtures or layout tests cannot prove that the production identity provider, real owner
 sign-in, remote rollout or data producers have been provisioned.
 
 ## Collector / App mode gates
@@ -130,8 +191,8 @@ know about. Use a fresh dispatch on the latest protected main instead. Limit
 Actions/branch-management permissions to the owner/approved CI; a repository
 administrator can always manually override this project-level gate.
 
-Before `stage`, provision and test Access against **synthetic** data with the
-correct owner and an unrelated session. Set `OWNER_WEB_AUTH_VERIFIED=1`, exact
+Before `stage`, provision and test the chosen owner identity provider against **synthetic** data with the
+correct owner and an unrelated session. Set `OWNER_WEB_AUTH_PROVIDER=github` (or approved `access`), `OWNER_WEB_AUTH_VERIFIED=1`, exact
 `OWNER_ALLOWED_DASHBOARD_HOST` and matching `OWNER_DASHBOARD_URL` only after
 the chosen unoccupied domain and single-owner policy are verified. No host is
 silently registered. Anonymous GET/HEAD /login-or-deny checks run each stage
@@ -197,7 +258,7 @@ original JSONs, key, report, or bulk backup to public Git/Pages. Even though
 source data was already public, local privacy still applies. No key is read
 from the Mac Keychain automatically.
 
-1. Complete synthetic Access and a real dual-write and App validation. Run
+1. Complete synthetic authorization and a real dual-write and App validation. Run
    `python3 -m scripts.owner_dashboard.bootstrap inventory` to inspect metadata
    only. Prefer an uninterrupted backup: pin the source and subsequently use the
    incremental extension below. Only if writers cannot be coordinated for the
@@ -271,4 +332,4 @@ verify the private gate, stop. Do not weaken branch protections, copy personal
 keys to a new environment or dispatch an ordinary production workflow as a
 substitute. A temporary local-only synthetic run is not a real hosted rehearsal.
 
-Use `python3 -m scripts.owner_dashboard.synthetic --output /private/new-fake-generation` for first sign-in. It only uses fixed year-2000 fictional counters, labels its HTML as a test, and does not accept real input files. Run the default publish validation; use the deliberate publisher apply mode on the separate private namespace only after the empty Access gate is in place.
+Use `python3 -m scripts.owner_dashboard.synthetic --output /private/new-fake-generation` for first sign-in. It only uses fixed year-2000 fictional counters, labels its HTML as a test, and does not accept real input files. Run the default publish validation; use the deliberate publisher apply mode on the separate private namespace only after the empty verified-auth gate is in place.

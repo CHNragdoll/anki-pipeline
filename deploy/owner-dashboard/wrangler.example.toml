@@ -1,4 +1,4 @@
-# Copy to untracked wrangler.local.toml only AFTER owner access gate is configured.
+# Copy to untracked wrangler.local.toml only AFTER auth registration is reviewed.
 # Do not add [assets], Vite static assets, service-binding routing, or a public origin.
 name = "anki-owner-dashboard"
 main = "worker.mjs"
@@ -9,4 +9,19 @@ preview_urls = false
 # [[kv_namespaces]]
 # binding = "OWNER_REPORTS"
 # id = "<dedicated private namespace>"
-# Set OWNER_EMAIL and OWNER_ACCESS_AUD as Worker secrets.
+# Explicit auth mode required; missing/unknown values refuse all routes.
+# [vars]
+# OWNER_AUTH_MODE = "github"
+# OWNER_ORIGIN = "https://<dedicated-host>"
+# OWNER_GITHUB_CLIENT_ID = "<new identity-only OAuth app ID>"
+# OWNER_GITHUB_ID = "<verified immutable numeric owner ID>"
+# Set OWNER_GITHUB_CLIENT_SECRET and OWNER_SESSION_KEY as Worker secrets.
+# Optional alternative: OWNER_AUTH_MODE="access" and OWNER_EMAIL, OWNER_ACCESS_AUD
+# in Worker secrets, with independently verified Cloudflare Access.
+[observability]
+enabled = false
+[observability.logs]
+enabled = false
+invocation_logs = false
+[observability.traces]
+enabled = false
