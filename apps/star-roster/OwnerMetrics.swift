@@ -92,7 +92,7 @@ actor OwnerMetricsArchive {
 
     func cached() async -> OwnerMetricsPayload? {
         if let last { return last }
-        guard let saved = Self.loadSaved(),
+        guard let saved = Self.loadSaved(), saved.pointer.protectedDashboardURL != nil,
               let payload = try? await Self.decode(saved.pointer, zip: saved.zip,
                                                       decrypt: { try await Archive().decryptOwnerBytes($0) }) else { return nil }
         last = payload
@@ -119,6 +119,9 @@ actor OwnerMetricsArchive {
                 let data = try await Archive().publicRun(path: Self.pointerPath)
                 let pointer = try JSONDecoder().decode(OwnerMetricsPointer.self, from: data)
                 guard pointer.usable else { throw OwnerMetricsError.invalidArtifact }
+                // The publisher issues a live dashboardURL only after the real owner
+                // web gate. Rehearsal bundles deliberately lack it; never activate from those.
+                guard pointer.protectedDashboardURL != nil else { throw OwnerMetricsError.unavailable }
                 if let cached, let old = cached.pointer.date, let new = pointer.date, new <= old {
                     return cached
                 }

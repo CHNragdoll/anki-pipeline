@@ -23,6 +23,8 @@ class OwnerMetricsNativeTests(unittest.TestCase):
             self.assertIn("archive.metricsRun(path: path, owner: owner)", files[name])
             self.assertNotIn("await archive.publicRun(path: path)", files[name])
         self.assertIn("guard !OwnerMetricsArchive.required else", files["OwnerMetrics.swift"])
+        self.assertIn("guard pointer.protectedDashboardURL != nil else", files["OwnerMetrics.swift"])
+        self.assertIn("saved.pointer.protectedDashboardURL != nil", files["OwnerMetrics.swift"])
         self.assertIn("if owner || OwnerMetricsArchive.required", files["Roster.swift"])
         self.assertIn("uncachedLegacyRunCount", files["MetricsExport.swift"])
         self.assertIn("next.owner ? offlineHTML(next.html) : next.html", files["ProjectDashboard.swift"])
