@@ -47,7 +47,7 @@ class DownloadSourceTimesNativeTests(unittest.TestCase):
             self.assertEqual(result.returncode,0,result.stderr)
             test=subprocess.run([str(binary)],capture_output=True,text=True,timeout=90)
             self.assertEqual(test.returncode,0,test.stderr)
-            self.assertEqual(test.stdout.count("PASS "),16,test.stdout)
+            self.assertEqual(test.stdout.count("PASS "),19,test.stdout)
 
 if __name__ == "__main__":
     unittest.main()

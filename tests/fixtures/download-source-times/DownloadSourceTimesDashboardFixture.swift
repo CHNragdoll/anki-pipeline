@@ -3,7 +3,11 @@ import Foundation
 import SwiftUI
 
 struct Archive {
-    func encryptedExportRun(path: String) async throws -> Data {
+    func cachedDownloadSources() async -> Data? { nil }
+    func latestDownloadSources() async throws -> (data:Data,cachedFallback:Bool) {
+        (try await encryptedExportRun(path:"latest-download-sources.json.gpg"),false)
+    }
+    private func encryptedExportRun(path: String) async throws -> Data {
         precondition(path == "latest-download-sources.json.gpg")
         return Data("""
         {"version":1,"zone":"Asia/Shanghai","start":"2026-11-27","end":"2026-12-26","collectedAt":"2026-12-25T17:02:04.603Z",

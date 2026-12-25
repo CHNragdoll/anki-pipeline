@@ -45,6 +45,38 @@ if ["--git-worktree-fixture", "--git-worktree-ui-fixture", "--git-worktree-audit
         }
     }
     dispatchMain()
+} else if CommandLine.arguments.dropFirst().first == "--download-source-cache-refresh" {
+    guard CommandLine.arguments.count==2 else { exit(64) }
+    Task {
+        do {
+            let result=try await Archive().latestDownloadSources()
+            let report=try DownloadSourceReport.verified(result.data)
+            let channels=DownloadSourceReport.channelCounts(report.rows)
+            let detail=report.requestDetails(),unknown=report.unknownSummary(days:30,release:"",format:"")
+            let timed=detail.rows.filter{$0.occurredAt != nil}.reduce(0){$0+$1.requests}
+            let pages=detail.rows.filter{$0.page != nil}.reduce(0){$0+$1.requests}
+            print("source_report=verified collected_at="+report.collectedAt+" website="+String(channels.website)+" legacy="+String(channels.legacy)+" readme="+String(channels.readme)+" timed="+String(timed)+" pages="+String(pages)+" unknown="+(unknown.unknown.map(String.init) ?? "unavailable")+" cached_fallback="+String(result.cachedFallback))
+            exit(EXIT_SUCCESS)
+        } catch {
+            print("Verified encrypted source report unavailable.")
+            exit(EXIT_FAILURE)
+        }
+    }
+    dispatchMain()
+} else if CommandLine.arguments.dropFirst().first == "--cloudflare-archive-cache-refresh" {
+    guard CommandLine.arguments.count==2 else { exit(64) }
+    Task {
+        do {
+            let result=try await Archive().latestCloudflare()
+            let model=try CloudflareReport.verified(result.data)
+            print("cloudflare_archive=verified collected_at="+model.collectedAt+" days="+String(model.days.count)+" hourly="+String(model.hourly?.count ?? 0)+" uv="+String(model.uvDays?.count ?? 0)+" detail_sets="+String(model.detailSets?.count ?? 0)+" cached_fallback="+String(result.cachedFallback))
+            exit(EXIT_SUCCESS)
+        } catch {
+            print("Verified encrypted Cloudflare report unavailable.")
+            exit(EXIT_FAILURE)
+        }
+    }
+    dispatchMain()
 } else if CommandLine.arguments.dropFirst().first == "--verify" {
     Task {
         do {

@@ -192,6 +192,22 @@ struct Archive {
         return try await decrypt(path: path, gpg: gpg)
     }
 
+    func cachedDownloadSources() async -> Data? {
+        await LatestPrivateMetricArchive.downloadSources.cached()
+    }
+
+    func latestDownloadSources() async throws -> (data:Data,cachedFallback:Bool) {
+        try await LatestPrivateMetricArchive.downloadSources.latest()
+    }
+
+    func cachedCloudflare() async -> Data? {
+        await LatestPrivateMetricArchive.cloudflare.cached()
+    }
+
+    func latestCloudflare() async throws -> (data:Data,cachedFallback:Bool) {
+        try await LatestPrivateMetricArchive.cloudflare.latest()
+    }
+
     func decryptOwnerBytes(_ encrypted: Data) async throws -> Data {
         guard FileManager.default.isReadableFile(atPath: key.path) else { throw RosterError.noKey }
         guard let gpg = ["/opt/homebrew/bin/gpg", "/usr/local/bin/gpg", "/usr/local/MacGPG2/bin/gpg"]
@@ -394,5 +410,122 @@ private enum ArchiveFiles {
         try? files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
                                    attributes: [.posixPermissions: 0o700])
         try? data.write(to: url, options: .atomic)
+    }
+}
+
+/// Mutable encrypted source reports use a verified immutable Git blob and
+/// private last-known-good ciphertext. Never read a public plaintext report.
+private actor LatestPrivateMetricArchive {
+    static let downloadSources = LatestPrivateMetricArchive(.downloadSources)
+    static let cloudflare = LatestPrivateMetricArchive(.cloudflare)
+    private enum Kind {
+        case downloadSources,cloudflare
+        var path:String {
+            switch self { case .downloadSources:"latest-download-sources.json.gpg";case .cloudflare:"latest-cloudflare.json.gpg" }
+        }
+        var cacheName:String {
+            switch self { case .downloadSources:"verified-download-sources.json";case .cloudflare:"verified-cloudflare.json" }
+        }
+        func verificationDate(_ data:Data)throws->Date {
+            let collectedAt:String
+            switch self {
+            case .downloadSources: collectedAt=try DownloadSourceReport.verified(data).collectedAt
+            case .cloudflare: collectedAt=try CloudflareReport.verified(data).collectedAt
+            }
+            guard let date=DownloadSourceReport.date(collectedAt) else { throw RosterError.invalidResponse }
+            return date
+        }
+    }
+    private let kind:Kind
+    private let cache:PrivateMetricCiphertextCache
+    private init(_ kind:Kind) {
+        self.kind=kind
+        cache = .init(location:FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".local/share/anki-pipeline/owner-metrics",isDirectory:true)
+            .appendingPathComponent(kind.cacheName))
+    }
+    private struct Metadata: Decodable { let sha,path,type:String; let size:Int }
+    private struct Blob: Decodable { let sha,content,encoding:String; let size:Int }
+    private struct Verified {
+        let box:DownloadSourceBox
+        let data:Data
+        let date:Date
+    }
+    private var last:Verified?
+    private var inFlight:Task<(data:Data,cachedFallback:Bool),Error>?
+
+    private func verify(_ box:DownloadSourceBox) async throws -> Verified {
+        guard box.valid else { throw RosterError.invalidResponse }
+        let data=try await Archive().decryptOwnerBytes(box.encrypted)
+        let date=try kind.verificationDate(data)
+        return .init(box:box,data:data,date:date)
+    }
+    private func readCache() async -> Verified? {
+        if let last { return last }
+        guard let box=try? cache.read(),
+              let verified=try? await verify(box) else { return nil }
+        last=verified
+        return verified
+    }
+    func cached() async -> Data? { await readCache()?.data }
+
+    func latest() async throws -> (data:Data,cachedFallback:Bool) {
+        if let inFlight { return try await inFlight.value }
+        let task=Task<(data:Data,cachedFallback:Bool),Error> {
+            let previous=await self.readCache()
+            do {
+                let reply=try await Self.gh(["repos/CHNragdoll/anki-pipeline/contents/"+self.kind.path+"?ref=project-metrics",
+                    "--jq","{sha,path,type,size}"],limit:32*1024)
+                let meta=try JSONDecoder().decode(Metadata.self,from:reply)
+                guard meta.path==self.kind.path,meta.type=="file",meta.size>0,
+                      meta.size<=DownloadSourceBox.limit,meta.sha.range(of:#"^[0-9a-f]{40}$"#,options:.regularExpression) != nil
+                else { throw RosterError.invalidResponse }
+                if let previous,previous.box.blobSHA==meta.sha,previous.box.encrypted.count==meta.size {
+                    return (previous.data,false)
+                }
+                let raw=try await Self.gh(["repos/CHNragdoll/anki-pipeline/git/blobs/"+meta.sha,
+                    "--jq","{sha,size,encoding,content}"],limit:2*DownloadSourceBox.limit)
+                let blob=try JSONDecoder().decode(Blob.self,from:raw)
+                guard blob.sha==meta.sha,blob.size==meta.size,blob.encoding=="base64",
+                      let sealed=Data(base64Encoded:blob.content.replacingOccurrences(of:"\n",with:"").replacingOccurrences(of:"\r",with:"")),
+                      sealed.count==meta.size else { throw RosterError.invalidResponse }
+                let current=try await self.verify(.init(blobSHA:meta.sha,encrypted:sealed))
+                if let previous,previous.date>current.date { return (previous.data,true) }
+                // Verified current data stays usable in memory if the local
+                // cache path is insecure or unavailable; never weaken mode.
+                self.last=current
+                try? self.cache.store(current.box)
+                return (current.data,false)
+            } catch {
+                if let previous { return (previous.data,true) }
+                throw error
+            }
+        }
+        inFlight=task
+        defer { inFlight=nil }
+        return try await task.value
+    }
+    private nonisolated static func gh(_ args:[String],limit:Int) async throws -> Data {
+        try await Task.detached(priority:.utility) {
+            guard let gh=["/opt/homebrew/bin/gh","/usr/local/bin/gh"].first(where:{FileManager.default.isExecutableFile(atPath:$0)})
+            else { throw RosterError.invalidResponse }
+            let p=Process(),out=Pipe()
+            p.executableURL=URL(fileURLWithPath:gh)
+            p.arguments=["api","--hostname","github.com"]+args
+            var env=ProcessInfo.processInfo.environment;env["GH_PROMPT_DISABLED"]="1";p.environment=env
+            p.standardInput=FileHandle.nullDevice;p.standardOutput=out;p.standardError=FileHandle.nullDevice
+            try p.run()
+            let timer=DispatchWorkItem { if p.isRunning { p.terminate() } }
+            DispatchQueue.global(qos:.utility).asyncAfter(deadline:.now()+22,execute:timer)
+            defer { timer.cancel() }
+            var data=Data()
+            while let b=try out.fileHandleForReading.read(upToCount:128*1024),!b.isEmpty {
+                if data.count+b.count>limit { if p.isRunning{p.terminate()};p.waitUntilExit();throw RosterError.invalidResponse }
+                data.append(b)
+            }
+            p.waitUntilExit()
+            guard p.terminationStatus==0 else { throw RosterError.invalidResponse }
+            return data
+        }.value
     }
 }

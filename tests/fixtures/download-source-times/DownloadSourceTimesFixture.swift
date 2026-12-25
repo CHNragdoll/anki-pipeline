@@ -3,7 +3,8 @@ import Foundation
 import SwiftUI
 
 struct Archive {
-    func encryptedExportRun(path: String) async throws -> Data { fatalError("Unexpected actual archive") }
+    func cachedDownloadSources() async -> Data? { nil }
+    func latestDownloadSources() async throws -> (data:Data,cachedFallback:Bool) { fatalError("Unexpected actual archive") }
 }
 enum MetricsTimeZone {
     case beijing, utc
@@ -228,6 +229,68 @@ enum MetricsTimeZone {
         precondition(DownloadSourceReport.validatedPageURL(readmePage,source:"readme",evidence:"tagged")==nil)
         precondition(DownloadSourceReport.validatedPageURL(exact,source:"website",evidence:"readme-entry")==nil)
         print("PASS only canonical owned source path or fixed README marker is clickable; no private URL components")
+        var withPreCoverage=rec
+        withPreCoverage["coverageSince"]="2026-12-25T16:00:00Z"
+        withPreCoverage["asOf"]="2026-12-25T18:00:00Z"
+        let beforeSince=interval("2026-12-25T15:55:00Z","2026-12-25T16:02:00Z",[
+            observation("1","coverage_unknown",nil,nil,nil),observation("2","coverage_unknown",nil,nil,nil)])
+        let safeLater=interval("2026-12-25T16:02:00Z","2026-12-25T17:00:00Z",[
+            observation("1","estimated",10,1,9),observation("2","estimated",3,1,2)])
+        withPreCoverage["intervals"]=[beforeSince,safeLater]
+        let actualShape=try decode([after],reconciliation:withPreCoverage).unknownSummary(days:7,release:"",format:"")
+        precondition(actualShape.unknown==11 && actualShape.raw==13 && actualShape.tracked==2 &&
+                     actualShape.unavailablePairs==2 && actualShape.estimatedPairs==2 &&
+                     actualShape.windows[0].failures["coverage_unknown"]==2)
+        var malicious=beforeSince
+        malicious["rows"]=[observation("1","estimated",999,0,999)]
+        malicious["zeroAssetIds"]=["2"]
+        withPreCoverage["intervals"]=[malicious,safeLater]
+        let protected=try decode([after],reconciliation:withPreCoverage).unknownSummary(days:7,release:"",format:"")
+        precondition(protected.unknown==11 && protected.unavailablePairs==2)
+        print("PASS pre-watermark coverage_unknown windows contribute no estimate while valid later windows remain visible")
+        let bytes=Data("hello".utf8)
+        let box=DownloadSourceBox(blobSHA:"b6fc4c620b67d95f953a5c1c1230aaab5db5a1b0", encrypted:bytes)
+        precondition(box.valid)
+        precondition(!DownloadSourceBox(blobSHA:"0000000000000000000000000000000000000000",encrypted:bytes).valid)
+        precondition(!DownloadSourceBox(blobSHA:box.blobSHA,encrypted:Data("wrong".utf8)).valid)
+        let validData=try JSONSerialization.data(withJSONObject:["version":1,"zone":"Asia/Shanghai","start":"2026-12-01","end":"2026-12-26","collectedAt":"2026-12-25T17:02:04Z","rows":[after]])
+        let validated=try DownloadSourceReport.verified(validData)
+        precondition(validated.rows.count==1)
+        let corruptData=try JSONSerialization.data(withJSONObject:["version":1,"zone":"Asia/Shanghai","start":"bad","end":"2026-12-26","collectedAt":"bad","rows":[after]])
+        precondition((try? DownloadSourceReport.verified(corruptData))==nil)
+        print("PASS Git immutable ciphertext hash and verified report schema/date gate")
+        let folder=FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("source-cache-fixture-"+UUID().uuidString)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:false,attributes:[.posixPermissions:0o700])
+        defer{try? FileManager.default.removeItem(at:folder)}
+        let cache=PrivateMetricCiphertextCache(location:folder.appendingPathComponent("cache.json"))
+        try cache.store(box)
+        let stored=try cache.read()
+        precondition(stored?.blobSHA==box.blobSHA)
+        try FileManager.default.setAttributes([.posixPermissions:0o644],ofItemAtPath:cache.location.path)
+        precondition((try? cache.read())==nil)
+        var accepted=true
+        do { try cache.store(box) } catch { accepted=false }
+        precondition(!accepted)
+        try FileManager.default.setAttributes([.posixPermissions:0o600],ofItemAtPath:cache.location.path)
+        let existing=folder.appendingPathComponent("original.json")
+        try FileManager.default.moveItem(at:cache.location,to:existing)
+        try FileManager.default.createSymbolicLink(at:cache.location,withDestinationURL:existing)
+        precondition((try? cache.read())==nil)
+        accepted=true;do{try cache.store(box)}catch{accepted=false};precondition(!accepted)
+        let linkTarget=try FileManager.default.destinationOfSymbolicLink(atPath:cache.location.path)
+        precondition(linkTarget==existing.path)
+        try FileManager.default.removeItem(at:cache.location)
+        try cache.store(box)
+        try FileManager.default.setAttributes([.posixPermissions:0o755],ofItemAtPath:folder.path)
+        precondition((try? cache.read())==nil)
+        try FileManager.default.setAttributes([.posixPermissions:0o700],ofItemAtPath:folder.path)
+        let alias=folder.appendingPathComponent("alias")
+        try FileManager.default.createSymbolicLink(at:alias,withDestinationURL:folder)
+        let linked=PrivateMetricCiphertextCache(location:alias.appendingPathComponent("cache.json"))
+        precondition((try? linked.read())==nil)
+        print("PASS encrypted cache regular owner-only file and directory; reject symlink or insecure modes and preserve prior record")
+
+
 
     }
 }
