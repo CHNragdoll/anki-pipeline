@@ -87,12 +87,13 @@ private enum ForkData {
 
     static func history() async throws -> ForkHistory {
         let archive = Archive()
-        let paths = try await archive.recordedPaths(["snapshot.json", "forks.json.gpg"])
-        let totalPaths = paths["snapshot.json"] ?? []
+        let owner = try await OwnerMetricsAccess.useOwnerArchive()
+        let paths = try await archive.recordedPaths(["snapshot.json", "owner-snapshot.json.gpg", "forks.json.gpg"])
+        let totalPaths = archive.metricsRunPaths(paths, owner: owner)
         let rosterPaths = paths["forks.json.gpg"] ?? []
 
         async let totals = archive.readBatch(totalPaths) { path in
-            try archive.decoder().decode(ProjectMetrics.Run.self, from: await archive.publicRun(path: path))
+            try archive.decoder().decode(ProjectMetrics.Run.self, from: await archive.metricsRun(path: path, owner: owner))
         }
         async let samples = archive.readBatch(rosterPaths) { path in
             try await archive.encryptedForkRun(path: path)
@@ -101,7 +102,8 @@ private enum ForkData {
         let complete = privateRows.filter { $0.forks != nil }
         return ForkHistory(totals: ProjectMetrics.uniqueRuns(publicRows),
                            privateSamples: complete.sorted { $0.collectedAt > $1.collectedAt },
-                           missing: totalPaths.count + rosterPaths.count - publicRows.count - complete.count)
+                           missing: totalPaths.count + rosterPaths.count - publicRows.count - complete.count +
+                            archive.uncachedLegacyRunCount(paths, owner: owner, selected: totalPaths))
     }
 
 

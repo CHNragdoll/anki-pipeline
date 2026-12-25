@@ -542,7 +542,7 @@ private struct RosterView: View {
                 if snapshot.steps.contains(where: {
                     $0.name == "Update only the dedicated data branch" && $0.conclusion == "success"
                 }) {
-                    Link("查看本次采集快照 JSON",
+                    Link(OwnerMetricsArchive.required ? "查看本次加密快照" : "查看本次采集快照 JSON",
                          destination: MetricsWorkflow.snapshotPage(runID: runID, attempt: snapshot.runAttempt))
                 }
             }
