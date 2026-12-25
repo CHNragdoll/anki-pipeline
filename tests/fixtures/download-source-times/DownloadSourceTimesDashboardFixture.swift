@@ -1,0 +1,46 @@
+// Isolated, labeled synthetic visual fixture. Never reads owner archives or affects real counts.
+import Foundation
+import SwiftUI
+
+struct Archive {
+    func encryptedExportRun(path: String) async throws -> Data {
+        precondition(path == "latest-download-sources.json.gpg")
+        return Data("""
+        {"version":1,"zone":"Asia/Shanghai","start":"2026-11-27","end":"2026-12-26","collectedAt":"2026-12-25T17:02:04.603Z",
+         "rows":[
+            {"day":"2026-12-25","source":"readme","release":"math-exams","asset":"fixture-historical.pdf","subject":"数学","coverage":"合成","requests":2},
+            {"day":"2026-12-26","source":"website","release":"math-exams","asset":"fixture-timed.pdf","subject":"数学","coverage":"合成","requests":3},
+            {"day":"2026-12-26","source":"legacy","release":"math-exams","asset":"fixture-timed.apkg","subject":"数学","coverage":"合成","requests":1}
+         ],"events":[
+            {"occurredAt":"2026-12-25T16:40:51Z","source":"legacy","release":"math-exams","asset":"fixture-timed.apkg","subject":"数学","coverage":"合成","requests":1},
+            {"occurredAt":"2026-12-25T16:02:04Z","source":"website","release":"math-exams","asset":"fixture-timed.pdf","subject":"数学","coverage":"合成","requests":2}
+         ],"eventsTruncated":false}
+        """.utf8)
+    }
+}
+enum MetricsTimeZone: String, CaseIterable, Identifiable {
+    case beijing = "Asia/Shanghai", utc = "UTC"
+    var id: Self { self }
+    var label: String { self == .beijing ? "北京时间" : "UTC" }
+    var value: TimeZone { TimeZone(identifier:rawValue)! }
+    var day: Date.VerbatimFormatStyle {
+        .init(format:"\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)",locale:Locale(identifier:"zh_CN"),timeZone:value,calendar:Calendar(identifier:.gregorian))
+    }
+    var clock: Date.VerbatimFormatStyle {
+        .init(format:"\(hour: .twoDigits(clock:.twentyFourHour,hourCycle:.zeroBased)):\(minute:.twoDigits):\(second:.twoDigits)",locale:Locale(identifier:"zh_CN"),timeZone:value,calendar:Calendar(identifier:.gregorian))
+    }
+}
+@main struct DownloadSourceTimesDashboardFixture: App {
+    @State private var zone=MetricsTimeZone.beijing
+    var body: some Scene {
+        Window("下载请求时间 · 隔离验收", id:"source-times-qa") {
+            VStack {
+                Text("合成验证样本 · 非真实下载量 · 不读写正式 App").font(.headline).padding(8)
+                Picker("查看时区",selection:$zone) {
+                    ForEach(MetricsTimeZone.allCases) { Text($0.label).tag($0) }
+                }.pickerStyle(.segmented).frame(width:220)
+                DownloadSourcesView(refreshID:1,timeZone:zone)
+            }.frame(minWidth:900,minHeight:680)
+        }.defaultSize(width:1100,height:850)
+    }
+}
