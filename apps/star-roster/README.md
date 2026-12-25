@@ -13,7 +13,7 @@ open 'apps/star-roster/Star 记录.app'
 
 脚本以当前 Mac 的架构构建并使用临时签名，默认输出到源码目录。也可将自定义 `.app` 路径作为第一个参数。
 
-若需随 App 提供离线下载栏目，可用 `STAR_METRICS_PREVIEW_HTML` 指向通过 `scripts/project_metrics.py --snapshot …` 生成的 `index.html` 后构建。App 优先使用公开站，在线栏目不可用时显示带采集时间的内置快照。
+若需随 App 提供离线下载栏目，可用 `STAR_METRICS_PREVIEW_HTML` 指向通过 `scripts/project_metrics.py --snapshot …` 生成的 `index.html` 后构建。App 启动时先显示带原始采集时间的最新本机真实快照（内置或此前已成功渲染并保存的公开统计），在线更新在后台完成，不因大文件下载而隐藏现有图表；没有任何快照时显示明确的加载/错误提示。仅缓存完整、已成功渲染的公开统计 HTML，不缓存加密名单或所有者报表。
 
 ## 配置 Git 记录
 

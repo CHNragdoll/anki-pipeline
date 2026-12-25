@@ -74,6 +74,21 @@ class StarRosterDesktopRegressionTests(unittest.TestCase):
                                   "Star": 5, "流量与渠道": 7, "提交与自动化": 4})
         self.assertEqual(sum(groups.values()), 47)
 
+    def test_dashboard_refresh_preserves_real_cached_snapshot_while_online_fetch_runs(self):
+        dashboard = self.source("ProjectDashboard.swift")
+        start = dashboard.split("private func startNavigation(", 1)[1].split("func changeModule(", 1)[0]
+        self.assertNotIn("view.alphaValue = 0", start)
+        self.assertIn("localSnapshot()", start)
+        self.assertLess(start.index("localSnapshot()"), start.index("Self.onlineDashboard()"))
+        self.assertIn("configuration.timeoutIntervalForResource = 90", dashboard)
+        self.assertIn("fetchedStamp < displayedStamp", start)
+        self.assertIn("captureStamp(html) != nil", dashboard)
+        self.assertIn("data.count <= 64 * 1024 * 1024", dashboard)
+        self.assertIn("self.cacheRenderedDashboard(html)", dashboard)
+        self.assertIn("Data(html.utf8).write(to: url, options: .atomic)", dashboard)
+        self.assertIn("本机真实快照", dashboard)
+        self.assertIn("Bundle.main.bundleIdentifier", dashboard)
+
     def test_hourly_recovery_keeps_deduplication_and_stops_unconfirmed_retries(self):
         app = self.source("StarApp.swift")
         core = self.source("MetricsScheduler.swift")
