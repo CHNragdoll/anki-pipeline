@@ -12,8 +12,12 @@ struct Archive {
             {"day":"2026-12-26","source":"website","release":"math-exams","asset":"all-math1-questions-20261108.pdf","subject":"数学","coverage":"合成","requests":3},
             {"day":"2026-12-26","source":"legacy","release":"math-exams","asset":"fixture-timed.apkg","subject":"数学","coverage":"合成","requests":1}
          ],"events":[
-            {"occurredAt":"2026-12-25T16:40:51Z","source":"legacy","release":"math-exams","asset":"fixture-timed.apkg","subject":"数学","coverage":"合成","requests":1},
-            {"occurredAt":"2026-12-25T16:02:04Z","source":"website","release":"math-exams","asset":"all-math1-questions-20261108.pdf","subject":"数学","coverage":"合成","requests":2}
+            {"occurredAt":"2026-12-25T16:40:51Z","source":"legacy","release":"math-exams","asset":"fixture-timed.apkg","subject":"数学","coverage":"合成","requests":1,
+             "pages":[{"url":"https://chnragdoll.github.io/anki-pipeline/math/","evidence":"matching-referrer","requests":1}]},
+            {"occurredAt":"2026-12-25T16:02:04Z","source":"website","release":"math-exams","asset":"all-math1-questions-20261108.pdf","subject":"数学","coverage":"合成","requests":2,
+             "pages":[{"url":"https://kaoyan.dad.ac.cn/math/","evidence":"matching-referrer","requests":1},{"url":"https://kaoyan.dad.ac.cn/catalog/math-exams/","evidence":"tagged","requests":1}]},
+            {"occurredAt":"2026-12-25T15:42:07Z","source":"readme","release":"math-exams","asset":"fixture-historical.pdf","subject":"数学","coverage":"合成","requests":1,
+             "pages":[{"url":"https://github.com/CHNragdoll/anki-pipeline","evidence":"readme-entry","requests":1}]}
          ],"eventsTruncated":false,
          "reconciliation":{"version":1,"method":"release_delta_minus_requests","coverageSince":"2026-12-25T16:00:00Z","asOf":"2026-12-25T17:02:04Z",
            "assets":{

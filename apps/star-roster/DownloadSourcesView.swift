@@ -13,10 +13,55 @@ struct DownloadSourceReport: Decodable {
     }
     // v1 reports before timestamp collection contain daily rows only. The
     // optional detail buckets are a subset of these authoritative totals.
+    struct PageIdentity: Hashable {
+        let url, evidence: String
+    }
+    struct Page: Decodable {
+        let url, evidence: String
+        let requests: Int
+        var identity: PageIdentity { .init(url:url,evidence:evidence) }
+    }
     struct Event: Decodable {
         let occurredAt, source, release, asset: String
         let subject, coverage: String
         let requests: Int
+        // Optional child dimension. Parent request counts remain authoritative.
+        let pages: [Page]?
+        let malformedPages: Bool
+        private enum CodingKeys: String,CodingKey {
+            case occurredAt, source, release, asset, subject, coverage, requests, pages
+        }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy:CodingKeys.self)
+            occurredAt = try c.decode(String.self,forKey:.occurredAt)
+            source = try c.decode(String.self,forKey:.source)
+            release = try c.decode(String.self,forKey:.release)
+            asset = try c.decode(String.self,forKey:.asset)
+            subject = try c.decode(String.self,forKey:.subject)
+            coverage = try c.decode(String.self,forKey:.coverage)
+            requests = try c.decode(Int.self,forKey:.requests)
+            if try !c.contains(.pages) || c.decodeNil(forKey:.pages) {
+                pages = nil; malformedPages = false
+            } else {
+                pages = try? c.decode([Page].self,forKey:.pages)
+                malformedPages = pages == nil
+            }
+        }
+        func validPages() -> [PageIdentity:Int]? {
+            guard !malformedPages, (pages?.count ?? 0) <= 2000 else { return nil }
+            var result: [PageIdentity:Int] = [:]
+            var total = 0
+            for child in pages ?? [] {
+                guard child.requests > 0, result[child.identity] == nil,
+                      DownloadSourceReport.validatedPageURL(child.url,source:source,evidence:child.evidence) != nil
+                else { return nil }
+                let (sum,overflow) = total.addingReportingOverflow(child.requests)
+                guard !overflow, sum <= requests else { return nil }
+                total = sum
+                result[child.identity] = child.requests
+            }
+            return result
+        }
     }
     struct Key: Hashable {
         let day, source, release, asset: String
@@ -31,11 +76,20 @@ struct DownloadSourceReport: Decodable {
         let row: Row
         let occurredAt: Date?
         let requests: Int
+        let page: PageIdentity?
+        init(row:Row,occurredAt:Date?,requests:Int,page:PageIdentity? = nil) {
+            self.row=row; self.occurredAt=occurredAt; self.requests=requests; self.page=page
+        }
         var key: Key { Key(row) }
     }
     struct Projection {
         let rows: [Detail]
         let inconsistent: Bool
+        let pagesInconsistent: Bool
+    }
+    private struct TimedBucket {
+        var requests = 0
+        var pages: [PageIdentity:Int] = [:]
     }
     let version: Int
     let zone, start, end, collectedAt: String
@@ -125,13 +179,52 @@ struct DownloadSourceReport: Decodable {
         let readme = rows.filter { $0.source == "readme" }.reduce(0) { $0 + $1.requests }
         return .init(website:website,legacy:legacy,readme:readme)
     }
-    /// These are the actual entry-point roots; we never recorded the
-    /// individual web page where a download took place.
+    /// These are entry-point roots for parent channel totals and old detail
+    /// without a recorded page. They never imply a specific historical page.
     static func entryURL(_ source: String) -> URL? {
         let roots = ["website":"https://kaoyan.dad.ac.cn/",
                      "legacy":"https://chnragdoll.github.io/anki-pipeline/",
                      "readme":"https://github.com/CHNragdoll/anki-pipeline#readme"]
         return roots[source].flatMap(URL.init(string:))
+    }
+
+    /// Strict structural validation of the producer's canonical owned-page
+    /// contract (archive history may include an old now-retired page).
+    /// The page dimension cannot carry query/fragment, user info, arbitrary
+    /// routes, external origins or personal identifiers.
+    static func validatedPageURL(_ raw:String,source:String,evidence:String) -> URL? {
+        if source == "readme" {
+            guard evidence == "readme-entry", raw == "https://github.com/CHNragdoll/anki-pipeline"
+            else { return nil }
+            return URL(string:raw)
+        }
+        guard evidence == "tagged" || evidence == "matching-referrer" else { return nil }
+        let origin: String
+        let prefix: String
+        if source == "website" { origin="https://kaoyan.dad.ac.cn"; prefix="" }
+        else if source == "legacy" { origin="https://chnragdoll.github.io"; prefix="/anki-pipeline" }
+        else { return nil }
+        let root = origin + prefix
+        guard raw.hasPrefix(root+"/"), !raw.contains("%"), !raw.contains("?"), !raw.contains("#")
+        else { return nil }
+        let path = String(raw.dropFirst(root.count))
+        let route = #"^/(?:$|(?:math|politics|english|cs408|management199|economics396|answer-sheets|workbooks)/$|(?:catalog|resources)/[A-Za-z0-9][A-Za-z0-9._-]{0,120}/$)"#
+        guard let match=path.range(of:route,options:.regularExpression),match==path.startIndex..<path.endIndex,
+              let components=URLComponents(string:raw),components.scheme=="https",
+              components.host==URL(string:origin)?.host,components.port==nil,components.user==nil,
+              components.password==nil,components.query==nil,components.fragment==nil,
+              components.percentEncodedPath==prefix+path,components.url?.absoluteString==raw
+        else { return nil }
+        return components.url
+    }
+
+    static func evidenceLabel(_ evidence:String) -> String {
+        switch evidence {
+        case "matching-referrer": "匹配来源页 · 浏览器路径核对"
+        case "tagged": "链接标记页 · 可能被复制／转发"
+        case "readme-entry": "README 标记入口 · 可能被复制／转发"
+        default: "具体页面未记录"
+        }
     }
 
     struct DirectCatalog: Decodable {
@@ -201,9 +294,11 @@ struct DownloadSourceReport: Decodable {
         let fractional = ISO8601DateFormatter()
         fractional.formatOptions.insert(.withFractionalSeconds)
         let grouped = Dictionary(grouping: rows, by: Key.init)
-        var buckets: [Key: [Date: Int]] = [:]
+        var buckets: [Key: [Date: TimedBucket]] = [:]
         var rejected = Set<Key>()
+        var duplicateSeconds: [Key:Set<Date>] = [:]
         var inconsistent = false
+        var pagesInconsistent = false
         for event in events ?? [] {
             guard event.requests > 0,
                   let time = plain.date(from: event.occurredAt) ?? fractional.date(from: event.occurredAt) else {
@@ -212,12 +307,25 @@ struct DownloadSourceReport: Decodable {
             let key = Key(day: beijing.string(from: time), event: event)
             guard let daily = grouped[key], daily.count == 1, !rejected.contains(key),
                   daily[0].requests > 0 else { inconsistent = true; continue }
-            let (count, overflow) = (buckets[key]?[time] ?? 0).addingReportingOverflow(event.requests)
-            guard !overflow, count <= daily[0].requests else {
+            // Producer contract has one parent per timestamp/file/source.
+            // A repeated parent could be pagination corruption; never turn it
+            // into fabricated measured seconds or page counts. Other valid
+            // parent times for this daily row can remain, with a date residual.
+            if duplicateSeconds[key]?.contains(time) == true || buckets[key]?[time] != nil {
+                duplicateSeconds[key,default:[]].insert(time)
+                buckets[key]?.removeValue(forKey:time)
+                inconsistent = true
+                continue
+            }
+            guard event.requests <= daily[0].requests else {
                 rejected.insert(key); buckets.removeValue(forKey: key); inconsistent = true
                 continue
             }
-            buckets[key, default: [:]][time] = count
+            var bucket = TimedBucket(requests:event.requests)
+            if let pages = event.validPages() {
+                bucket.pages = pages
+            } else { pagesInconsistent = true }
+            buckets[key, default: [:]][time] = bucket
         }
         var result: [Detail] = []
         for row in rows where row.requests > 0 {
@@ -225,8 +333,8 @@ struct DownloadSourceReport: Decodable {
             var count = 0
             let entries = rejected.contains(key) ? [:] : buckets[key] ?? [:]
             var overflow = false
-            for amount in entries.values {
-                let (sum, over) = count.addingReportingOverflow(amount)
+            for bucket in entries.values {
+                let (sum, over) = count.addingReportingOverflow(bucket.requests)
                 if over || sum > row.requests { overflow = true; break }
                 count = sum
             }
@@ -235,8 +343,15 @@ struct DownloadSourceReport: Decodable {
                 result.append(.init(row: row, occurredAt: nil, requests: row.requests))
                 continue
             }
-            for (time, amount) in entries {
-                result.append(.init(row: row, occurredAt: time, requests: amount))
+            for (time, bucket) in entries {
+                var accounted = 0
+                for (page,amount) in bucket.pages {
+                    result.append(.init(row:row,occurredAt:time,requests:amount,page:page))
+                    accounted += amount
+                }
+                if bucket.requests > accounted {
+                    result.append(.init(row:row,occurredAt:time,requests:bucket.requests-accounted))
+                }
             }
             if row.requests > count {
                 result.append(.init(row: row, occurredAt: nil, requests: row.requests - count))
@@ -247,9 +362,15 @@ struct DownloadSourceReport: Decodable {
             if $0.occurredAt != $1.occurredAt {
                 return ($0.occurredAt ?? .distantPast) > ($1.occurredAt ?? .distantPast)
             }
-            return ($0.row.source, $0.row.release, $0.row.asset) < ($1.row.source, $1.row.release, $1.row.asset)
+            let a = ($0.row.source, $0.row.release, $0.row.asset)
+            let b = ($1.row.source, $1.row.release, $1.row.asset)
+            if a != b { return a < b }
+            if let left=$0.page,let right=$1.page {
+                return (left.url,left.evidence) < (right.url,right.evidence)
+            }
+            return $0.page != nil && $1.page == nil
         }
-        return Projection(rows: result, inconsistent: inconsistent)
+        return Projection(rows: result, inconsistent: inconsistent,pagesInconsistent: pagesInconsistent)
     }
 
     func unknownSummary(days: Int, release: String, format: String,
@@ -594,16 +715,21 @@ struct DownloadSourcesView: View {
         let pageCount = max(1, (detail.count + pageSize - 1) / pageSize)
         let page = min(detailPage, pageCount - 1)
         let visible = Array(detail.dropFirst(page * pageSize).prefix(pageSize))
-        Text("下载请求时刻与每日来源").font(.headline)
+        Text("下载请求时刻与来源网页").font(.headline)
         Text("精确时刻按\(timeZone.label)显示，统计日仍按北京时间；已知时刻 \(timed) 次，时刻未知 \(untimed) 次。旧记录或未收录时刻的剩余请求仅展示日期，不推测时间，也不与汇总重复计数。")
             .font(.caption).foregroundStyle(.secondary)
-        Text("来源列为实际入口根地址（未记录具体来访页面路径）；附件仅链接当前公开清单可核验的 GitHub 原始直链，不走归因接口。")
+        let knownPage = detail.reduce(0) { $0 + ($1.page == nil ? 0 : $1.requests) }
+        Text("网页路径或入口标记有记录 \(knownPage) 次，具体页面未记录 \(timed+untimed-knownPage) 次。来源按实际入口分组；仅在有可核验页面记录时显示其规范化网址（不含查询及片段）。链接标记页和 README 入口可能被复制，不能证明实际点击的页面；旧记录仅显示入口根地址。附件仅链接当前公开清单可核验的 GitHub 原始直链，不走归因接口。")
             .font(.caption).foregroundStyle(.secondary)
         if truncated {
             Text("服务端时刻明细已截断，未包含的请求保留为日期汇总。").font(.caption).foregroundStyle(.secondary)
         }
         if projection?.inconsistent == true {
             Text("部分时刻明细无效或与汇总不一致；保留原日期统计。").font(.caption).foregroundStyle(.secondary)
+        }
+        if projection?.pagesInconsistent == true {
+            Text("部分页面记录无法核验或超过该秒请求数；保留原请求时刻和数量，页面未知。")
+                .font(.caption).foregroundStyle(.secondary)
         }
         if detail.isEmpty {
             Text("当前条件暂无来源记录。").font(.callout).foregroundStyle(.secondary)
@@ -626,15 +752,27 @@ struct DownloadSourcesView: View {
                                 Text("日期汇总 · 时刻未知（北京时间）").font(.caption2).foregroundStyle(.secondary)
                             }
                         }.frame(minWidth: 165, alignment: .leading)
-                        if let entry = DownloadSourceReport.entryURL(item.row.source) {
-                            Link(destination:entry) {
-                                Text(entry.absoluteString).fixedSize(horizontal:false,vertical:true)
+                        VStack(alignment:.leading,spacing:2) {
+                            Text(item.row.source=="legacy" ? "官网 · 旧 .io" :
+                                 item.row.source=="website" ? "官网 · 新官网" :
+                                 item.row.source=="readme" ? "主 README" : item.row.source)
+                                .font(.caption2).foregroundStyle(.secondary)
+                            if let page=item.page,
+                               let url=DownloadSourceReport.validatedPageURL(page.url,source:item.row.source,evidence:page.evidence) {
+                                Link(destination:url) {
+                                    Text(url.absoluteString).fixedSize(horizontal:false,vertical:true)
+                                }.help(DownloadSourceReport.evidenceLabel(page.evidence))
+                                Text(DownloadSourceReport.evidenceLabel(page.evidence)).font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            } else if let entry = DownloadSourceReport.entryURL(item.row.source) {
+                                Link(destination:entry) {
+                                    Text(entry.absoluteString).fixedSize(horizontal:false,vertical:true)
+                                }.help("实际入口根地址（具体页面未记录）")
+                                Text("具体页面未记录").font(.caption2).foregroundStyle(.secondary)
+                            } else {
+                                Text("具体页面未记录").font(.caption2).foregroundStyle(.secondary)
                             }
-                            .help("实际入口根地址（不是逐次访问页面）")
-                            .frame(minWidth:165,maxWidth:245,alignment:.leading)
-                        } else {
-                            Text(item.row.source).frame(minWidth:165,alignment:.leading)
-                        }
+                        }.frame(minWidth:165,maxWidth:245,alignment:.leading)
                         if let asset = DownloadSourceReport.directAssetURL(item.row,catalog:publicCatalog) {
                             Link(item.row.asset,destination:asset).help("GitHub 原始直链：" + asset.absoluteString)
                         } else {

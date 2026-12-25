@@ -57,8 +57,8 @@ enum MetricsTimeZone {
         print("PASS invalid, unmatched and overcount detail fails closed to authoritative daily aggregate")
         let same=try decode([after],[event("2026-12-25T16:02:03Z"),event("2026-12-25T16:02:03Z")])
         let d=same.requestDetails()
-        precondition(d.rows.count==2 && d.rows.first?.requests==2 && d.rows.first?.occurredAt != nil)
-        print("PASS equal timestamp aggregates request count without identity or duplicate total")
+        precondition(d.inconsistent && d.rows.count==1 && d.rows.first?.requests==3 && d.rows.first?.occurredAt == nil)
+        print("PASS duplicate parent time fails closed to daily count, never invents a measured timestamp")
         // Realistic sustained 60k second buckets; date boundaries in Beijing
         // are reconciled before any display pagination occurs.
         let fmt=ISO8601DateFormatter();let calendar=Calendar(identifier:.gregorian)
@@ -153,5 +153,81 @@ enum MetricsTimeZone {
                      combined.withinOfficial(combined.legacy)==0.25)
         precondition(DownloadSourceReport.channelCounts([]).withinOfficial(0)==nil)
         print("PASS official parent equals new+legacy; child percentages within website, no duplicate measured totals")
+        func page(_ url:String,_ evidence:String,_ requests:Int)->[String:Any] {
+            ["url":url,"evidence":evidence,"requests":requests]
+        }
+        func withPages(_ e:[String:Any],_ pages:Any)->[String:Any] {
+            var e=e;e["pages"]=pages;return e
+        }
+        let exact = "https://kaoyan.dad.ac.cn/math/"
+        let tagged = "https://kaoyan.dad.ac.cn/catalog/math-one/"
+        let pageEvent = withPages(event("2026-12-25T16:02:03Z","synthetic.pdf",5),
+            [page(exact,"matching-referrer",2),page(tagged,"tagged",1)])
+        let pageReport = try decode([row("2026-12-26","synthetic.pdf",6)],[pageEvent])
+        let detailed = pageReport.requestDetails()
+        precondition(!detailed.inconsistent && !detailed.pagesInconsistent && detailed.rows.count==4)
+        precondition(detailed.rows.reduce(0){$0+$1.requests}==6)
+        precondition(detailed.rows.filter{$0.occurredAt != nil}.reduce(0){$0+$1.requests}==5)
+        precondition(detailed.rows.filter{$0.page != nil}.reduce(0){$0+$1.requests}==3)
+        precondition(detailed.rows.first{$0.page?.url==exact}?.requests==2)
+        precondition(detailed.rows.first{$0.page?.url==tagged}?.page?.evidence=="tagged")
+        precondition(detailed.rows.first{$0.occurredAt != nil && $0.page==nil}?.requests==2)
+        precondition(detailed.rows.first{$0.occurredAt == nil && $0.page==nil}?.requests==1)
+        print("PASS same-second actual page evidence, unknown-page remainder and date-only remainder without double counting")
+
+        let rejoined = try decode([row("2026-12-26","synthetic.pdf",4)],[
+            withPages(event("2026-12-25T16:02:03Z","synthetic.pdf",4),[page(exact,"matching-referrer",2),page(exact,"tagged",1)])
+        ]).requestDetails()
+        precondition(!rejoined.pagesInconsistent && rejoined.rows.count==3)
+        precondition(rejoined.rows.first{$0.page?.evidence=="matching-referrer"}?.requests==2)
+        precondition(rejoined.rows.first{$0.page?.evidence=="tagged"}?.requests==1)
+        precondition(rejoined.rows.first{$0.page==nil}?.requests==1)
+        let corrupt = try decode([row("2026-12-26","synthetic.pdf",5)],[
+            withPages(event("2026-12-25T16:02:03Z","synthetic.pdf",2),[page(exact,"matching-referrer",2)]),
+            withPages(event("2026-12-25T16:02:03Z","synthetic.pdf",2),[page(exact,"tagged",2)]),
+            withPages(event("2026-12-25T16:02:04Z","synthetic.pdf",1),[page(tagged,"tagged",1)])
+        ]).requestDetails()
+        precondition(corrupt.inconsistent && corrupt.rows.count==2 &&
+            corrupt.rows.first?.page?.url==tagged && corrupt.rows.first?.requests==1 &&
+            corrupt.rows.last?.page==nil && corrupt.rows.last?.occurredAt==nil &&
+            corrupt.rows.last?.requests==4)
+        print("PASS same URL with different child evidence separated; duplicate parent cannot allocate false seconds or pages")
+
+        for invalid in [
+            withPages(event("2026-12-25T16:02:03Z","synthetic.pdf",3),[page(exact,"matching-referrer",4)]),
+            withPages(event("2026-12-25T16:02:03Z","synthetic.pdf",3),[page(exact,"matching-referrer",1),page(exact,"matching-referrer",1)]),
+            withPages(event("2026-12-25T16:02:03Z","synthetic.pdf",3),[page("https://evil.example/math/","tagged",1)]),
+            withPages(event("2026-12-25T16:02:03Z","synthetic.pdf",3),[page(exact+"?utm_secret=x","tagged",1)]),
+            withPages(event("2026-12-25T16:02:03Z","synthetic.pdf",3),[["url":exact,"evidence":"tagged","requests":"bad"]]),
+            withPages(event("2026-12-25T16:02:03Z","synthetic.pdf",3),Array(repeating:page(exact,"tagged",1),count:2001)),
+        ] {
+            let projection=try decode([after],[invalid]).requestDetails()
+            precondition(!projection.inconsistent && projection.pagesInconsistent)
+            precondition(projection.rows.count==1 && projection.rows[0].occurredAt != nil &&
+                         projection.rows[0].page==nil && projection.rows[0].requests==3)
+        }
+        print("PASS malformed page metadata degrades only to unknown page, keeping measured time and totals")
+
+        for url in ["https://kaoyan.dad.ac.cn/math/","https://kaoyan.dad.ac.cn/","https://kaoyan.dad.ac.cn/resources/CS_408-v2.0/"] {
+            precondition(DownloadSourceReport.validatedPageURL(url,source:"website",evidence:"tagged")?.absoluteString==url)
+        }
+        let legacyPage = "https://chnragdoll.github.io/anki-pipeline/politics/"
+        precondition(DownloadSourceReport.validatedPageURL(legacyPage,source:"legacy",evidence:"matching-referrer")?.absoluteString==legacyPage)
+        let readmePage="https://github.com/CHNragdoll/anki-pipeline"
+        precondition(DownloadSourceReport.validatedPageURL(readmePage,source:"readme",evidence:"readme-entry")?.absoluteString==readmePage)
+        for url in [
+            "https://kaoyan.dad.ac.cn:443/math/","https://user@kaoyan.dad.ac.cn/math/","https://kaoyan.dad.ac.cn/math/#anchor",
+            "https://kaoyan.dad.ac.cn/math/?a=b","https://kaoyan.dad.ac.cn/%6dath/","https://kaoyan.dad.ac.cn/../math/",
+            "https://kaoyan.dad.ac.cn/math/index.html","https://kaoyan.dad.ac.cn/unknown/","https://kaoyan.dad.ac.cn/catalog/../",
+            "https://kaoyan.dad.ac.cn.evil.test/math/","https://chnragdoll.github.io/anki-pipeline/math/"
+        ] { precondition(DownloadSourceReport.validatedPageURL(url,source:"website",evidence:"tagged")==nil) }
+        for url in ["https://chnragdoll.github.io/math/","https://chnragdoll.github.io/anki-pipeline-x/math/"] {
+            precondition(DownloadSourceReport.validatedPageURL(url,source:"legacy",evidence:"matching-referrer")==nil)
+        }
+        precondition(DownloadSourceReport.validatedPageURL(readmePage+"#readme",source:"readme",evidence:"readme-entry")==nil)
+        precondition(DownloadSourceReport.validatedPageURL(readmePage,source:"readme",evidence:"tagged")==nil)
+        precondition(DownloadSourceReport.validatedPageURL(exact,source:"website",evidence:"readme-entry")==nil)
+        print("PASS only canonical owned source path or fixed README marker is clickable; no private URL components")
+
     }
 }

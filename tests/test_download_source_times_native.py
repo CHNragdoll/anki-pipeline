@@ -31,7 +31,10 @@ class DownloadSourceTimesNativeTests(unittest.TestCase):
         self.assertIn("let catalog = catalogOverride == nil ? await DownloadSourceReport.DirectCatalog.load() : catalogOverride", text)
         self.assertIn("catalog?.contains(key) == true", text)
         self.assertIn("Link(destination:entry)", text)
-        self.assertIn("未记录具体来访页面路径", text)
+        self.assertIn("具体页面未记录", text)
+        self.assertIn("匹配来源页", text)
+        self.assertIn("链接标记页", text)
+        self.assertIn("README 标记入口", text)
         self.assertIn('var official: Int { website + legacy }', text)
         self.assertIn('measuredChannel(label: "官网", count: channels.official, total: total)', text)
         self.assertIn('占官网 %.1f%%', text)
@@ -44,7 +47,7 @@ class DownloadSourceTimesNativeTests(unittest.TestCase):
             self.assertEqual(result.returncode,0,result.stderr)
             test=subprocess.run([str(binary)],capture_output=True,text=True,timeout=90)
             self.assertEqual(test.returncode,0,test.stderr)
-            self.assertEqual(test.stdout.count("PASS "),12,test.stdout)
+            self.assertEqual(test.stdout.count("PASS "),16,test.stdout)
 
 if __name__ == "__main__":
     unittest.main()
