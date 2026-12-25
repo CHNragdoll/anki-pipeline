@@ -44,12 +44,23 @@ test('GitHub login form and logout through real browser, no real provider access
    // DNS intentionally prevents live GitHub. The browser must have attempted the
    // fixed authorize navigation and stored the HttpOnly state cookie anyway.
    await until(async()=>{const v=await send('Network.getCookies',{urls:[local+'/']},sessionId);return v.cookies.some(c=>c.name==='__Host-owner_oauth'&&c.httpOnly&&c.secure);},'browser stored secure oauth state');
+   await until(async()=>{try{return !(await ev('location.href')).startsWith(local);}catch{return false;}},'browser left local form for fixed provider');
    assert.deepEqual(securityErrors.filter(x=>/form-action|Refused to send form/i.test(x)),[],'login redirect CSP');
    await send('Page.navigate',{url:local+'/auth/callback?code=fixture_browser_code&state='+provider.searchParams.get('state')},sessionId);await ck('document.getElementById("content")?.innerText.includes("17")','signed in and rendered real UI');
    if(serverErr)throw serverErr;assert.match(receivedQuery,/^\/auth\/callback\?/);assert.equal(await ev('location.search'),"");assert.equal(await ev('document.cookie'),"");
    const {cookies}=await send('Network.getCookies',{urls:[local+'/']},sessionId);assert(cookies.some(c=>c.name==='__Host-owner_session'&&c.httpOnly&&c.secure));assert(!cookies.some(c=>c.name==='__Host-owner_oauth'));
    await ck('!document.getElementById("owner-logout").hidden','logout visible only after GitHub auth');await ev('document.getElementById("owner-logout").click()');
    await ck('!!document.querySelector("form button")','logout returned to private login');assert.equal(logout,1);assert.equal((await send('Network.getCookies',{urls:[local+'/']},sessionId)).cookies.some(c=>c.name==='__Host-owner_session'),false);
+   provider=null;await ev('document.querySelector("form button").click()');
+   await until(()=>provider||serverErr,'second local mock sign-in');
+   await until(async()=>{const v=await send('Network.getCookies',{urls:[local+'/']},sessionId);return v.cookies.some(c=>c.name==='__Host-owner_oauth');},'second state cookie');
+   await send('Page.navigate',{url:local+'/auth/callback?code=fixture_browser_code&state='+provider.searchParams.get('state')},sessionId);
+   await ck('document.getElementById("content")?.innerText.includes("17")','second identity check');
+   // A sleeping/continuously open browser must discard already-loaded content on expiry.
+   await ev('Date.now=(()=>{const old=Date.now;return ()=>old()+3601000})() ; document.dispatchEvent(new Event("visibilitychange"));');
+   await ck('document.getElementById("status")?.innerText.includes("需要维护者身份验证") && document.getElementById("content")?.innerText==="" && document.getElementById("report-host")?.hidden','browser expiry clears prior data');
+   // The simulated browser clock did not advance the server trial; remove its synthetic cookie for the next anonymous direct-route test.
+   await send('Network.clearBrowserCookies',{},sessionId);
    const n=reads;await send('Page.navigate',{url:local+'/report/'},sessionId);await pause(500);assert.equal(reads,n);assert(authCookies.some(x=>x.startsWith('__Host-owner_session=;')));
    if(serverErr)throw serverErr;
    console.log('Browser: form submit, HttpOnly state and session cookies, fixed OAuth redirect, clean callback, private summary, same-origin logout, direct report denied.');

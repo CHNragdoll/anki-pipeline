@@ -1,5 +1,6 @@
 """Opt-in README rollout; the default checkout keeps every original Release href."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import re
 import urllib.error
 import urllib.request
@@ -33,18 +34,29 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 def verify_live(urls):
     # HEAD never counts, never follow a redirect and never fetch the release payload.
-    client=urllib.request.build_opener(NoRedirect)
-    with client.open(urllib.request.Request(API+"health", method="HEAD"),timeout=10) as r:
+    # Identify this maintenance probe honestly; generic Python user agents can
+    # be rejected by the gateway. Every request is explicitly opted out.
+    headers={"User-Agent":"Anki-Pipeline-Verification/1.0","DNT":"1"}
+    def probe(url):
+        return urllib.request.build_opener(NoRedirect).open(
+            urllib.request.Request(url,method="HEAD",headers=headers),timeout=15)
+    with probe(API+"health") as r:
         if r.status!=200 or r.headers.get("X-Download-Source-Version")!="1":
             raise ValueError("attribution backend not ready")
-    for url in urls:
+    def verify(url):
         try:
-            with client.open(urllib.request.Request(PREFIX+url,method="HEAD"),timeout=10):
+            with probe(PREFIX+url):
                 pass
         except urllib.error.HTTPError as e:
-            if e.code==302 and e.headers.get("Location")==url:
-                continue
+            try:
+                if e.code==302 and e.headers.get("Location")==url:
+                    return
+            finally:
+                e.close()
         raise ValueError("gateway does not preserve: "+url)
+    # Small bounded fanout; verify all distinct destinations before writing.
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        list(pool.map(verify, urls))
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode",choices=["preview","activate","rollback"])
