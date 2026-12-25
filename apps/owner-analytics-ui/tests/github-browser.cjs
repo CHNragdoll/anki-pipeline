@@ -15,7 +15,7 @@ test('GitHub login form and logout through real browser, no real provider access
   get:async()=>{reads++;return {...manifest}},getWithMetadata:async key=>{reads++;const k=key.split('/').pop();return {metadata:{release},value:new Response(gzipSync(blobs[k]?fs.readFileSync(path.join(APP,blobs[k])):'{}')).body}}
  }};
  t.mock.method(globalThis,'fetch',async (url,opts)=>{
-  assert.equal(opts.redirect,'error');
+  assert.equal(opts.redirect,'manual');
   if(url==='https://github.com/login/oauth/access_token'){assert.equal(opts.body.get('redirect_uri'),origin+'/auth/callback');assert.equal(opts.body.get('code'),'fixture_browser_code');return Response.json({access_token:'synthetic_test_token_0000',scope:'',token_type:'bearer'});}
   assert.equal(url,'https://api.github.com/user');return Response.json({id:777,type:'User'},{headers:{'X-OAuth-Scopes':''}});
  });

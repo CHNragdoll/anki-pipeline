@@ -41,7 +41,7 @@ logs, traces, and Logpush for this dedicated Worker.
    and state parameters, optionally with the exact official RFC 9207 GitHub issuer `https://github.com/login/oauth` (unknown, duplicate or incorrect issuer/parameters reject). It exchanges server-side at GitHub, optionally
    asks `offline_access` **solely** for expiring tokens (no API scopes),
    independently verifies the returned zero-scope token against `GET /user`,
-   then compares the immutable owner ID. A broader user/repo/email scope,
+   then compares the immutable owner ID. Provider fetches explicitly use compatible manual redirect mode and reject all 3xx without following or forwarding credentials. A broader user/repo/email scope,
    wrong owner, redirect or failed identity query cannot grant access.
    The server never serializes or persists access or refresh tokens. During synthetic deployment troubleshooting only, `OWNER_AUTH_DIAGNOSTICS=1` enables fixed callback failure categories, never provider fields, cookies, secrets, identifiers or logs. Unset it once login is verified.
 4. A fresh HMAC-signed browser session expires after one hour and is

@@ -12,10 +12,11 @@ function setup(t){
  const local={...env,OWNER_EMAIL:"owner@example.invalid",OWNER_ACCESS_AUD:"fake-aud",OWNER_REPORTS:{get:async()=>{s.reads++;return {version:1,slot:"a",release:"a".repeat(32),generatedAt:"2000-01-02T12:00:00Z",available:Object.keys(files),reportScriptHashes:["sha256-"+"A".repeat(43)+"="],summary:{stars:17}};},getWithMetadata:async()=>{s.reads++;return {value:new Response(gzipSync("SYNTHETIC")).body,metadata:{release:"a".repeat(32)}};}}};
  const clock=t.mock.method(Date,"now",()=>946814400000);
  t.mock.method(globalThis,"fetch",async(url,o)=>{
-  s.calls.push([url,o]);assert.equal(o.redirect,"error");assert(o.signal instanceof AbortSignal);
+  s.calls.push([url,o]);assert.equal(o.redirect,"manual");assert(o.signal instanceof AbortSignal);
   if(s.opts.throwFetch)throw Error("synthetic error");
   if(url==="https://github.com/login/oauth/access_token"){
-   assert.equal(o.method,"POST");assert(o.body instanceof URLSearchParams);assert.equal(o.body.get("redirect_uri"),origin+"/auth/callback");assert.equal(o.body.get("client_id"),env.OWNER_GITHUB_CLIENT_ID);assert.equal(o.body.get("client_secret"),env.OWNER_GITHUB_CLIENT_SECRET);assert.equal(o.body.get("code_verifier").length,43);
+   assert.equal(o.method,"POST");assert.equal(o.headers["User-Agent"],"Anki-Pipeline-Owner-Identity");assert(o.body instanceof URLSearchParams);assert.equal(o.body.get("redirect_uri"),origin+"/auth/callback");assert.equal(o.body.get("client_id"),env.OWNER_GITHUB_CLIENT_ID);assert.equal(o.body.get("client_secret"),env.OWNER_GITHUB_CLIENT_SECRET);assert.equal(o.body.get("code_verifier").length,43);
+   if(s.opts.providerResponse)return s.opts.providerResponse;
    const code=o.body.get("code");if(s.consumed.has(code))return Response.json({error:"bad_verification_code"});
    s.consumed.add(code);return Response.json({token_type:"bearer",access_token:"fixture-token-not-real-001".replace(/-/g,"_"),scope:s.scope,refresh_token:"fixture-refresh-discard",...s.opts.token});
   }
@@ -100,7 +101,7 @@ test("temporary fixed callback diagnostics and exact public HTML, default off",a
  const def=await req(f.callback.replace(f.state,"bad"),{cookie:f.cookie});
  assert.equal(def.status,403);assert.equal(def.headers.get("X-Owner-Auth-Error"),null);assert(!((await def.text()).includes("callback-state")));
  const debug={...local,OWNER_AUTH_DIAGNOSTICS:"1"};
- for(const [variant,category] of [[{scope:"repo"},"exchange-scope-mismatch"],[{opts:{omitScope:true}},"identity-scope-header-missing"],[{scopeHeader:"user:email"},"identity-scope-mismatch"],[{userId:55555},"identity-not-owner"],[{opts:{throwFetch:true}},"exchange-unavailable"]]){
+ for(const [variant,category] of [[{scope:"repo"},"exchange-scope-mismatch"],[{opts:{omitScope:true}},"identity-scope-header-missing"],[{scopeHeader:"user:email"},"identity-scope-mismatch"],[{userId:55555},"identity-not-owner"],[{opts:{throwFetch:true}},"exchange-network"]]){
    Object.assign(s,{userId:123456,scope:"",scopeHeader:"",opts:{}},variant);f=await begin();
    const r=await req(f.callback,{cookie:f.cookie,settings:debug});assert(r.status===403||r.status===503);assert.equal(r.headers.get("X-Owner-Auth-Error"),category);
    const body=await r.text();assert(body.includes(category));for(const sensitive of [f.state,f.flow.verifier,env.OWNER_GITHUB_CLIENT_SECRET,"fixture_token_not_real_001","55555","user:email"])assert(!body.includes(sensitive));
@@ -117,4 +118,22 @@ test("RFC 9207 GitHub issuer accepted, duplicate or wrong issuer rejected before
    const r=await req(f.callback+query,{cookie:f.cookie});assert.equal(r.status,403);assert.equal(s.calls.length,0);assert.equal(s.reads,0);
  }
  const r=await req(f.callback+"&iss="+issuer,{cookie:f.cookie});assert.equal(r.status,303);assert.equal(r.headers.get("Location"),"/");assert(r.headers.getSetCookie().some(x=>x.startsWith(sessionName+"=v1.")));assert.equal(s.calls.length,2);
+});
+
+test("manual redirect never follows; provider diagnostics fixed by status, content type or parse",async t=>{
+ const {s,local,req,begin}=setup(t),debug={...local,OWNER_AUTH_DIAGNOSTICS:"1"};
+ for(const [response,suffix] of [
+   [new Response(null,{status:302,headers:{Location:"https://example.invalid/"}}),"redirect"],
+   [new Response("not allowed",{status:403}),"http-403"],
+   [new Response("rate limit",{status:429}),"http-429"],
+   [new Response("service unavailable",{status:502}),"http-5xx"],
+   [new Response("<html>not JSON</html>"),"content-type"],
+   [new Response(new Uint8Array([1,2])),"content-type-missing"],
+   [new Response("{",{headers:{"Content-Type":"application/json"}}),"json-parse"],
+   [new Response("x".repeat(65537),{headers:{"Content-Type":"application/json"}}),"body-size"]
+ ]){
+   s.opts={providerResponse:response};const f=await begin(),n=s.calls.length;
+   const r=await req(f.callback,{cookie:f.cookie,settings:debug});assert.equal(r.status,503);assert.equal(r.headers.get("X-Owner-Auth-Error"),"exchange-"+suffix);
+   assert.equal(s.calls.length,n+1);assert.equal(s.reads,0);assert.equal(s.calls.at(-1)[0],"https://github.com/login/oauth/access_token");
+ }
 });
