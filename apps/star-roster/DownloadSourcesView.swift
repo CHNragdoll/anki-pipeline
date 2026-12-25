@@ -48,7 +48,7 @@ struct DownloadSourceReport: Decodable {
             }
         }
         func validPages() -> [PageIdentity:Int]? {
-            guard !malformedPages else { return nil }
+            guard !malformedPages, (pages?.count ?? 0) <= 2000 else { return nil }
             var result: [PageIdentity:Int] = [:]
             var total = 0
             for child in pages ?? [] {
@@ -296,6 +296,7 @@ struct DownloadSourceReport: Decodable {
         let grouped = Dictionary(grouping: rows, by: Key.init)
         var buckets: [Key: [Date: TimedBucket]] = [:]
         var rejected = Set<Key>()
+        var duplicateSeconds: [Key:Set<Date>] = [:]
         var inconsistent = false
         var pagesInconsistent = false
         for event in events ?? [] {
@@ -306,17 +307,23 @@ struct DownloadSourceReport: Decodable {
             let key = Key(day: beijing.string(from: time), event: event)
             guard let daily = grouped[key], daily.count == 1, !rejected.contains(key),
                   daily[0].requests > 0 else { inconsistent = true; continue }
-            var bucket = buckets[key]?[time] ?? TimedBucket()
-            let (count, overflow) = bucket.requests.addingReportingOverflow(event.requests)
-            guard !overflow, count <= daily[0].requests else {
+            // Producer contract has one parent per timestamp/file/source.
+            // A repeated parent could be pagination corruption; never turn it
+            // into fabricated measured seconds or page counts. Other valid
+            // parent times for this daily row can remain, with a date residual.
+            if duplicateSeconds[key]?.contains(time) == true || buckets[key]?[time] != nil {
+                duplicateSeconds[key,default:[]].insert(time)
+                buckets[key]?.removeValue(forKey:time)
+                inconsistent = true
+                continue
+            }
+            guard event.requests <= daily[0].requests else {
                 rejected.insert(key); buckets.removeValue(forKey: key); inconsistent = true
                 continue
             }
-            bucket.requests = count
+            var bucket = TimedBucket(requests:event.requests)
             if let pages = event.validPages() {
-                // Child counts are bounded by each parent, whose combined
-                // counts in turn are bounded by the daily authoritative row.
-                for (page, amount) in pages { bucket.pages[page,default:0] += amount }
+                bucket.pages = pages
             } else { pagesInconsistent = true }
             buckets[key, default: [:]][time] = bucket
         }

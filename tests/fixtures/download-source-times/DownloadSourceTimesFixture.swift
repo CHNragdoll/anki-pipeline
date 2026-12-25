@@ -57,8 +57,8 @@ enum MetricsTimeZone {
         print("PASS invalid, unmatched and overcount detail fails closed to authoritative daily aggregate")
         let same=try decode([after],[event("2026-12-25T16:02:03Z"),event("2026-12-25T16:02:03Z")])
         let d=same.requestDetails()
-        precondition(d.rows.count==2 && d.rows.first?.requests==2 && d.rows.first?.occurredAt != nil)
-        print("PASS equal timestamp aggregates request count without identity or duplicate total")
+        precondition(d.inconsistent && d.rows.count==1 && d.rows.first?.requests==3 && d.rows.first?.occurredAt == nil)
+        print("PASS duplicate parent time fails closed to daily count, never invents a measured timestamp")
         // Realistic sustained 60k second buckets; date boundaries in Beijing
         // are reconciled before any display pagination occurs.
         let fmt=ISO8601DateFormatter();let calendar=Calendar(identifier:.gregorian)
@@ -176,14 +176,22 @@ enum MetricsTimeZone {
         print("PASS same-second actual page evidence, unknown-page remainder and date-only remainder without double counting")
 
         let rejoined = try decode([row("2026-12-26","synthetic.pdf",4)],[
-            withPages(event("2026-12-25T16:02:03Z","synthetic.pdf",2),[page(exact,"matching-referrer",1)]),
-            withPages(event("2026-12-25T16:02:03Z","synthetic.pdf",2),[page(exact,"matching-referrer",1),page(exact,"tagged",1)])
+            withPages(event("2026-12-25T16:02:03Z","synthetic.pdf",4),[page(exact,"matching-referrer",2),page(exact,"tagged",1)])
         ]).requestDetails()
         precondition(!rejoined.pagesInconsistent && rejoined.rows.count==3)
         precondition(rejoined.rows.first{$0.page?.evidence=="matching-referrer"}?.requests==2)
         precondition(rejoined.rows.first{$0.page?.evidence=="tagged"}?.requests==1)
         precondition(rejoined.rows.first{$0.page==nil}?.requests==1)
-        print("PASS same URL but different evidence stays distinct; same subkey aggregates across equal seconds")
+        let corrupt = try decode([row("2026-12-26","synthetic.pdf",5)],[
+            withPages(event("2026-12-25T16:02:03Z","synthetic.pdf",2),[page(exact,"matching-referrer",2)]),
+            withPages(event("2026-12-25T16:02:03Z","synthetic.pdf",2),[page(exact,"tagged",2)]),
+            withPages(event("2026-12-25T16:02:04Z","synthetic.pdf",1),[page(tagged,"tagged",1)])
+        ]).requestDetails()
+        precondition(corrupt.inconsistent && corrupt.rows.count==2 &&
+            corrupt.rows.first?.page?.url==tagged && corrupt.rows.first?.requests==1 &&
+            corrupt.rows.last?.page==nil && corrupt.rows.last?.occurredAt==nil &&
+            corrupt.rows.last?.requests==4)
+        print("PASS same URL with different child evidence separated; duplicate parent cannot allocate false seconds or pages")
 
         for invalid in [
             withPages(event("2026-12-25T16:02:03Z","synthetic.pdf",3),[page(exact,"matching-referrer",4)]),
@@ -191,6 +199,7 @@ enum MetricsTimeZone {
             withPages(event("2026-12-25T16:02:03Z","synthetic.pdf",3),[page("https://evil.example/math/","tagged",1)]),
             withPages(event("2026-12-25T16:02:03Z","synthetic.pdf",3),[page(exact+"?utm_secret=x","tagged",1)]),
             withPages(event("2026-12-25T16:02:03Z","synthetic.pdf",3),[["url":exact,"evidence":"tagged","requests":"bad"]]),
+            withPages(event("2026-12-25T16:02:03Z","synthetic.pdf",3),Array(repeating:page(exact,"tagged",1),count:2001)),
         ] {
             let projection=try decode([after],[invalid]).requestDetails()
             precondition(!projection.inconsistent && projection.pagesInconsistent)
