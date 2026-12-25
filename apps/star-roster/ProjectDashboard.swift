@@ -7,6 +7,7 @@ private enum MetricsModule: String, CaseIterable, Identifiable {
     case traffic = "流量"
     case websites = "官网访问"
     case acquisition = "搜索与下载"
+    case downloadSources = "下载来源"
     case downloads = "下载"
     case downloadSlots = "下载栏目"
     case calendar = "日历图"
@@ -25,6 +26,7 @@ private enum MetricsModule: String, CaseIterable, Identifiable {
         case .traffic: "person.2"
         case .websites: "globe"
         case .acquisition: "magnifyingglass.chart"
+        case .downloadSources: "arrow.triangle.branch"
         case .downloads: "arrow.down.to.line"
         case .downloadSlots: "tablecells"
         case .calendar: "calendar"
@@ -36,7 +38,7 @@ private enum MetricsModule: String, CaseIterable, Identifiable {
         }
     }
 
-    var isWeb: Bool { self != .reconciliation && self != .forks && self != .git && self != .acquisition && self != .websites }
+    var isWeb: Bool { self != .downloadSources && self != .reconciliation && self != .forks && self != .git && self != .acquisition && self != .websites }
 
     var sections: [String] {
         switch self {
@@ -48,7 +50,7 @@ private enum MetricsModule: String, CaseIterable, Identifiable {
         case .calendar: ["#maintenance"]
         case .stars: ["#stars", "#star-roster"]
         case .models: ["#star-impact", "#desktop-intraday-downloads", "#trend-models"]
-        case .reconciliation, .forks, .git, .acquisition, .websites: []
+        case .reconciliation, .forks, .git, .acquisition, .websites, .downloadSources: []
         }
     }
 }
@@ -79,7 +81,9 @@ struct ProjectDashboard: View {
                     .opacity(dashboard.module.isWeb ? 1 : 0)
                     .allowsHitTesting(dashboard.module.isWeb)
                     .accessibilityHidden(!dashboard.module.isWeb)
-                if dashboard.module == .websites {
+                if dashboard.module == .downloadSources {
+                    DownloadSourcesView(refreshID: refreshID)
+                } else if dashboard.module == .websites {
                     WebsiteView(refreshID: refreshID)
                 } else if dashboard.module == .acquisition {
                     AcquisitionView(refreshID: refreshID, timeZone: timeZone)
@@ -105,7 +109,7 @@ struct ProjectDashboard: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 moduleGroup("分析", [.summary, .atlas, .models])
-                moduleGroup("流量与下载", [.traffic, .websites, .acquisition, .downloads, .downloadSlots])
+                moduleGroup("流量与下载", [.traffic, .websites, .acquisition, .downloadSources, .downloads, .downloadSlots])
                 moduleGroup("Star 与仓库", [.stars, .reconciliation, .forks, .calendar, .git])
             }
             .padding(.horizontal, 10)

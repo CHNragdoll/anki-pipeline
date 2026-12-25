@@ -8,3 +8,10 @@ routes = [{ pattern = "kaoyan.dad.ac.cn", custom_domain = true }]
 # Leave empty until applicable privacy rules and notice have been reviewed.
 # Comma-separated country codes (or country-region; US requires a state code).
 GA4_LIMITED_REGIONS = ""
+
+# Provision/bind D1 and verify before enabling. Leave disabled for safe rollout.
+DOWNLOAD_ATTRIBUTION_ENABLED = "0"
+# [[d1_databases]]
+# binding = "DOWNLOAD_SOURCES_DB"
+# database_name = "anki-download-sources"
+# database_id = "<your database id>"

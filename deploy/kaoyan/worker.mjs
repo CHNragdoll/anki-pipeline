@@ -1,3 +1,4 @@
+import {downloadSourceRoute} from "./download-sources.mjs";
 // Serve the Pages project at the domain root without changing GitHub's Pages domain.
 const origin = "https://chnragdoll.github.io";
 const prefix = "/anki-pipeline/";
@@ -30,7 +31,9 @@ function htmlRoute(request, url) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
+    const attribution=await downloadSourceRoute(request,env,ctx);
+    if (attribution) return attribution;
     if (!["HEAD", "GET"].includes(request.method))
       return new Response(null, {status: 405, headers: {Allow: "GET, HEAD"}});
     const url = new URL(request.url);

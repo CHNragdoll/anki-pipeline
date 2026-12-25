@@ -25,6 +25,8 @@ on:
       - assets/exams-2027/**
       - scripts/exam_download_page.html
       - scripts/exam_download_analytics.js
+      - scripts/download_sources.py
+      - scripts/archive_download_sources.py
       - assets/math-pdf/**
       - assets/politics-pdf/**
       - assets/english-pdf/**
@@ -155,6 +157,23 @@ jobs:
             exit 0
           fi
           touch "$RUNNER_TEMP/cloudflare-complete"
+      - name: Collect optional owner-only download source totals
+        env:
+          DOWNLOAD_SOURCE_REPORT_TOKEN: ${{ secrets.DOWNLOAD_SOURCE_REPORT_TOKEN }}
+          STAR_ROSTER_PASSPHRASE: ${{ secrets.STAR_ROSTER_PASSPHRASE }}
+        run: |
+          if test -z "$DOWNLOAD_SOURCE_REPORT_TOKEN"; then exit 0; fi
+          umask 077
+          report="$RUNNER_TEMP/download-sources.json"
+          encrypted="$RUNNER_TEMP/download-sources.json.gpg"
+          trap 'rm -f "$report"' EXIT
+          if python3 scripts/archive_download_sources.py "$report" &&
+             gpg --quiet --batch --no-tty --pinentry-mode loopback --passphrase-fd 3 \
+               --cipher-algo AES256 --output "$encrypted" --symmetric "$report" 3<<<"$STAR_ROSTER_PASSPHRASE"; then
+            touch "$RUNNER_TEMP/download-sources-complete"
+          else
+            echo '::warning::Source attribution unavailable; retaining previous encrypted snapshot.'
+          fi
       - name: Update only the dedicated data branch
         env:
           GH_TOKEN: ${{ github.token }}
@@ -201,6 +220,10 @@ jobs:
           if test -f "$RUNNER_TEMP/cloudflare-complete"; then
             git -C "$target" add -- "$archive/cloudflare.json.gpg" latest-cloudflare.json.gpg
           fi
+          if test -f "$RUNNER_TEMP/download-sources-complete"; then
+            cp "$RUNNER_TEMP/download-sources.json.gpg" "$target/latest-download-sources.json.gpg"
+            git -C "$target" add -- latest-download-sources.json.gpg
+          fi
           git -C "$target" commit -m "chore: archive project metrics run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"
           git -C "$target" push origin HEAD:refs/heads/project-metrics
       - name: Read public library metadata
@@ -223,6 +246,7 @@ jobs:
           python3 -m scripts.library.sync refresh "$RUNNER_TEMP/public.json"
       - name: Add exam download pages and sitemap
         env:
+          DOWNLOAD_ATTRIBUTION_ENABLED: ${{ vars.DOWNLOAD_ATTRIBUTION_ENABLED }}
           GA4_MEASUREMENT_ID: ${{ vars.GA4_MEASUREMENT_ID }}
         run: python3 scripts/render_exam_pages.py "$RUNNER_TEMP/project-metrics-render"
       - name: Upload public statistics site
