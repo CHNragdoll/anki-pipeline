@@ -62,4 +62,4 @@ if(require.main===module)test('private dashboard works through actual Chromium w
   const closed=new Promise(r=>p.once('exit',r));p.kill('SIGTERM');await Promise.race([closed,pause(3000)]);server.closeAllConnections();await new Promise(r=>server.close(r));await fsp.rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:100});
  }
 });
-module.exports={launch,until,pause,CHROME,APP,ROOT};
+module.exports={launch,until,pause,CHROME,APP,ROOT,packagedReport,mockReport};

@@ -243,6 +243,8 @@ jobs:
         env:
           ARTIFACT_ID: ${{ steps.owner_app.outputs.artifact-id }}
           ARTIFACT_DIGEST: ${{ steps.owner_app.outputs.artifact-digest }}
+          OWNER_LOCAL_IMPORT_REQUIRED: ${{ vars.OWNER_LOCAL_IMPORT_REQUIRED }}
+          GH_TOKEN: ${{ github.token }}
           OWNER_CF_ACCOUNT: ${{ vars.OWNER_CF_ACCOUNT }}
           OWNER_KV_NAMESPACE: ${{ vars.OWNER_KV_NAMESPACE }}
           OWNER_KV_WRITE_TOKEN: ${{ secrets.OWNER_KV_WRITE_TOKEN }}
@@ -263,6 +265,24 @@ jobs:
             gpg --quiet --batch --no-tty --pinentry-mode loopback --passphrase-fd 3 --output "$clear" --decrypt "$sealed" 3<<<"$STAR_ROSTER_PASSPHRASE"
             args+=(--extra "$kind=$clear")
           done
+          case "$OWNER_LOCAL_IMPORT_REQUIRED" in
+            1)
+              args+=(--owner-local-import)
+              for kind in stargazers forks; do
+                sealed="$RUNNER_TEMP/$kind.json.gpg"
+                if ! test -f "$RUNNER_TEMP/$kind-complete"; then
+                  if ! git cat-file -e "origin/project-metrics:latest-$kind.json.gpg" 2>/dev/null; then continue; fi
+                  sealed="$RUNNER_TEMP/old-owner-$kind.gpg"
+                  git show "origin/project-metrics:latest-$kind.json.gpg" > "$sealed"
+                fi
+                clear="$RUNNER_TEMP/owner-extra-$kind.json"
+                gpg --quiet --batch --no-tty --pinentry-mode loopback --passphrase-fd 3 --output "$clear" --decrypt "$sealed" 3<<<"$STAR_ROSTER_PASSPHRASE"
+                if test "$kind" = stargazers; then args+=(--star-archive "$clear"); else args+=(--fork-archive "$clear"); fi
+              done
+              ;;
+            ""|0) ;;
+            *) echo "Invalid local history mode; stop rather than drop history"; exit 1 ;;
+          esac
           python3 -m scripts.owner_dashboard.bundle --render "$rendered" --output "$RUNNER_TEMP/owner-web-generation" "${args[@]}"
           python3 -m scripts.owner_dashboard.publish "$RUNNER_TEMP/owner-web-generation" --apply
       - name: Update only the dedicated data branch
@@ -404,7 +424,7 @@ jobs:
       - name: Remove temporary Star, Fork and Cloudflare plaintext
         if: always()
         run: |
-          rm -f "$RUNNER_TEMP"/owner-extra-{cloudflare,download-sources}.json
+          rm -f "$RUNNER_TEMP"/owner-extra-{cloudflare,download-sources,stargazers,forks}.json
           if test -d "$RUNNER_TEMP/owner-web-generation"; then
             find "$RUNNER_TEMP/owner-web-generation" -maxdepth 1 -type f -delete
           fi
