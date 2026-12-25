@@ -10,9 +10,10 @@ struct OwnerMetricsPointer: Codable {
     let dashboardURL: String?
     let historySha256: String?
     let historyFileSha256: String?
+    let validationOnly: Bool?
 
     var protectedDashboardURL: URL? {
-        guard let value = dashboardURL, let parts = URLComponents(string: value),
+        guard validationOnly == nil, let value = dashboardURL, let parts = URLComponents(string: value),
               parts.scheme == "https", let host = parts.host?.lowercased(),
               host == (ProcessInfo.processInfo.environment["OWNER_ALLOWED_DASHBOARD_HOST"] ?? "stats.dad.ac.cn").lowercased(),
               host.hasSuffix(".dad.ac.cn"), !["kaoyan.dad.ac.cn", "yanxishi.dad.ac.cn"].contains(host),
@@ -26,7 +27,8 @@ struct OwnerMetricsPointer: Codable {
     var date: Date? { OwnerMetricsArchive.date(collectedAt) }
     var usable: Bool {
         version == 1 && artifactId > 0 && runId > 0 && date != nil &&
-        digest.range(of: #"^[0-9a-f]{64}$"#, options: .regularExpression) != nil
+        digest.range(of: #"^[0-9a-f]{64}$"#, options: .regularExpression) != nil &&
+        (validationOnly == nil || (validationOnly == true && dashboardURL == nil && previousArtifactId == nil))
     }
 }
 

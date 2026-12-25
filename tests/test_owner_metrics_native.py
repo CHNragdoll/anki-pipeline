@@ -31,6 +31,8 @@ class OwnerMetricsNativeTests(unittest.TestCase):
         self.assertIn("connect-src 'none'", files["ProjectDashboard.swift"])
         self.assertIn("!OwnerMetricsArchive.required, let html = self.onlineCandidate", files["ProjectDashboard.swift"])
         self.assertIn("URLComponents(string: value)", files["OwnerMetrics.swift"])
+        self.assertIn("guard validationOnly == nil", files["OwnerMetrics.swift"])
+        self.assertIn("validationOnly == true && dashboardURL == nil && previousArtifactId == nil", files["OwnerMetrics.swift"])
         self.assertIn("guard let base = await ProjectMetrics.dashboardURL()", files["ProjectMetrics.swift"])
         audit = files["OwnerMetrics.swift"].split("nonisolated static func audit(",1)[1].split("nonisolated static func decode(",1)[0]
         self.assertNotIn("UserDefaults", audit)
@@ -87,7 +89,7 @@ class OwnerMetricsNativeTests(unittest.TestCase):
             env.pop("OWNER_ALLOWED_DASHBOARD_HOST",None)
             result = subprocess.run([str(binary),str(root),shutil.which("gpg")],
                                     env=env,check=True,capture_output=True,text=True,timeout=60)
-            self.assertEqual(result.stdout.count("PASS"),9, result.stdout)
+            self.assertEqual(result.stdout.count("PASS"),11, result.stdout)
 
 if __name__ == "__main__":
     unittest.main()

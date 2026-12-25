@@ -37,10 +37,12 @@ enum RosterError: Error { case invalidResponse }
         }
         func zip(_ filename: String) throws -> Data { try Data(contentsOf: root.appendingPathComponent(filename)) }
         func pointer(_ blob: Data, stamp: String = "2026-12-25T15:00:00+00:00", digest: String? = nil,
-                     web: String? = "https://stats.dad.ac.cn/", historyDigest: String? = nil) -> OwnerMetricsPointer {
+                     web: String? = "https://stats.dad.ac.cn/", historyDigest: String? = nil,
+                     validationOnly: Bool? = nil) -> OwnerMetricsPointer {
             OwnerMetricsPointer(version: 1, artifactId: 12345, runId: 789, collectedAt: stamp,
                 sha256: digest ?? SHA256.hash(data: blob).map { String(format: "%02x", $0) }.joined(),
-                previousArtifactId: nil, dashboardURL: web, historySha256: nil, historyFileSha256: historyDigest)
+                previousArtifactId: nil, dashboardURL: web, historySha256: nil, historyFileSha256: historyDigest,
+                validationOnly: validationOnly)
         }
         func reject(_ test: String, _ operation: () async throws -> Void) async throws {
             do { try await operation() } catch { print("PASS reject", test); return }
@@ -55,6 +57,16 @@ enum RosterError: Error { case invalidResponse }
         precondition(history["stars_beijing"] is [String: Any])
         precondition(honest.protectedDashboardURL?.host == "stats.dad.ac.cn")
         print("PASS valid GPG bundle + SHA + schema + capture time + protected URL")
+        let rehearsal = pointer(bytes, web: nil, validationOnly: true)
+        precondition(rehearsal.usable && rehearsal.protectedDashboardURL == nil)
+        _ = try await OwnerMetricsArchive.decode(rehearsal, zip: bytes, decrypt: { try await decrypt($0, using: key) })
+        print("PASS genuine validation-only artifact can be audited but not activate")
+        let invalidRehearsal = pointer(bytes, validationOnly: true)
+        precondition(!invalidRehearsal.usable && invalidRehearsal.protectedDashboardURL == nil)
+        try await reject("validation-only with a dashboard URL") {
+            _ = try await OwnerMetricsArchive.decode(invalidRehearsal, zip: bytes, decrypt: { try await decrypt($0, using: key) })
+        }
+
         try await reject("wrong digest") {
             _ = try await OwnerMetricsArchive.decode(pointer(bytes, digest: String(repeating: "0", count: 64)),
                                                       zip: bytes, decrypt: { try await decrypt($0, using: key) })
