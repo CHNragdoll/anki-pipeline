@@ -50,6 +50,26 @@ def crypt(data,decrypt=False):
         return invoke(["--passphrase-file",str(key)])
     secret=os.getenv("STAR_ROSTER_PASSPHRASE","")
     if not secret or len(secret)>1000 or "\n" in secret:raise ValueError("existing owner archive credential required")
+    # --no-options deliberately does not initialize the default GnuPG home.
+    # The private-mode proof is the first GPG call in a fresh CI runner. Even
+    # valid ciphertext can produce status 2 if the directory is absent. Never
+    # accept a nonzero return; initialize a strictly owner-only home first.
+    home=Path(os.environ.get("GNUPGHOME") or Path.home()/".gnupg")
+    home.mkdir(mode=0o700,exist_ok=True)
+    if home.is_symlink() or not home.is_dir() or home.stat().st_uid!=os.getuid() or home.stat().st_mode&0o077:
+        raise ValueError("owner-only GnuPG home required")
+    args.extend(["--homedir",str(home)])
+    if decrypt:
+        # Match the existing production archive decryption convention: fd 0
+        # contains the passphrase and only ciphertext is persisted briefly.
+        # Cleartext is captured in memory after GPG returns success.
+        with tempfile.TemporaryDirectory(prefix="owner-sealed-") as directory:
+            sealed=Path(directory)/"input.gpg"
+            with os.fdopen(os.open(sealed,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600),"wb") as f:f.write(data)
+            cmd=args+["--passphrase-fd","0","--output","-","--decrypt",str(sealed)]
+            result=subprocess.run(cmd,input=(secret+"\n").encode(),stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+            if result.returncode:raise RuntimeError("archive encryption/decryption failed")
+            return result.stdout
     r,w=os.pipe()
     try:
         with os.fdopen(w,"wb") as p:p.write(secret.encode()+b"\n")
