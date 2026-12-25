@@ -61,9 +61,34 @@ class DownloadSourcesTests(unittest.TestCase):
         class Opener:
             def open(self,request,timeout):
                 self_test.assertEqual(request.get_method(),"GET")
-                self_test.assertEqual(request.full_url,collector.URL)
+                self_test.assertEqual(request.full_url,collector.URL+"?detail=1")
                 self_test.assertEqual(request.get_header("User-agent"),"Anki-Pipeline-Report-Collector/1.0")
                 self_test.assertEqual(request.get_header("Authorization"),"Bearer synthetic-only")
                 return BytesIO(payload)
         with patch.dict("os.environ",{"DOWNLOAD_SOURCE_REPORT_TOKEN":"synthetic-only"}),patch.object(collector.urllib.request,"build_opener",return_value=Opener()):
-            self.assertEqual(collector.fetch_report(),payload)
+            self.assertEqual(collector.json.loads(collector.fetch_report()),collector.json.loads(payload))
+
+    def test_collector_exhausts_offline_pages_and_rejects_partial_or_inconsistent_totals(self):
+        import json
+        start="2026-12-26"; at="2026-12-26T10:00:00Z"
+        dim=dict(source="website",release="math",asset="x.pdf",subject="数学",coverage="2026")
+        common=dict(version=1,zone="Asia/Shanghai",collectedAt=at,asOf=at,start=start,end=start)
+        first=dict(**common,rows=[dict(**dim,day=start,requests=5)],timedRequests=3,
+                   events=[dict(**dim,occurredAt="2026-12-26T09:00:00Z",requests=2)],eventsNext="next1",eventsTruncated=True)
+        last=dict(**common,events=[dict(**dim,occurredAt="2026-12-26T08:00:00Z",requests=1)],eventsNext=None,eventsTruncated=False)
+        hits=[]
+        class Read:
+            def open(self,req,timeout):
+                hits.append(req.full_url)
+                return BytesIO(json.dumps(last if "cursor=" in req.full_url else first).encode())
+        with patch.dict("os.environ",{"DOWNLOAD_SOURCE_REPORT_TOKEN":"synthetic"}),patch.object(collector.urllib.request,"build_opener",return_value=Read()):
+            result=json.loads(collector.fetch_report(start))
+            self.assertEqual(hits,[collector.URL+"?detail=1&day="+start,collector.URL+"?cursor=next1"])
+            self.assertEqual(sum(x["requests"] for x in result["events"]),3)
+            self.assertEqual(result["rows"][0]["requests"],5)
+            self.assertFalse(result["eventsTruncated"])
+            self.assertNotIn("eventsNext",result)
+            first["timedRequests"]=2
+            with self.assertRaises(ValueError):collector.fetch_report(start)
+            first["timedRequests"]=3;last["asOf"]="2026-12-26T10:00:01Z"
+            with self.assertRaises(ValueError):collector.fetch_report(start)

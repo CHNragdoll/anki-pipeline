@@ -366,17 +366,16 @@ def source_tracking_flag():
 
 
 def analytics_disclosure(measurement_id):
+    channel = ('<p class="note" id="download-source-controls">下载按钮默认向本站匿名计数：仅保留时间、入口、文件和次数，不保存 IP、Cookie 或身份，不发送给 Google。'
+               '按请求计数，不表示传输完成。<label><input type="checkbox" id="download-source-allowed"> 允许匿名下载入口计数</label> '
+               '<span id="download-source-state" role="status">未启用脚本时使用原始直链</span> · '
+               '<a href="https://github.com/CHNragdoll/anki-pipeline/blob/main/docs/DIRECT_DOWNLOADS.md">所有文件的原始直链（不计入口）</a></p>'
+               if source_tracking_flag() else '')
     if not measurement_id:
-        return ('<p class="note" id="download-analytics-controls">本站可匿名汇总下载入口与文件，'
-                '不读取分析 Cookie，不发送给 Google；关闭统计不影响下载。'
-                '<span id="download-analytics-state" role="status" aria-live="polite">当前：来源统计已关闭</span>。'
-                '<input type="checkbox" hidden id="download-analytics-enabled">'
-                '<button type="button" id="download-analytics-limited">允许匿名来源统计</button> '
-                '<button type="button" id="download-analytics-reject">关闭来源统计</button></p>')
-    return (
+        return channel + '<input type="checkbox" hidden id="download-analytics-enabled">'
+    return channel + (
         '<p class="note" id="download-analytics-controls">'
         '本站使用 Google Analytics 了解浏览、来源与资料下载点击。'
-        + ('启用统计时也向本站匿名汇总下载入口与文件，不记录身份。' if source_tracking_flag() else '') +
         '在允许的地区可默认向 Google 发送不读写分析 Cookie 的有限测量；'
         '其他地区及未知地区默认关闭。分析 Cookie 只在主动同意后使用，'
         '广告相关统计始终关闭。关闭统计不影响下载。'
@@ -398,7 +397,9 @@ def analytics_notice():
 
 
 def insert_analytics_notice(html):
-    return re.sub(r"<body(?:\s[^>]*)?>", lambda match: match[0] + analytics_notice(), html, count=1)
+    entry_notice = ('<p class="note" id="download-channel-notice">下载按钮按入口匿名计数。'
+                    '<a href="#download-source-controls">设置或使用原始直链</a></p>' if source_tracking_flag() else '')
+    return re.sub(r"<body(?:\s[^>]*)?>", lambda match: match[0] + analytics_notice() + entry_notice, html, count=1)
 
 
 def instrument_downloads(output, readme, measurement_id):
@@ -415,7 +416,7 @@ def instrument_downloads(output, readme, measurement_id):
         return match[0] + (f' data-download-slot="{escape(slot)}"' if slot else "")
 
     flag = source_tracking_flag()
-    script = f'<script {flag}defer src="../download-analytics.js?v=4" data-measurement-id="{measurement_id}"></script>'
+    script = f'<script {flag}defer src="../download-analytics.js?v=5" data-measurement-id="{measurement_id}"></script>'
     disclosure = analytics_disclosure(measurement_id)
     for subject in (*PAGES, "answer-sheets", "workbooks"):
         page = output / subject / "index.html"
@@ -905,7 +906,7 @@ def render_library(output, readme, measurement_id):
     html = (source / "home.html").read_text().replace("__SITE__", SITE).replace("__REPO__", REPO)
     if measurement_id or source_tracking_flag():
         html = insert_analytics_notice(html.replace("</footer>", analytics_disclosure(measurement_id) + "</footer>"))
-        html = html.replace("</head>", f'<script {source_tracking_flag()}defer src="./download-analytics.js?v=4" data-measurement-id="{measurement_id}"></script></head>')
+        html = html.replace("</head>", f'<script {source_tracking_flag()}defer src="./download-analytics.js?v=5" data-measurement-id="{measurement_id}"></script></head>')
     title = "2028 考研资料合集｜历年真题与答案详解、PDF 和 Anki 卡包下载"
     description = ("2028 考研备考资料，含 2027 考研真题（考后回忆整理版）及数学、政治、英语、408、199、396 历年真题与答案详解。"
                    "在线预览 PDF，免费下载做题本、政治背诵笔记、英语手译本和 Anki 卡包。")
