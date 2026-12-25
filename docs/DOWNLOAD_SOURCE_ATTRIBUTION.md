@@ -26,3 +26,11 @@
 3. 核对所有者数据流程能接受新字段后发布生成器、脚本和归档器。启用的页面带 `data-source-tracking="1"`；不启用则原链接不动。README 旧标记继续可用，`scripts/download_sources.py activate` 可在核验后刷新直链目录。对线上页面只验证真实 href 与无计数请求；和之后的自然请求核对私有报表。
 4. 本地运行 Node 22.13+ `node --test tests/test_download_sources.cjs tests/test_download_analytics.cjs tests/test_ga4_worker.cjs`、`python3 -m unittest tests.test_download_sources tests.test_project_download_slots tests.test_library`。按原方法生成页面，运行 `node tests/download_channel_browser.cjs <生成的站点目录>`（需要 playwright-core 和 Chromium；可用 PLAYWRIGHT_CORE_PATH 与 CHROMIUM_PATH 指定），浏览器和线上网络隔离。
 5. 回滚优先关闭计数、恢复原始 href 并重建 Pages；生成器失效时也能点直链清单。**保留仍兼容三个入口的跳转**，不要直接退回不识别网站标签的旧 Worker，使缓存链接失效。保留两个表和原有私有加密归档。统计中断不等于零请求。
+
+## 私有对账中的 Unknown
+
+`Unknown` 只是一项差额估算，不是第四个已观测来源。采集器从同一次作业刚生成的私有原始 GitHub 历史中取相邻的两个实际采样，按同一个不可变 GitHub 附件 ID 对比原始累计计数。口径沿用「下载」图：PDF、APKG 以及已登记的学习资料 ZIP，不包含校验文件等元数据。对于每个可比附件、同一时间窗，计算 **GitHub 附件增量 − 这三个带标签入口的请求数**。两个系统的计数定义、观测时刻和处理延迟不同，这不是实际的第四渠道，不代表精确的未知人数或下载完成数；不应加入三个已观察入口的百分比分母，也没有逐点击文件/时间事件。
+
+- 独立变量 `DOWNLOAD_CHANNEL_COVERAGE_SINCE` 由维护者在三个入口已确认上线后设置为真实 UTC 截止时刻（ISO 8601）；绝不使用首条点击或早于上线的猜测。变量缺失时仍保留全部直接归因数据，但不生成估算。若发生停采、回退，须清除或重新设定可信起点。
+- 不跨不同资产 ID 弥补基数；附件被换版/更名、无前后可比样本、计数倒退、已归因请求超过 GitHub 增量、相同时钟秒落在边界无法排序、历史按日数据无法拆分时，对应结果为「不可估」，不是 0。数据缺口只能以已覆盖时间窗为准，不能外推。晚写入的自然请求可能修正下一份估算。
+- 私有输出 `reconciliation` 同时提供准确比较窗口、附件字典、实际原始增量、可对齐的渠道计数和状态。只有 `status=estimated` 才有数值 `unknown`，其他情况使用 null。未标注的学科或年份不猜测。该对象只供私有归档、本人 App 和本人网页使用，不写 D1 渠道表或任何公开页面。

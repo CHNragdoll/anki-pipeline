@@ -33,6 +33,7 @@ on:
       - scripts/exam_download_analytics.js
       - scripts/download_sources.py
       - scripts/archive_download_sources.py
+      - scripts/download_unknown.py
       - scripts/owner_dashboard/**
       - apps/owner-analytics-ui/**
       - apps/star-roster/Metrics*js
@@ -202,6 +203,7 @@ jobs:
       - name: Collect optional owner-only download source totals
         env:
           DOWNLOAD_SOURCE_REPORT_TOKEN: ${{ secrets.DOWNLOAD_SOURCE_REPORT_TOKEN }}
+          DOWNLOAD_CHANNEL_COVERAGE_SINCE: ${{ vars.DOWNLOAD_CHANNEL_COVERAGE_SINCE }}
           STAR_ROSTER_PASSPHRASE: ${{ secrets.STAR_ROSTER_PASSPHRASE }}
         run: |
           if test -z "$DOWNLOAD_SOURCE_REPORT_TOKEN"; then exit 0; fi
@@ -209,7 +211,7 @@ jobs:
           report="$RUNNER_TEMP/download-sources.json"
           encrypted="$RUNNER_TEMP/download-sources.json.gpg"
           trap 'rm -f "$report"' EXIT
-          if python3 scripts/archive_download_sources.py "$report" &&
+          if python3 scripts/archive_download_sources.py "$report" --history "$RUNNER_TEMP/project-metrics-render/history.json" &&
              gpg --quiet --batch --no-tty --pinentry-mode loopback --passphrase-fd 3 \
                --cipher-algo AES256 --output "$encrypted" --symmetric "$report" 3<<<"$STAR_ROSTER_PASSPHRASE"; then
             touch "$RUNNER_TEMP/download-sources-complete"

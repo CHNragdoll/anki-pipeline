@@ -71,4 +71,20 @@ def fetch_report(day=None):
 
 
 if __name__=="__main__":
-    Path(sys.argv[1]).write_bytes(fetch_report(sys.argv[2] if len(sys.argv)>2 else None))
+    import argparse
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output",type=Path);parser.add_argument("day",nargs="?")
+    parser.add_argument("--history",type=Path,help="Optional current private raw GitHub history for estimated Unknown")
+    args=parser.parse_args()
+    payload=fetch_report(args.day)
+    if args.history:
+        if __package__:
+            from .download_unknown import attach_reconciliation
+        else:
+            from download_unknown import attach_reconciliation
+        source=json.loads(payload)
+        if not attach_reconciliation(source,args.history,os.environ.get("DOWNLOAD_CHANNEL_COVERAGE_SINCE"),
+                                     Path(__file__).resolve().parents[1]):
+            print("Unknown estimate unavailable; preserving the independently measured source report.",file=sys.stderr)
+        payload=json.dumps(source,ensure_ascii=False,separators=(",",":")).encode()
+    args.output.write_bytes(payload)
