@@ -24,6 +24,8 @@
   let tagLoaded = false;
   let currentMode = "off";
   let choice = null;
+  let onPreferenceChange=()=>{};
+  let channelStorageFailed=false;
   let storageReadable = true;
 
   function privacySignal() {
@@ -87,21 +89,27 @@
     }
     currentMode = next;
 
+    onPreferenceChange();
     preference.checked = next === "full";
     preference.disabled = protect;
     if (limitedButton) limitedButton.disabled = protect || (choice === "limited" && next === "limited");
     if (rejectButton) rejectButton.disabled = protect || choice === "no";
     if (rejectTop) rejectTop.disabled = protect;
     if (notice) notice.hidden = !(next === "limited" && choice === null);
-    if (stateLabel && !hasGA) stateLabel.textContent = protect ? "当前：已遵循浏览器隐私信号，关闭来源统计" :
-      next === "off" ? "当前：来源统计已关闭" : "当前：匿名来源统计已开启";
+    if (stateLabel && !hasGA) stateLabel.textContent = "";
     else if (stateLabel) stateLabel.textContent = protect ? "当前：已遵循浏览器隐私信号，关闭 GA4" :
       next === "full" ? "当前：已同意 Cookie 统计" :
       next === "limited" ? "当前：无 Cookie 有限统计" :
       "当前：GA4 已关闭";
   }
 
-  function saveChoice(value) {
+  function saveChoice(value, broad=false) {
+    // The existing generic refusal stays broad. New GA-only changes do not change
+    // the independent download preference, and cannot undo a legacy refusal.
+    if(script.dataset.sourceTracking==="1" && (broad || !channelChoice)) {
+      const keep=broad||choice==="no"?"no":"yes";
+      try {localStorage.setItem(channelKey,keep);} catch {channelStorageFailed=true;}
+    }
     choice = value;
     try { localStorage.setItem(key, value); } catch {}
     refreshMode();
@@ -122,10 +130,10 @@
     else refreshMode();
   });
   rejectButton?.addEventListener("click", () => saveChoice("no"));
-  rejectTop?.addEventListener("click", () => saveChoice("no"));
+  rejectTop?.addEventListener("click", () => saveChoice("no",true));
 
   window.addEventListener("storage", event => {
-    if (event.key !== key && event.key !== null) return;
+    if (event.key !== key && event.key !== null) {onPreferenceChange();return;}
     // Clearing preferences in another tab fails closed on the current page.
     choice = ["yes", "no", "limited"].includes(event.newValue) ? event.newValue : "no";
     refreshMode();
@@ -141,28 +149,76 @@
     refreshMode();
   });
 
-  let recentHref = "", recentAt = 0;
-  function sourceClick(event) {
-    if (script.dataset.sourceTracking !== "1" || event.isTrusted !== true) return;
-    const legacy = location.origin === "https://chnragdoll.github.io" && location.pathname.startsWith("/anki-pipeline/");
-    if (!legacy && location.origin !== "https://kaoyan.dad.ac.cn") return;
-    const href = event.target.closest?.("a[href]")?.href;
-    if (!href?.startsWith("https://github.com/CHNragdoll/anki-pipeline/releases/download/")) return;
-    const now = Date.now();
-    if (recentHref === href && now - recentAt < 750) return;
-    recentHref = href; recentAt = now;
-    // Direct href and native browser navigation remain intact, including when no request gets through.
-    try {
-      void fetch("https://kaoyan.dad.ac.cn/api/download-source/click?asset=" + encodeURIComponent(href),
-        {method:"POST",mode:"cors",credentials:"omit",referrerPolicy:"no-referrer",keepalive:true}).catch(()=>{});
-    } catch {}
+  // The server counts the actual tagged GET, not a separate beacon. Keep original
+  // hrefs in static HTML: no JS, blocked localStorage and private browsing choices
+  // can always download directly, and static mirrors never mislabel a channel.
+  const releasePrefix="https://github.com/CHNragdoll/anki-pipeline/releases/download/";
+  const gateway="https://kaoyan.dad.ac.cn/api/download-source/";
+  const channelKey=site+"-anonymous-download-channel";
+  const channelOpt=document.getElementById("download-source-allowed");
+  const channelState=document.getElementById("download-source-state");
+  let channelChoice=null;
+  function reloadChannelChoice() {
+    try {channelChoice=localStorage.getItem(channelKey);}
+    catch {channelChoice="no";channelStorageFailed=true;}
   }
+  function channel() {
+    if (script.dataset.sourceTracking!=="1" || privacySignal() || !storageReadable || channelStorageFailed ||
+        (channelChoice!==null&&channelChoice!=="yes") || (channelChoice===null&&choice==="no") ||
+        window.top !== window.self) return "";
+    if(location.origin==="https://kaoyan.dad.ac.cn") return "website";
+    if(location.origin==="https://chnragdoll.github.io" && location.pathname.startsWith("/anki-pipeline/")) return "legacy";
+    return "";
+  }
+  function retag(link) {
+    const direct=link.dataset.channelOriginal || link.href;
+    if(!direct?.startsWith(releasePrefix) || link.dataset.channelBypass!==undefined ||
+       !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\/[A-Za-z0-9][A-Za-z0-9._+-]{0,200}\.(?:pdf|zip|apkg|txt)$/i.test(direct.slice(releasePrefix.length))) return;
+    const c=channel();const target=c?gateway+c+"?asset="+encodeURIComponent(direct):direct;
+    if(link.href!==target){link.dataset.channelOriginal=direct;link.href=target;}
+  }
+  function refreshLinks() {
+    if(script.dataset.sourceTracking!=="1") return;
+    const active=Boolean(channel());
+    document.querySelectorAll?.("a[href]").forEach(retag);
+    if(channelOpt) {channelOpt.checked=active;channelOpt.disabled=privacySignal() || !storageReadable || channelStorageFailed;}
+    if(channelState) channelState.textContent=channelStorageFailed?"当前：偏好不可保存，本页使用不计数直链":active?"当前：按下载入口计数":"当前：使用原始直链，不计入口";
+  }
+  onPreferenceChange=()=>{reloadChannelChoice();refreshLinks();};
+  onPreferenceChange();
+  channelOpt?.addEventListener("change",()=>{
+    if(!privacySignal()) {
+      channelChoice=channelOpt.checked?"yes":"no";
+      try {localStorage.setItem(channelKey,channelChoice);} catch {channelChoice="no";channelStorageFailed=true;}
+    }
+    refreshLinks();
+  });
+  // New cards are rendered dynamically. Change links, never cancel/reissue a navigation.
+  if(script.dataset.sourceTracking==="1" && typeof MutationObserver!=="undefined"){
+    new MutationObserver(records=>{
+      for(const r of records){
+        if(r.type==="attributes" && r.target.matches?.("a[href]")) {
+          if(r.target.dataset.channelOriginal && !r.target.href.startsWith(gateway) &&
+             r.target.href!==r.target.dataset.channelOriginal) delete r.target.dataset.channelOriginal;
+          retag(r.target);
+        }
+        for(const n of r.addedNodes||[]) {
+          if(n.matches?.("a[href]")) retag(n);
+          n.querySelectorAll?.("a[href]").forEach(retag);
+        }
+      }
+    }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["href"]});
+  }
+  for(const type of ["click","auxclick","contextmenu","pointerdown","focusin"])
+    document.addEventListener(type,event=>{
+      const link=event.target.closest?.("a[href]");
+      if(link) retag(link);
+    },true);
 
   function recordDownload(event) {
     if (privacySignal() && currentMode !== "off") refreshMode();
     if (currentMode === "off" || event.defaultPrevented ||
         (event.type === "auxclick" && event.button !== 1)) return;
-    sourceClick(event);
     if (!hasGA) return;
     const link = event.target.closest?.("a[data-download-slot], a[href^='https://github.com/CHNragdoll/yanxishi/releases/download/']");
     if (!link) return;

@@ -99,7 +99,11 @@ def clean_extra(key,obj):
                 seen.add(key);timed[daily]=timed.get(daily,0)+row["requests"]
                 if timed[daily]>totals[daily]:raise ValueError("timed events exceed daily authority")
             if "timedRequests" in obj and (type(obj["timedRequests"]) is not int or obj["timedRequests"]!=sum(timed.values())):raise ValueError("inexact timed requests total")
-        if "reconciliation" in obj:validate_unknown(obj["reconciliation"])
+        if "reconciliation" in obj:
+            estimate=validate_unknown(obj["reconciliation"])
+            actual=obj.get("asOf",obj["collectedAt"])
+            if datetime.fromisoformat(estimate["asOf"].replace("Z","+00:00"))!=datetime.fromisoformat(actual.replace("Z","+00:00")):
+                raise ValueError("mismatched Unknown cutoff")
         if "activeAssets" in obj:
             active=obj["activeAssets"]
             if not isinstance(active,list) or len(active)>20000:raise ValueError("invalid current asset allowlist")

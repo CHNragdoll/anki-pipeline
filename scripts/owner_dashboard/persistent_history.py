@@ -71,7 +71,7 @@ def google_reports(g):
         for q in d["queries"]:
             if len(q["keys"])!=1:raise ValueError("unreviewed range search query")
             queries.append(dict(**x,query=q["keys"][0],**stat(q)))
-    note=f"实际查询区间 {start}—{end}；Google 只返回可见词/已取得日期，不可把零可见查询误作零点击。范围汇总不得与逐日行相加。"
+    note=f"本机授权 Google 历史捕获截至 {at}（UTC）；此表不是实时刷新。实际查询区间 {start}—{end}；Google 只返回可见词/已取得日期，不可把零可见查询误作零点击。范围汇总不得与逐日行相加。"
     gsc=v2("search-console",at,[table("search-console","daily","每日搜索统计",daily,"America/Los_Angeles",False,note),
         table("search-console","pages","每日页面表现",pages,"America/Los_Angeles",False,note),table("search-console","queries","实际可见搜索词／页面",queries,"America/Los_Angeles",False,note),table("search-console","site-total","三站官方区间汇总",totals,"America/Los_Angeles",False,note)])
     dl=[];days=[];pages=[];sources=[];hosts=[];totals=[]
@@ -92,7 +92,7 @@ def google_reports(g):
                 label=raw["label"];row=dict(**span,count=raw["count"],visitors=raw["users"])
                 row["page" if field=="pages" else "label"]=safe_page(label) if field=="pages" else label
                 output.append(row)
-    note=f"GA4 属性时区 {zone}；实际返回 {start}—{end} 区间的已取得记录。每日UV不可相加为区间UV；页面和来源为范围汇总。"
+    note=f"本机授权 GA4 历史捕获截至 {at}（UTC）；此表不是实时刷新。GA4 属性时区 {zone}；实际返回 {start}—{end} 区间的已取得记录。每日UV不可相加为区间UV；页面和来源为范围汇总。"
     ga4=v2("ga4",at,[table("ga4","downloads","下载按钮点击（实际页面及栏目）",dl,zone,False,note),
         table("ga4","daily","网站访问日统计",days,zone,False,note),table("ga4","pages","网页区间统计",pages,zone,False,note),table("ga4","sources","来源区间统计",sources,zone,False,note),table("ga4","hosts","访问主机区间统计",hosts,zone,False,note),table("ga4","site-total","网站区间统计总数",totals,zone,False,note)])
     return {"search-console":gsc,"ga4":ga4}
@@ -108,7 +108,7 @@ def operational_report(x):
             for k in (("phase","origin","runId","confirmedCreatedAt") if source=="schedulerAttempts" else ("category","status","runId")):
                 if k in r and r[k] is not None:row[k]=iso(r[k]) if k=="confirmedCreatedAt" else r[k]
             rows.append(row)
-        tabs.append(table("activity",key,label,rows,complete=True,note="本机实际持久化记录；原始日志消息、文件路径、个人配置均未导入。"))
+        tabs.append(table("activity",key,label,rows,complete=True,note=f"本机实际持久化记录，捕获截至 {at}（UTC）；非实时日志。原始日志消息、文件路径、个人配置均未导入。"))
     return v2("activity",at,tabs)
 def from_imports(inputs):
     h=inputs["historical"]
