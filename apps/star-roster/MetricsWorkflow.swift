@@ -326,7 +326,8 @@ struct MetricsWorkflow {
     }
 
     static func snapshotPage(runID: Int64, attempt: Int) -> URL {
-        URL(string: "https://github.com/\(repository)/blob/project-metrics/runs/\(runID)/\(attempt)/snapshot.json")!
+        let name = OwnerMetricsArchive.required ? "owner-snapshot.json.gpg" : "snapshot.json"
+        return URL(string: "https://github.com/\(repository)/blob/project-metrics/runs/\(runID)/\(attempt)/\(name)")!
     }
 
     static func artifactPage(runID: Int64, artifactID: Int64) -> URL {

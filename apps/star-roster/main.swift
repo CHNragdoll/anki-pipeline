@@ -30,6 +30,21 @@ if ["--git-worktree-fixture", "--git-worktree-ui-fixture", "--git-worktree-audit
         print("Isolated scheduler UI verification failed: \(error.localizedDescription)")
         exit(EXIT_FAILURE)
     }
+} else if CommandLine.arguments.dropFirst().first == "--owner-bundle-audit" {
+    guard CommandLine.arguments.count == 4 else { exit(64) }
+    Task {
+        do {
+            let pointer = URL(fileURLWithPath: CommandLine.arguments[2])
+            let zip = URL(fileURLWithPath: CommandLine.arguments[3])
+            let result = try await OwnerMetricsArchive.audit(pointer: pointer, zip: zip)
+            print("owner_bundle=verified collected_at=\(result.pointer.collectedAt) three_encrypted_files=valid no_mode_or_cache_change")
+            exit(EXIT_SUCCESS)
+        } catch {
+            print("Owner archive audit failed: \(error.localizedDescription)")
+            exit(EXIT_FAILURE)
+        }
+    }
+    dispatchMain()
 } else if CommandLine.arguments.dropFirst().first == "--verify" {
     Task {
         do {
