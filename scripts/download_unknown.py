@@ -174,5 +174,10 @@ def attach_reconciliation(source, history_path, coverage_since, root):
         result=reconcile(history,source,coverage_since,catalog)
     except (OSError,KeyError,TypeError,ValueError,IndexError):
         return False
+    # Publish the measured sources even if the optional projection cannot fit
+    # the current strict owner envelope. Do not truncate or present a partial
+    # estimate as complete: the raw samples remain available for partitioning.
+    if sum(len(w["rows"]) for w in result["intervals"])>200_000:
+        return False
     source["reconciliation"]=result
     return True

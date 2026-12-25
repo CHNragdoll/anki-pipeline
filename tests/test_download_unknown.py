@@ -69,3 +69,8 @@ class UnknownReconciliationTests(unittest.TestCase):
         self.assertTrue(attach_reconciliation(r,Path("not-present-here"),None,Path(".")))
         self.assertEqual(r["reconciliation"]["intervals"],[])
         self.assertEqual(r["events"],old["events"])
+
+    def test_common_projection_is_accepted_by_owner_boundary(self):
+        from scripts.owner_dashboard.bundle import clean_extra
+        src=report();src["reconciliation"]=result(r=src)
+        self.assertIs(clean_extra("download-sources",src),src)
