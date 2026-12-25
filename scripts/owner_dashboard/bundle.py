@@ -56,7 +56,8 @@ def clean_extra(key,obj):
     rows=obj.get("rows")
     if not isinstance(rows,list) or len(rows)>200000: raise ValueError("invalid rows")
     if key=="download-sources":
-        if set(obj)!={"version","zone","collectedAt","start","end","rows"} or obj["zone"]!="Asia/Shanghai":
+        required={"version","zone","collectedAt","start","end","rows"}
+        if not required<=set(obj) or set(obj)-required-{"events","eventsTruncated","asOf","timedRequests","reconciliation"} or obj["zone"]!="Asia/Shanghai":
             raise ValueError("invalid download-source envelope")
         timestamp(obj["collectedAt"]); day(obj["start"]); day(obj["end"])
         if obj["start"]>obj["end"]: raise ValueError("inverted date range")
@@ -67,6 +68,38 @@ def clean_extra(key,obj):
             for field in ["release","asset","subject","coverage"]:
                 v=r[field]
                 if not isinstance(v,str) or len(v)>255 or any(ord(c)<32 for c in v) or any(c in v for c in "\\/<>"): raise ValueError("invalid asset dimension")
+        optional=set(obj)-required
+        if optional-{"reconciliation"}:
+            from zoneinfo import ZoneInfo
+            if not {"events","eventsTruncated"}<=optional or type(obj["eventsTruncated"]) is not bool or not isinstance(obj["events"],list) or len(obj["events"])>200000:raise ValueError("invalid full event archive")
+            limit=datetime.fromisoformat(obj["collectedAt"].replace("Z","+00:00"))
+            if "asOf" in obj:
+                if not isinstance(obj["asOf"],str) or not obj["asOf"].endswith("Z"):raise ValueError("invalid event cutoff")
+                cutoff=datetime.fromisoformat(timestamp(obj["asOf"]).replace("Z","+00:00"));
+                if cutoff>limit:raise ValueError("event cutoff after collection")
+                limit=cutoff
+            dims=("source","release","asset","subject","coverage")
+            totals={};seen=set();timed={}
+            for row in rows:
+                k=(row["day"],*(row[d] for d in dims))
+                if k in totals:raise ValueError("duplicate authoritative day partition")
+                totals[k]=row["requests"]
+            for row in obj["events"]:
+                if not isinstance(row,dict) or set(row)!=(SOURCE_FIELDS-{"day"})|{"occurredAt"} or row["source"] not in {"website","legacy","readme"}:raise ValueError("invalid exact source event")
+                t=row["occurredAt"]
+                if not isinstance(t,str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z",t):raise ValueError("invalid exact event second")
+                z=datetime.fromisoformat(t.replace("Z","+00:00"))
+                if z>limit or type(row["requests"]) is not int or row["requests"]<=0:raise ValueError("bad event count or cutoff")
+                dimsval=tuple(row[d] for d in dims);key=(t,*dimsval);daily=(z.astimezone(ZoneInfo("Asia/Shanghai")).date().isoformat(),*dimsval)
+                if key in seen or daily not in totals:raise ValueError("duplicate event or no authoritative day")
+                seen.add(key);timed[daily]=timed.get(daily,0)+row["requests"]
+                if timed[daily]>totals[daily]:raise ValueError("timed events exceed daily authority")
+            if "timedRequests" in obj and (type(obj["timedRequests"]) is not int or obj["timedRequests"]!=sum(timed.values())):raise ValueError("inexact timed requests total")
+        if "reconciliation" in obj:
+            estimate=validate_unknown(obj["reconciliation"])
+            actual=obj.get("asOf",obj["collectedAt"])
+            if datetime.fromisoformat(estimate["asOf"].replace("Z","+00:00"))!=datetime.fromisoformat(actual.replace("Z","+00:00")):
+                raise ValueError("mismatched Unknown cutoff")
         return obj
     if set(obj)!={"version","generatedAt","columns","rows"}: raise ValueError("invalid aggregate envelope")
     timestamp(obj["generatedAt"])
@@ -82,6 +115,42 @@ def clean_extra(key,obj):
             if k=="site" and v not in SITES: raise ValueError("unreviewed site")
             if k not in {"day","site"} and v is not None and type(v) not in (int,float): raise ValueError("expected aggregate number")
     return obj
+
+def validate_unknown(x):
+    if not isinstance(x,dict) or set(x)!={"version","method","coverageSince","asOf","assets","intervals"} or x["version"]!=1 or x["method"]!="release_delta_minus_requests":raise ValueError("invalid Unknown estimate envelope")
+    def moment(v):
+        t=datetime.fromisoformat(timestamp(v).replace("Z","+00:00"))
+        if t.utcoffset().total_seconds()!=0:raise ValueError("Unknown estimate needs UTC boundaries")
+        return t
+    end=moment(x["asOf"]);since=moment(x["coverageSince"]) if x["coverageSince"] is not None else None
+    if since and since>end:raise ValueError("invalid Unknown coverage")
+    assets=x["assets"]
+    if not isinstance(assets,dict) or len(assets)>20000:raise ValueError("invalid Unknown asset map")
+    for k,v in assets.items():
+        if not re.fullmatch(r"[1-9][0-9]*",k) or not isinstance(v,dict) or set(v)!={"release","asset","subject","coverage"}:raise ValueError("invalid stable asset identity")
+        if any(not isinstance(s,str) or len(s)>255 or any(ord(c)<32 or c in "\\/<>"
+            for c in s) for s in v.values()):raise ValueError("invalid Unknown label")
+    if not isinstance(x["intervals"],list):raise ValueError("invalid Unknown intervals")
+    statuses={"estimated","missing_baseline","asset_changed","counter_reset","attribution_exceeds_raw","legacy_time_unknown","coverage_unknown","boundary_time_unknown"}
+    recent={};total=0
+    for period in x["intervals"]:
+        if not isinstance(period,dict) or set(period)!={"start","end","rows"} or not isinstance(period["rows"],list):raise ValueError("invalid Unknown interval")
+        a,b=moment(period["start"]),moment(period["end"])
+        if a>=b or b>end:raise ValueError("invalid exact interval")
+        for row in period["rows"]:
+            total+=1
+            if total>200000:raise ValueError("Unknown estimate budget exceeded; partition instead of truncating")
+            if not isinstance(row,dict) or set(row)!={"assetId","status","rawDelta","tracked","unknown"} or row["assetId"] not in assets or row["status"] not in statuses:raise ValueError("invalid Unknown row")
+            aid=row["assetId"]
+            if aid in recent and a<recent[aid]:raise ValueError("overlapping or duplicate Unknown interval")
+            recent[aid]=b
+            raw,tracked,unknown=(row[k] for k in ("rawDelta","tracked","unknown"))
+            if raw is not None and (type(raw) is not int or (raw<0 and row["status"]!="counter_reset")):raise ValueError("invalid raw delta")
+            if tracked is not None and (type(tracked) is not int or tracked<0):raise ValueError("invalid tracked count")
+            if row["status"]=="estimated":
+                if since is None or a<since or not all(type(v) is int and v>=0 for v in (raw,tracked,unknown)) or raw-tracked!=unknown:raise ValueError("invalid aligned Unknown arithmetic")
+            elif unknown is not None:raise ValueError("uncomparable estimate must remain unknown")
+    return x
 
 def reviewed_snapshot(snap,history):
     if (not isinstance(snap,dict) or snap.get("schema")!="project-metrics.v1" or snap.get("repository")!="CHNragdoll/anki-pipeline"
