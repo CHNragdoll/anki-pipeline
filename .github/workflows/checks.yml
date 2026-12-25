@@ -30,6 +30,19 @@ jobs:
         python: ["3.11", "3.13"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Check owner-only analytics boundary with synthetic inputs
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          command -v gpg >/dev/null
+          python3 -m unittest discover -s tests/owner_dashboard -v
+          node --test deploy/owner-dashboard/*.test.mjs
+      - name: Check private dashboard in a fresh, local Chromium session
+        if: matrix.python == '3.13'
+        run: |
+          export CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          test -x "$CHROME_PATH"
+          node --test apps/owner-analytics-ui/tests/*.cjs
       - name: Check Study Room public gallery boundary
         run: python3 scripts/check_study_gallery.py
       - uses: astral-sh/setup-uv@d0d8abe699bfb85fec6de9f7adb5ae17292296ff

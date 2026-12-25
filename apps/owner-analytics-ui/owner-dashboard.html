@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>项目数据 · Star 记录</title>
+<link rel="stylesheet" href="/ui/owner-dashboard.css">
+<script defer src="/ui/owner-dashboard.js"></script>
+</head>
+<body>
+<a class="skip" href="#panel-title">跳到报表</a>
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true">★</span><div><b>Star 记录</b><small>CHNragdoll / anki-pipeline</small></div></div>
+  <div class="tools"><label>图表时区 <select id="zone"><option value="Asia/Shanghai">北京时间</option><option value="UTC">UTC</option></select></label><button id="refresh" type="button">刷新归档</button><button id="owner-logout" type="button" hidden>退出登录</button></div>
+</header>
+<div class="layout">
+<nav id="modules" aria-label="项目数据模块"></nav>
+<main id="workspace" aria-labelledby="panel-title">
+  <div class="eyebrow">维护者工作台 <span aria-hidden="true">/</span> 项目数据</div>
+  <h1 id="panel-title" tabindex="-1">总览</h1>
+  <p id="hint"></p><p id="asof" class="stamp"></p>
+  <div id="status" role="status" aria-live="polite"></div>
+  <div id="content"></div>
+  <div id="report-host" hidden></div>
+</main>
+</div>
+<noscript>需要启用 JavaScript 才能查看交互报表。此页面不内嵌采集数据。</noscript>
+</body></html>
