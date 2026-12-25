@@ -35,12 +35,13 @@ class StarRosterDesktopRegressionTests(unittest.TestCase):
             self.assertTrue((ROOT / "scripts" / resource).is_file(), resource)
             self.assertIn(f'cp "$source_dir/../../scripts/{resource}" "$app/Contents/Resources/{resource}"', script)
 
-    def test_thirteen_modules_and_all_atlas_charts_remain_reachable(self):
+    def test_fourteen_modules_and_all_atlas_charts_remain_reachable(self):
         dashboard = self.source("ProjectDashboard.swift")
         cases = dict(re.findall(r'^    case (\w+) = "([^"]+)"', dashboard.split("var id:", 1)[0], re.M))
         self.assertEqual(cases, {
             "atlas": "运营图谱", "summary": "总览", "traffic": "流量", "websites": "官网访问",
-            "acquisition": "搜索与下载", "downloads": "下载", "downloadSlots": "下载栏目",
+            "acquisition": "搜索与下载", "downloadSources": "下载来源",
+            "downloads": "下载", "downloadSlots": "下载栏目",
             "calendar": "日历图", "stars": "Star 趋势", "models": "模型",
             "reconciliation": "净增核对", "forks": "Fork", "git": "Git 记录",
         })
@@ -48,6 +49,10 @@ class StarRosterDesktopRegressionTests(unittest.TestCase):
         self.assertEqual([title for title, _ in groups], ["分析", "流量与下载", "Star 与仓库"])
         reachable = [name.strip().lstrip(".") for _, names in groups for name in names.split(",")]
         self.assertCountEqual(reachable, cases.keys())
+        self.assertIn(".downloadSources", dict(groups)["流量与下载"].split(", "))
+        self.assertIn("if dashboard.module == .downloadSources {", dashboard)
+        self.assertIn("DownloadSourcesView(refreshID: refreshID)", dashboard)
+        self.assertIn("self != .downloadSources", dashboard)
         self.assertIn('case .atlas: ["#desktop-operations-atlas"]', dashboard)
         # Forecast must be installed before both consumers, not just copied to the bundle.
         self.assertIn('for resource in ["MetricsForecast", "MetricsCharts", "MetricsAtlasCharts"]', dashboard)
