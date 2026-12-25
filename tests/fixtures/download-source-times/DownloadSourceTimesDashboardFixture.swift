@@ -30,8 +30,9 @@ enum MetricsTimeZone: String, CaseIterable, Identifiable {
         .init(format:"\(hour: .twoDigits(clock:.twentyFourHour,hourCycle:.zeroBased)):\(minute:.twoDigits):\(second:.twoDigits)",locale:Locale(identifier:"zh_CN"),timeZone:value,calendar:Calendar(identifier:.gregorian))
     }
 }
+private typealias QAState<Value> = SwiftUI.State<Value>
 @main struct DownloadSourceTimesDashboardFixture: App {
-    @State private var zone=MetricsTimeZone.beijing
+    @QAState private var zone=MetricsTimeZone.beijing
     var body: some Scene {
         Window("下载请求时间 · 隔离验收", id:"source-times-qa") {
             VStack {
