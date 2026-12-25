@@ -40,6 +40,7 @@ class Tests(unittest.TestCase):
             with zipfile.ZipFile(z,"w",compression=zipfile.ZIP_STORED) as f:
                 for p in out.iterdir():f.write(p,p.name)
             ptr=archive.pointer(d,"15",archive.sha(z.read_bytes()),"12")
+            self.assertEqual(ptr["historyFileSha256"],archive.sha((d/"history.json").read_bytes()))
             self.assertEqual(ptr["dashboardURL"],"https://stats.dad.ac.cn/")
             archive.extract_history(z,ptr,tmp/"restored.json");self.assertEqual(json.loads((tmp/"restored.json").read_text()),s["history"])
             bad={**ptr,"sha256":"0"*64}

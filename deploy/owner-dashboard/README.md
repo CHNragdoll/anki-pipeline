@@ -153,7 +153,7 @@ decrypted and compared locally before upload. The app uses its already authorize
 GitHub read path and its existing local decryption path. Small
 `project-metrics:latest-owner-bundle.json` contains version, positive
 `artifactId`, `runId`, `collectedAt`, uploaded ZIP `sha256`, normalized JSON
-`historySha256`, the verified `dashboardURL`, and optionally the prior artifact
+`historySha256`, exact decrypted original history file bytes `historyFileSha256`, the verified `dashboardURL`, and optionally the prior artifact
 ID. Verify ZIP digest before opening and accept only the three fixed names.
 Owner mode never treats an unverified login document or an expired artifact as
 statistics. The private KV retains the exact last history beyond the 3-day
@@ -244,3 +244,29 @@ from the Mac Keychain automatically.
    to erase or to resume public writes. If a previous pointer cannot be recovered
    from its artifact/KV, restore the **exact** bytes from the confirmed owner
    backup, verify against its manifest, then resume; never fill a gap with zeros.
+
+### Optional real encrypted App rehearsal **before** merging
+
+The existing `project-metrics.yml` is registered on default main and has
+`workflow_dispatch`. From a reviewed same-repository draft branch, inspect the
+workflow and head SHA first. With the actual owner login policy verified, set
+the exact approved draft SHA only for this rehearsal (`OWNER_REHEARSAL_APPROVED_SHA`).
+After checking the requested ref and inputs, dispatch only:
+
+    gh workflow run project-metrics.yml --repo CHNragdoll/anki-pipeline --ref REVIEWED_BRANCH -f owner_validation_only=true
+
+The ordinary update job must display **skipped**. The rehearsal job has only
+GitHub contents/actions read permissions, no Pages environment or deployment
+token, no KV publisher secret and no push step. It reads a single pinned
+already-public legacy snapshot/history/HTML by SHA (refuses a private-latched
+branch), seals/round-trips three exact members and uploads two 1-day artifacts:
+the encrypted App bundle and its tiny validation pointer. It never writes
+`project-metrics`, merges code, calls the website's download endpoint or uploads
+plaintext. The native integration test consumes the pointer from the second
+artifact without using production UI state. Validate owner ZIP checksum, raw
+history digest, native data/tabs, deny login and offline fallback; remove the
+temporary approval SHA afterwards. If repository settings reject a non-main
+manual dispatch, an environment-only key isn't available, or a runner cannot
+verify the private gate, stop. Do not weaken branch protections, copy personal
+keys to a new environment or dispatch an ordinary production workflow as a
+substitute. A temporary local-only synthetic run is not a real hosted rehearsal.

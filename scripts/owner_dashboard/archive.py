@@ -15,6 +15,7 @@ def check_ptr(p):
     if not isinstance(p,dict) or type(p.get("version"))!=int or p["version"]!=1 or any(type(p.get(k))!=int or p[k]<=0 for k in ["artifactId","runId"]):raise ValueError("invalid retained artifact pointer")
     for k in ("sha256","historySha256"):
         if not isinstance(p.get(k),str) or not re.fullmatch(r'[0-9a-f]{64}',p[k]):raise ValueError("missing artifact checksum")
+    if "historyFileSha256" in p and not re.fullmatch(r"[0-9a-f]{64}",str(p["historyFileSha256"])):raise ValueError("invalid history file digest")
     timestamp(p["collectedAt"])
     return p
 
@@ -54,6 +55,7 @@ def build(source,out,compact_out):
 def pointer(render,artifact,artifact_sha,run,previous=None):
     i={"version":1,"artifactId":int(artifact),"runId":int(run),"sha256":artifact_sha.removeprefix("sha256:"),
        "collectedAt":timestamp(load(render/"snapshot.json")["collected_at"]),"historySha256":sha(packed_json(load(render/"history.json")))}
+    i["historyFileSha256"]=sha((render/"history.json").read_bytes())
     from .cutover import host_url
     i["dashboardURL"]=host_url(os.environ["OWNER_DASHBOARD_URL"])+"/"
     check_ptr(i)
@@ -69,6 +71,7 @@ def extract_history(zip_path,expected,destination):
         with tempfile.TemporaryDirectory(dir=destination.parent) as t:
             encrypted=Path(t)/"history.gpg";write(encrypted,z.read(NAMES["history.json"]))
             restored=Path(t)/"history.json";gpg(encrypted,restored,True)
+            if expected.get("historyFileSha256") and sha(restored.read_bytes())!=expected["historyFileSha256"]:raise ValueError("exact history file checksum mismatch")
             if sha(packed_json(load(restored)))!=expected["historySha256"]:raise ValueError("restored history mismatch")
             shutil.copyfile(restored,destination);destination.chmod(0o600)
 

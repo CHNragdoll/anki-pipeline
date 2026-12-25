@@ -3,6 +3,12 @@ on:
   schedule:
     - cron: '23 * * * *' # Hourly at minute 23; GitHub may delay scheduled runs.
   workflow_dispatch:
+    inputs:
+      owner_validation_only:
+        description: "Read-only owner App rehearsal: encrypted 1-day artifacts, no data-branch or Pages changes"
+        type: boolean
+        default: false
+        required: false
   release:
     types: [published, edited, deleted, unpublished]
   push:
@@ -51,7 +57,7 @@ concurrency:
 jobs:
   update:
     # Operator-controlled short hold for a stable exact backup inventory.
-    if: vars.OWNER_BOOTSTRAP_FREEZE != '1'
+    if: vars.OWNER_BOOTSTRAP_FREEZE != '1' && !inputs.owner_validation_only
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -403,4 +409,84 @@ jobs:
           fi
           for list in stargazers forks cloudflare; do
             rm -f "$RUNNER_TEMP/$list.json" "$RUNNER_TEMP/previous-$list.json"
+          done
+  owner_rehearsal:
+    # This registered workflow may be dispatched on an explicitly approved
+    # same-repository draft branch. Never dispatch on fork or unreviewed refs.
+    if: github.event_name == 'workflow_dispatch' && inputs.owner_validation_only
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: read
+    env:
+      OWNER_ALLOWED_DASHBOARD_HOST: ${{ vars.OWNER_ALLOWED_DASHBOARD_HOST }}
+      OWNER_DASHBOARD_URL: ${{ vars.OWNER_DASHBOARD_URL }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Require approved exact code and tested single-owner gate
+        env:
+          ACCEPTED: ${{ vars.OWNER_WEB_AUTH_VERIFIED }}
+          APPROVED_SHA: ${{ vars.OWNER_REHEARSAL_APPROVED_SHA }}
+        run: |
+          test "$GITHUB_REPOSITORY" = CHNragdoll/anki-pipeline
+          test "$ACCEPTED" = 1 && test "$GITHUB_SHA" = "$APPROVED_SHA"
+          python3 -m scripts.owner_dashboard.cutover probe "$OWNER_DASHBOARD_URL"
+      - name: Read only the already published artifacts from one pinned revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          umask 077
+          render="$RUNNER_TEMP/owner-rehearsal-input"
+          mkdir "$render"
+          repo="repos/$GITHUB_REPOSITORY"
+          rev=$(gh api "$repo/branches/project-metrics" --jq .commit.sha)
+          [[ "$rev" =~ ^[0-9a-f]{40}$ ]]
+          tree=$(gh api "$repo/git/commits/$rev" --jq .tree.sha)
+          gh api "$repo/git/trees/$tree" > "$RUNNER_TEMP/owner-rehearsal-tree.json"
+          jq -e '(.truncated == false) and all(.tree[]; .path != "owner-dashboard-private-v1.json")' "$RUNNER_TEMP/owner-rehearsal-tree.json" >/dev/null
+          for n in snapshot.json history.json index.html; do
+            blob=$(jq -er --arg n "$n" '.tree[] | select(.type == "blob" and .path == $n) | .sha' "$RUNNER_TEMP/owner-rehearsal-tree.json")
+            [[ "$blob" =~ ^[0-9a-f]{40}$ ]]
+            gh api --header 'Accept: application/vnd.github.raw+json' "$repo/contents/$n?ref=$rev" > "$render/$n"
+            test "$(git hash-object "$render/$n")" = "$blob"
+          done
+      - name: Seal and locally restore-check the native files
+        env:
+          STAR_ROSTER_PASSPHRASE: ${{ secrets.STAR_ROSTER_PASSPHRASE }}
+        run: |
+          umask 077
+          python3 -m scripts.owner_dashboard.archive build "$RUNNER_TEMP/owner-rehearsal-input" "$RUNNER_TEMP/owner-rehearsal-encrypted" "$RUNNER_TEMP/owner-rehearsal-sample.gpg"
+          test "$(du -sk "$RUNNER_TEMP/owner-rehearsal-encrypted" | cut -f1)" -le 3072
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        id: sealed
+        with:
+          name: owner-app-rehearsal-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/owner-rehearsal-encrypted/latest-owner-snapshot.json.gpg
+            ${{ runner.temp }}/owner-rehearsal-encrypted/latest-owner-history.json.gpg
+            ${{ runner.temp }}/owner-rehearsal-encrypted/latest-owner-dashboard.html.gpg
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - name: Make the portable validation pointer without publishing it to the data branch
+        env:
+          APP_ID: ${{ steps.sealed.outputs.artifact-id }}
+          APP_SHA: ${{ steps.sealed.outputs.artifact-digest }}
+        run: |
+          umask 077
+          python3 -m scripts.owner_dashboard.archive pointer "$RUNNER_TEMP/owner-rehearsal-input" "$RUNNER_TEMP/owner-validation-pointer.json" "$APP_ID" "$APP_SHA" "$GITHUB_RUN_ID"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: owner-app-rehearsal-pointer-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/owner-validation-pointer.json
+          retention-days: 1
+          if-no-files-found: error
+      - name: Remove only temporary rehearsal plaintext
+        if: always()
+        run: |
+          for n in snapshot.json history.json index.html; do
+            rm -f "$RUNNER_TEMP/owner-rehearsal-input/$n"
           done
