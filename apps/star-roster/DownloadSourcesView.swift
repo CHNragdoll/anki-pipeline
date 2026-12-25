@@ -1,7 +1,24 @@
+import CryptoKit
 import Foundation
 import SwiftUI
 
 private typealias SourceViewState<Value> = SwiftUI.State<Value>
+
+// GitHub immutable Git blob integrity for the mutable latest source pointer.
+struct DownloadSourceBox: Codable {
+    let blobSHA: String
+    let encrypted: Data
+    static let limit = 32 * 1024 * 1024
+    var valid: Bool {
+        guard !encrypted.isEmpty, encrypted.count <= Self.limit,
+              blobSHA.range(of: #"^[0-9a-f]{40}$"#,options:.regularExpression) != nil
+        else { return false }
+        var hasher=Insecure.SHA1()
+        hasher.update(data:Data(("blob "+String(encrypted.count)+String(UnicodeScalar(0))).utf8))
+        hasher.update(data:encrypted)
+        return hasher.finalize().map{String(format:"%02x",$0)}.joined()==blobSHA
+    }
+}
 
 // The owner-only encrypted snapshot is separate from GitHub Release counts.
 struct DownloadSourceReport: Decodable {
@@ -160,6 +177,32 @@ struct DownloadSourceReport: Decodable {
         events = try? c.decode([Event].self, forKey: .events)
         eventsTruncated = try? c.decode(Bool.self, forKey: .eventsTruncated)
         reconciliation = try? c.decode(Reconciliation.self, forKey: .reconciliation)
+    }
+
+    static func verified(_ data:Data) throws -> Self {
+        guard !data.isEmpty,data.count <= 64*1024*1024 else { throw CocoaError(.coderInvalidValue) }
+        let decoded=try JSONDecoder().decode(Self.self,from:data)
+        let f=DateFormatter(); f.locale=Locale(identifier:"en_US_POSIX")
+        f.calendar=Calendar(identifier:.gregorian); f.timeZone=TimeZone(identifier:"Asia/Shanghai")
+        f.dateFormat="yyyy-MM-dd"; f.isLenient=false
+        func day(_ value:String)->Bool {
+            guard let d=f.date(from:value) else{return false}
+            return f.string(from:d)==value
+        }
+        guard decoded.version==1,decoded.zone=="Asia/Shanghai",day(decoded.start),day(decoded.end),
+              decoded.start <= decoded.end, Self.date(decoded.collectedAt) != nil else {
+            throw CocoaError(.coderInvalidValue)
+        }
+        var total=0
+        for row in decoded.rows {
+            guard row.requests >= 0, Self.sources.contains(where:{$0.0==row.source}),
+                  day(row.day),row.day >= decoded.start,row.day <= decoded.end else {
+                throw CocoaError(.coderInvalidValue)
+            }
+            let (new,overflow)=total.addingReportingOverflow(row.requests)
+            guard !overflow else { throw CocoaError(.coderInvalidValue) }; total=new
+        }
+        return decoded
     }
 
     // Both actual website hosts are one owner-facing official-website
@@ -396,7 +439,7 @@ struct DownloadSourceReport: Decodable {
         var intervals: [(Date, Date, Reconciliation.Interval)] = []
         for interval in rec.intervals {
             guard let a = Self.date(interval.start), let b = Self.date(interval.end),
-                  a < b, a >= since, b <= asOf else {
+                  a < b, b <= asOf else {
                 summary.unavailableReason = "验证对账窗口失败，保留三入口实测统计。"; return summary
             }
             intervals.append((a, b, interval))
@@ -426,6 +469,14 @@ struct DownloadSourceReport: Decodable {
                       (format.isEmpty || asset.format == format) &&
                       (subject.isEmpty || asset.subject == subject) &&
                       (coverage.isEmpty || asset.coverage == coverage) else { continue }
+                // A producer may retain earlier or watermark-straddling
+                // archive windows as explicit coverage_unknown observations.
+                // They cannot contribute to estimates, including apparent
+                // zero or positive rows, but valid later windows remain usable.
+                if a < since {
+                    window.failures["coverage_unknown", default:0] += 1
+                    continue
+                }
                 if let compact = zeroes[assetID] {
                     guard compact.count == 1, groups[assetID] == nil else {
                         window.failures["invalid", default: 0] += 1; continue
@@ -518,19 +569,20 @@ struct DownloadSourcesView: View {
         }.task(id: refreshID) {
             loading = true; error = false
             defer { if !Task.isCancelled { loading = false } }
+            // Paint a locally re-verified encrypted report before attempting
+            // network refresh. A failed refresh cannot blank previous metrics.
+            if report == nil, let cached = await Archive().cachedDownloadSources() {
+                if let (updated, details) = try? await Self.project(cached), !Task.isCancelled {
+                    report=updated; projection=details; detailPage=0
+                }
+            }
             do {
-                let data = try await Archive().encryptedExportRun(path: "latest-download-sources.json.gpg")
-                // A complete 30-day detail archive may contain tens of thousands
-                // of seconds. Decode and reconcile off the main/UI actor once.
-                let (updated, details) = try await Task.detached(priority: .utility) {
-                    let decoded = try JSONDecoder().decode(DownloadSourceReport.self, from: data)
-                    guard decoded.version == 1, decoded.zone == "Asia/Shanghai",
-                          decoded.rows.allSatisfy({ row in
-                              row.requests >= 0 && DownloadSourceReport.sources.contains { $0.0 == row.source }
-                          }) else { throw CocoaError(.coderInvalidValue) }
-                    return (decoded, decoded.requestDetails())
-                }.value
-                if !Task.isCancelled { report = updated; projection = details; detailPage = 0 }
+                let result = try await Archive().latestDownloadSources()
+                let (updated, details) = try await Self.project(result.data)
+                if !Task.isCancelled {
+                    report = updated; projection = details; detailPage = 0
+                    error = result.cachedFallback
+                }
             } catch { if !Task.isCancelled { self.error = true } }
         }
         .task(id: refreshID) {
@@ -555,6 +607,12 @@ struct DownloadSourcesView: View {
         .onChange(of: format) { _, _ in detailPage = 0 }
         .onChange(of: subject) { _, _ in detailPage = 0 }
         .onChange(of: coverage) { _, _ in detailPage = 0 }
+    }
+    nonisolated private static func project(_ data:Data) async throws -> (DownloadSourceReport,DownloadSourceReport.Projection) {
+        try await Task.detached(priority:.utility) {
+            let decoded=try DownloadSourceReport.verified(data)
+            return (decoded,decoded.requestDetails())
+        }.value
     }
     @ViewBuilder private func details(_ report: DownloadSourceReport) -> some View {
         let rows = report.selected(days: days, release: release, format: format, subject: subject, coverage: coverage)
