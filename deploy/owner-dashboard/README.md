@@ -38,7 +38,7 @@ logs, traces, and Logpush for this dedicated Worker.
    Origin. State and S256 PKCE are browser-bound by a signed 5-minute
    `__Host-` Secure, HttpOnly, SameSite=Lax cookie. The callback is fixed,
    verifies state before exchange, and permits only the exact code
-   and state parameters. It exchanges server-side at GitHub, optionally
+   and state parameters, optionally with the exact official RFC 9207 GitHub issuer `https://github.com/login/oauth` (unknown, duplicate or incorrect issuer/parameters reject). It exchanges server-side at GitHub, optionally
    asks `offline_access` **solely** for expiring tokens (no API scopes),
    independently verifies the returned zero-scope token against `GET /user`,
    then compares the immutable owner ID. A broader user/repo/email scope,
@@ -83,7 +83,7 @@ Attach a dedicated, non-public KV namespace as `OWNER_REPORTS`. No public
 listing, service worker, CORS sharing, public CDN cache, request logs containing
 content, or client-side report token. Validate the login itself before adding
 owner data. All responses including errors are `private, no-store`, with separate
-CDN no-store headers. The private report iframe uses pinned hashes of the
+CDN no-store headers and `no-transform`, preventing host-level automatic script injection. If a Cloudflare Web Analytics rule still rewrites HTML, disable its RUM only for this exact dedicated host, not unrelated public sites. The private report iframe uses pinned hashes of the
 reviewed chart scripts; the data is inserted as escaped/inert JSON.
 
 [Access configuration](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)

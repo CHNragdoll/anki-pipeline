@@ -24,7 +24,7 @@ function setup(t){
  async function req(path,{method="GET",at=origin,headers={},cookie,settings=local}={}){
   if(cookie)headers={...headers,Cookie:cookie};
   const r=await worker.fetch(new Request(at+path,{method,headers}),settings,{access:{aud:"fake-aud",getIdentity:async()=>({email:"owner@example.invalid"})}});
-  assert.match(r.headers.get("Cache-Control"),/no-store/);assert.equal(r.headers.get("Referrer-Policy"),r.headers.get("X-Owner-Login")==="github-identity-only-v1"?"same-origin":"no-referrer");
+  assert.match(r.headers.get("Cache-Control"),/no-store/);assert.match(r.headers.get("Cache-Control"),/no-transform/);assert.equal(r.headers.get("Referrer-Policy"),r.headers.get("X-Owner-Login")==="github-identity-only-v1"?"same-origin":"no-referrer");
   assert.equal(r.headers.get("Access-Control-Allow-Origin"),null);return r;
  }
  async function begin(){
@@ -108,4 +108,13 @@ test("temporary fixed callback diagnostics and exact public HTML, default off",a
  }
  f=await begin();const invalid=await req(f.callback,{settings:debug});assert.equal(invalid.headers.get("X-Owner-Auth-Error"),"callback-cookie");
  assert.equal((await req("/report/",{settings:debug})).headers.get("X-Owner-Auth-Error"),null);
+});
+
+test("RFC 9207 GitHub issuer accepted, duplicate or wrong issuer rejected before exchange",async t=>{
+ const {s,req,begin}=setup(t);let f=await begin();
+ const issuer=encodeURIComponent("https://github.com/login/oauth");
+ for(const query of ["&iss="+issuer+"&iss="+issuer,"&iss=https%3A%2F%2Fexample.invalid","&iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth%2F","&iss=","&iss="+issuer+"&extra=1"]){
+   const r=await req(f.callback+query,{cookie:f.cookie});assert.equal(r.status,403);assert.equal(s.calls.length,0);assert.equal(s.reads,0);
+ }
+ const r=await req(f.callback+"&iss="+issuer,{cookie:f.cookie});assert.equal(r.status,303);assert.equal(r.headers.get("Location"),"/");assert(r.headers.getSetCookie().some(x=>x.startsWith(sessionName+"=v1.")));assert.equal(s.calls.length,2);
 });

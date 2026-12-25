@@ -15,7 +15,7 @@ const route = new Map([["/","shell"],["/analystic/","shell"],["/analystic","shel
   ["/report/","report"],["/api/v1/manifest","manifest"],
   ...[...dataKeys].map(k=>["/api/v1/"+k,k]),
   ["/report/history.json","history"],["/report/snapshot.json","snapshot"]]);
-const noCache = {"Cache-Control":"private, no-store, max-age=0","CDN-Cache-Control":"no-store",
+const noCache = {"Cache-Control":"private, no-store, no-transform, max-age=0","CDN-Cache-Control":"no-store",
   "Cloudflare-CDN-Cache-Control":"no-store","Vary":"Cookie","Referrer-Policy":"no-referrer",
   "X-Content-Type-Options":"nosniff","Strict-Transport-Security":"max-age=31536000","X-Robots-Tag":"noindex, nofollow, noarchive",
   "Permissions-Policy":"camera=(), microphone=(), geolocation=()", "Cross-Origin-Resource-Policy":"same-origin"};

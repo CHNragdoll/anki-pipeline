@@ -1,6 +1,6 @@
 // Dedicated identity-only GitHub OAuth flow. No user tokens or report contents are stored
 // here, and no callback can supply the allowed account, host, credentials or redirect.
-const stateName="__Host-owner_oauth", sessionName="__Host-owner_session";
+const stateName="__Host-owner_oauth", sessionName="__Host-owner_session", githubIssuer="https://github.com/login/oauth";
 const stateAge=300, sessionAge=3600, encoder=new TextEncoder(), decoder=new TextDecoder("utf-8",{fatal:true});
 const base64=/^[A-Za-z0-9_-]+$/, nonce=/^[A-Za-z0-9_-]{43}$/;
 const loginPage='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>仅限维护者</title><style>body{background:#f3f5f9;color:#182135;font:16px/1.6 -apple-system,BlinkMacSystemFont,sans-serif;margin:0;display:grid;min-height:100vh;place-items:center}main{box-sizing:border-box;width:min(92%,27rem);padding:2.2rem;background:#fff;border:1px solid #dce3ee;border-radius:1.1rem;box-shadow:0 12px 40px #16315213}h1{margin:0 0 1rem;font-size:1.4rem}p{color:#536077}button{width:100%;font:inherit;font-weight:600;border:0;border-radius:.6rem;padding:.8rem;background:#1575e9;color:#fff;cursor:pointer}button:focus-visible{outline:3px solid #8cc1ff;outline-offset:3px}</style></head><body><main><h1>Star 记录 · 私有统计</h1><p>仅限项目维护者本人。GitHub 登录仅用于核验账号，不访问私有仓库或邮箱。</p><form action="/auth/login" method="post"><button type="submit">使用 GitHub 登录</button></form></main></body></html>';
@@ -108,7 +108,12 @@ export async function githubGate(request,env,reply){
       const refuse=(reason,status=403)=>callbackFailure(env,reply,reason,status);
       // Callback state cookie is browser-bound and short-lived. GitHub's code is
       // single-use; no local replay store or token refresh endpoint is necessary.
-      if(url.search.length>2048||url.searchParams.size!==2||url.searchParams.getAll("state").length!==1||url.searchParams.getAll("code").length!==1)return refuse("callback-shape");
+      // GitHub.com now sends the RFC 9207 issuer along with code/state. Match
+      // this fixed official issuer byte-for-byte. Old two-parameter responses
+      // remain accepted for this one hard-coded provider; never choose endpoints from iss.
+      const q=url.searchParams,issuers=q.getAll("iss");
+      if(url.search.length>2048||q.getAll("state").length!==1||q.getAll("code").length!==1||issuers.length>1||q.size!==2+issuers.length||
+         (issuers.length===1&&issuers[0]!==githubIssuer))return refuse("callback-shape");
       const state=await open(c,readCookie(request,stateName),"state",stateAge),code=url.searchParams.get("code");
       if(!state)return refuse("callback-cookie");
       if(!same(state.state,url.searchParams.get("state")))return refuse("callback-state");

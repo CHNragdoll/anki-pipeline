@@ -42,7 +42,7 @@ def checked_denial(provider,path,method,response):
     if provider=="github":
         entry=path in AUTH_ENTRY
         expected=200 if entry else 403
-        if status!=expected or "no-store" not in response.headers.get("Cache-Control","").lower():
+        if status!=expected or not {"no-store","no-transform"}.issubset({d.strip().lower() for d in response.headers.get("Cache-Control","").split(",")}):
             raise ValueError("expected data-free owner-only GitHub login/denial, not another provider or stale public page")
         data=response.read(8193)
         if entry:
@@ -66,7 +66,10 @@ def deny_check(url):
     for path in (*sorted(AUTH_ENTRY),*AUTH_DATA):
         for method in ("GET","HEAD"):
             try:
-                with client.open(Request(base+path,method=method),timeout=10) as response:checked_denial(provider,path,method,response)
+                # Identify the maintenance probe honestly using the same UA as the live
+                # download-gateway verifier; generic urllib is blocked by zone security.
+                headers={"User-Agent":"Anki-Pipeline-Verification/1.0","DNT":"1","Accept":"text/html,application/json","Accept-Encoding":"identity"}
+                with client.open(Request(base+path,method=method,headers=headers),timeout=10) as response:checked_denial(provider,path,method,response)
             except HTTPError as exc:
                 with exc:checked_denial(provider,path,method,exc)
 

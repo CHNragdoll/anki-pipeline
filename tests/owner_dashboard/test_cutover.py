@@ -18,7 +18,7 @@ class Tests(unittest.TestCase):
  def test_explicit_provider_denial(self):
     url="https://stats.dad.ac.cn/"
     def err(code,body=b"",headers=None):
-        return HTTPError(url,code,"synthetic",headers or {"Cache-Control":"private, no-store","Content-Type":"text/html","X-Owner-Login":"github-identity-only-v1"},io.BytesIO(body))
+        return HTTPError(url,code,"synthetic",headers or {"Cache-Control":"private, no-store, no-transform","Content-Type":"text/html","X-Owner-Login":"github-identity-only-v1"},io.BytesIO(body))
     # Read exact static login source locally; no account configuration or external network.
     text=(Path(__file__).resolve().parents[2]/"deploy/owner-dashboard/github-auth.mjs").read_text()
     login=re.search(r"const loginPage='([^']+)';",text).group(1).encode()
