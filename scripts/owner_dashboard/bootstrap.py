@@ -8,7 +8,7 @@ never erases the originals. Plain JSON and tar payloads stay in memory.
 from __future__ import annotations
 import argparse,gzip,hashlib,io,json,os,re,shutil,subprocess,tarfile,tempfile,time
 from pathlib import Path
-from .archive import compact,sha
+from .archive import compact,sha,secure_gpg_home
 from .bundle import ROOT,packed_json
 OID=r"(?:[0-9a-f]{40}|[0-9a-f]{64})"
 RUN=re.compile(r"runs/([1-9][0-9]*)/([1-9][0-9]*)/snapshot\.json\Z")
@@ -50,6 +50,20 @@ def crypt(data,decrypt=False):
         return invoke(["--passphrase-file",str(key)])
     secret=os.getenv("STAR_ROSTER_PASSPHRASE","")
     if not secret or len(secret)>1000 or "\n" in secret:raise ValueError("existing owner archive credential required")
+    # Use the same strict first-invocation setup as App archive restoration.
+    home=secure_gpg_home()
+    args.extend(["--homedir",str(home)])
+    if decrypt:
+        # Match the existing production archive decryption convention: fd 0
+        # contains the passphrase and only ciphertext is persisted briefly.
+        # Cleartext is captured in memory after GPG returns success.
+        with tempfile.TemporaryDirectory(prefix="owner-sealed-") as directory:
+            sealed=Path(directory)/"input.gpg"
+            with os.fdopen(os.open(sealed,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o600),"wb") as f:f.write(data)
+            cmd=args+["--passphrase-fd","0","--output","-","--decrypt",str(sealed)]
+            result=subprocess.run(cmd,input=(secret+"\n").encode(),stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+            if result.returncode:raise RuntimeError("archive encryption/decryption failed")
+            return result.stdout
     r,w=os.pipe()
     try:
         with os.fdopen(w,"wb") as p:p.write(secret.encode()+b"\n")

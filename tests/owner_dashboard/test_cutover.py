@@ -2,7 +2,7 @@ import gzip,hashlib,io,json,os,re,shutil,subprocess,tempfile,unittest,zipfile
 from urllib.error import HTTPError
 from pathlib import Path
 from unittest.mock import patch
-from scripts.owner_dashboard import archive,bundle,cutover
+from scripts.owner_dashboard import archive,bundle,cutover,public_stage
 from test_boundary import sample
 class Tests(unittest.TestCase):
  def test_gate(self):
@@ -72,11 +72,12 @@ class Tests(unittest.TestCase):
  @unittest.skipUnless(shutil.which("gpg"),"GnuPG unavailable")
  def test_encrypted_app_artifact(self):
     with tempfile.TemporaryDirectory() as t:
-        tmp=Path(t);home=tmp/"gpg";home.mkdir(mode=0o700);d=tmp/"render";d.mkdir()
+        tmp=Path(t);home=tmp/"gpg-first";second=tmp/"gpg-second-fresh";d=tmp/"render";d.mkdir()
         with patch.dict(os.environ,{"GNUPGHOME":str(home),"STAR_ROSTER_PASSPHRASE":"synthetic-local-functional-test-only","OWNER_DASHBOARD_URL":"https://stats.dad.ac.cn/","OWNER_ALLOWED_DASHBOARD_HOST":"stats.dad.ac.cn"}):
             s=sample();(d/"index.html").write_text('<html><script id="metrics-data" type="application/json"></script></html>')
             (d/"snapshot.json").write_bytes(bundle.packed_json(s));(d/"history.json").write_bytes(bundle.packed_json(s["history"]))
-            out=tmp/"encrypted";archive.build(d,out,tmp/"sample.gpg")
+            self.assertFalse(home.exists());out=tmp/"encrypted";archive.build(d,out,tmp/"sample.gpg")
+            self.assertEqual(home.stat().st_mode&0o777,0o700)
             self.assertEqual({p.name for p in out.iterdir()},set(archive.NAMES.values()))
             z=tmp/"app.zip"
             with zipfile.ZipFile(z,"w",compression=zipfile.ZIP_STORED) as f:
@@ -90,9 +91,31 @@ class Tests(unittest.TestCase):
 
             self.assertEqual(ptr["historyFileSha256"],archive.sha((d/"history.json").read_bytes()))
             self.assertEqual(ptr["dashboardURL"],"https://stats.dad.ac.cn/")
-            archive.extract_history(z,ptr,tmp/"restored.json");self.assertEqual(json.loads((tmp/"restored.json").read_text()),s["history"])
-            bad={**ptr,"sha256":"0"*64}
-            with self.assertRaises(ValueError):archive.extract_history(z,bad,tmp/"wrong.json")
-            self.assertFalse((tmp/"wrong.json").exists())
-            subprocess.run(["gpgconf","--homedir",str(home),"--kill","gpg-agent"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            # Subsequent sticky-private invocation starts with NO proof GPG
+            # call and a different fresh home: the artifact restore is first.
+            with patch.dict(os.environ,{"GNUPGHOME":str(second)}):
+                self.assertFalse(second.exists())
+                archive.extract_history(z,ptr,tmp/"restored.json")
+                self.assertEqual(second.stat().st_mode&0o777,0o700)
+                self.assertEqual((tmp/"restored.json").read_bytes(),(d/"history.json").read_bytes())
+                self.assertEqual(json.loads((tmp/"restored.json").read_text()),s["history"])
+                bad={**ptr,"sha256":"0"*64}
+                with self.assertRaises(ValueError):archive.extract_history(z,bad,tmp/"wrong.json")
+                self.assertFalse((tmp/"wrong.json").exists())
+                with patch.dict(os.environ,{"STAR_ROSTER_PASSPHRASE":"wrong-synthetic-secret"}):
+                    with self.assertRaises(RuntimeError):archive.extract_history(z,ptr,tmp/"bad-key.json")
+                self.assertFalse((tmp/"bad-key.json").exists())
+                alias=tmp/"symlink-home";alias.symlink_to(second,target_is_directory=True)
+                with patch.dict(os.environ,{"GNUPGHOME":str(alias)}):
+                    with self.assertRaises(ValueError):archive.extract_history(z,ptr,tmp/"bad-home.json")
+                self.assertFalse((tmp/"bad-home.json").exists())
+                # Real public catalog renderer from the exactly restored
+                # history, with the production-triggering feature combination.
+                from scripts.render_exam_pages import render
+                with patch.dict(os.environ,{"DOWNLOAD_ATTRIBUTION_ENABLED":"1"}):
+                    projected=public_stage.stage({**s,"history":json.loads((tmp/"restored.json").read_bytes())},tmp/"public-only","https://owner.example.test/",render,"G-SYNTHETIC1")
+                self.assertIn("https://owner.example.test/",(projected/"analystic/index.html").read_text())
+                self.assertEqual((projected/"download-analytics.js").read_bytes(),(public_stage.ROOT/"scripts/exam_download_analytics.js").read_bytes())
+                self.assertFalse(any(f.name in {"history.json","snapshot.json"} or f.suffix==".gpg" for f in projected.rglob("*")))
+            for gpg_home in (home,second):subprocess.run(["gpgconf","--homedir",str(gpg_home),"--kill","gpg-agent"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 if __name__=="__main__":unittest.main()

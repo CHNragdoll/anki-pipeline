@@ -1,9 +1,27 @@
 import os,shutil,subprocess,tempfile,unittest,json
 from pathlib import Path
 from unittest.mock import patch
-from scripts.owner_dashboard.bootstrap import process,inventory,verify_receipt,extend
+from scripts.owner_dashboard.bootstrap import process,inventory,verify_receipt,extend,crypt
 from test_boundary import sample
 class Tests(unittest.TestCase):
+ @unittest.skipUnless(shutil.which("gpg"),"GnuPG unavailable")
+ def test_fresh_runner_first_decrypt_initializes_home_fail_closed(self):
+    with tempfile.TemporaryDirectory() as td:
+        tmp=Path(td);seed=tmp/"seed";seed.mkdir(mode=0o700);fresh=tmp/"never-used"
+        clear=b"synthetic pre-existing owner receipt, first invocation"
+        env={"OWNER_BOOTSTRAP_USE_NATIVE_GPG":"0","STAR_ROSTER_PASSPHRASE":"synthetic-cross-platform-receipt"}
+        with patch.dict(os.environ,{**env,"GNUPGHOME":str(seed)}):sealed=crypt(clear)
+        with patch.dict(os.environ,{**env,"GNUPGHOME":str(fresh)}):
+            self.assertFalse(fresh.exists())
+            self.assertEqual(crypt(sealed,True),clear)
+            self.assertEqual(fresh.stat().st_mode&0o777,0o700)
+            with self.assertRaises(RuntimeError):crypt(sealed[:-8],True)
+            with patch.dict(os.environ,{"STAR_ROSTER_PASSPHRASE":"incorrect-synthetic-secret"}):
+                with self.assertRaises(RuntimeError):crypt(sealed,True)
+            fresh.chmod(0o755)
+            with self.assertRaises(ValueError):crypt(sealed,True)
+            fresh.chmod(0o700)
+        for home in (seed,fresh):subprocess.run(["gpgconf","--homedir",str(home),"--kill","gpg-agent"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
  @unittest.skipUnless(shutil.which("gpg"),"GnuPG unavailable")
  def test_exact_readback_resume_and_fail_closed(self):
     with tempfile.TemporaryDirectory() as td:

@@ -277,32 +277,9 @@ A4 打印版，含逐句手译、阅读真题与答题复盘、年度阅读分�
 
 顶部 Downloads 合计公开发行版的 Anki 与 PDF 附件下载次数。上表按固定发行页分别累计所有版本的 Anki（APKG）和 PDF 下载。下载次数包含重复下载，校验文件、JSON 与补丁排除在统计范围之外。
 
-### 每日访客与克隆
+### 项目统计
 
-下图展示每日访客与克隆数据。
-
-<picture>
-  <source media="(max-width: 640px)" srcset="https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/traffic-mobile.svg">
-  <img src="https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/traffic.svg" alt="每日浏览量、每日独立访客及克隆趋势，按UTC日期" width="1216">
-</picture>
-
-数据来自 GitHub 官方 Traffic。缺失日期不补零，每日独立人数不能相加为区间独立人数；图内标注数据截止日期和采集时间。接口只提供滚动14天，持续归档后可逐步积累更长历史。自动采集计划为每小时第23分钟（调度可能延迟），交互页“刷新数据”读取最新已采集结果；访问权限、延迟与原始数据见[统计说明](docs/PROJECT_METRICS.md)和[数据快照](https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/snapshot.json)。
-
-<details>
-<summary>仓库活动与技术组成</summary>
-
-<picture>
-  <source media="(max-width: 640px)" srcset="https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/activity-mobile.svg">
-  <img src="https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/activity.svg" alt="当前仓库的Star、Fork、开放Issue与PR、近30天提交及语言组成" width="940">
-</picture>
-
-</details>
-
-### 仓库维护热力图
-
-![本仓库默认分支近一年的每日提交热力图](https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/maintenance.svg)
-
-按本仓库默认分支的提交者日期（UTC）统计，包含合并提交，不混入账号其他仓库的贡献。交互页可悬停、点按日期查看每日提交数，支持近一年／90天／30天切换。
+发行附件下载次数继续公开。详细访客、克隆、趋势和采集历史仅维护者可见。[维护者统计登录入口](https://chnragdoll.github.io/anki-pipeline/analystic/)
 
 ## 考研数学历年真题：PDF 与 Anki
 
@@ -590,12 +567,7 @@ Web 和 Anki 均由同一 PostgreSQL 内容投影生成。2024 年选择题来�
 
 ## Star 趋势
 
-<a href="https://www.star-history.com/#CHNragdoll/anki-pipeline&amp;Date"><picture>
-  <source media="(max-width: 640px)" srcset="https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/stars-mobile.svg">
-  <img src="https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/stars.svg" alt="Star时间分布：当前仍保留的Star时间，不含已取消Star" width="600">
-</picture></a>
-
-该图根据当前仍保留的 Star 时间重建，不含已取消的 Star，不冒充完整净增长历史；每日实际 Star 总数也随归档保存。点击图表可打开 Star History 交互页面。[统计口径](docs/PROJECT_METRICS.md)。
+GitHub 公开 Star 总数和发行资源下载徽章不变。详细 Star 时间分布、净增及历史核对仅限维护者：[项目统计登录入口](https://chnragdoll.github.io/anki-pipeline/analystic/)。
 
 <a id="project-architecture"></a>
 
