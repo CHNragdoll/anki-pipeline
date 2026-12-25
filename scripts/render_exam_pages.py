@@ -397,9 +397,9 @@ def analytics_notice():
 
 
 def insert_analytics_notice(html):
-    entry_notice = ('<p class="note" id="download-channel-notice">下载按钮按入口匿名计数。'
-                    '<a href="#download-source-controls">设置或使用原始直链</a></p>' if source_tracking_flag() else '')
-    return re.sub(r"<body(?:\s[^>]*)?>", lambda match: match[0] + analytics_notice() + entry_notice, html, count=1)
+    # The independent source disclosure, preference and direct links live in the
+    # existing footer. Do not add a second banner above the page navigation.
+    return re.sub(r"<body(?:\s[^>]*)?>", lambda match: match[0] + analytics_notice(), html, count=1)
 
 
 def instrument_downloads(output, readme, measurement_id):
