@@ -193,11 +193,19 @@ struct Archive {
     }
 
     func cachedDownloadSources() async -> Data? {
-        await LatestDownloadSourceArchive.shared.cached()
+        await LatestPrivateMetricArchive.downloadSources.cached()
     }
 
     func latestDownloadSources() async throws -> (data:Data,cachedFallback:Bool) {
-        try await LatestDownloadSourceArchive.shared.latest()
+        try await LatestPrivateMetricArchive.downloadSources.latest()
+    }
+
+    func cachedCloudflare() async -> Data? {
+        await LatestPrivateMetricArchive.cloudflare.cached()
+    }
+
+    func latestCloudflare() async throws -> (data:Data,cachedFallback:Bool) {
+        try await LatestPrivateMetricArchive.cloudflare.latest()
     }
 
     func decryptOwnerBytes(_ encrypted: Data) async throws -> Data {
@@ -407,12 +415,35 @@ private enum ArchiveFiles {
 
 /// Mutable encrypted source reports use a verified immutable Git blob and
 /// private last-known-good ciphertext. Never read a public plaintext report.
-private actor LatestDownloadSourceArchive {
-    static let shared = LatestDownloadSourceArchive()
-    private static let path = "latest-download-sources.json.gpg"
-    private static let cache = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent(".local/share/anki-pipeline/owner-metrics",isDirectory:true)
-        .appendingPathComponent("verified-download-sources.json")
+private actor LatestPrivateMetricArchive {
+    static let downloadSources = LatestPrivateMetricArchive(.downloadSources)
+    static let cloudflare = LatestPrivateMetricArchive(.cloudflare)
+    private enum Kind {
+        case downloadSources,cloudflare
+        var path:String {
+            switch self { case .downloadSources:"latest-download-sources.json.gpg";case .cloudflare:"latest-cloudflare.json.gpg" }
+        }
+        var cacheName:String {
+            switch self { case .downloadSources:"verified-download-sources.json";case .cloudflare:"verified-cloudflare.json" }
+        }
+        func verificationDate(_ data:Data)throws->Date {
+            let collectedAt:String
+            switch self {
+            case .downloadSources: collectedAt=try DownloadSourceReport.verified(data).collectedAt
+            case .cloudflare: collectedAt=try CloudflareReport.verified(data).collectedAt
+            }
+            guard let date=DownloadSourceReport.date(collectedAt) else { throw RosterError.invalidResponse }
+            return date
+        }
+    }
+    private let kind:Kind
+    private let cache:PrivateMetricCiphertextCache
+    private init(_ kind:Kind) {
+        self.kind=kind
+        cache = .init(location:FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent(".local/share/anki-pipeline/owner-metrics",isDirectory:true)
+            .appendingPathComponent(kind.cacheName))
+    }
     private struct Metadata: Decodable { let sha,path,type:String; let size:Int }
     private struct Blob: Decodable { let sha,content,encoding:String; let size:Int }
     private struct Verified {
@@ -426,49 +457,27 @@ private actor LatestDownloadSourceArchive {
     private func verify(_ box:DownloadSourceBox) async throws -> Verified {
         guard box.valid else { throw RosterError.invalidResponse }
         let data=try await Archive().decryptOwnerBytes(box.encrypted)
-        let report=try DownloadSourceReport.verified(data)
-        guard let date=DownloadSourceReport.date(report.collectedAt) else { throw RosterError.invalidResponse }
+        let date=try kind.verificationDate(data)
         return .init(box:box,data:data,date:date)
     }
     private func readCache() async -> Verified? {
         if let last { return last }
-        let url=Self.cache
-        guard let size=try? url.resourceValues(forKeys:[.fileSizeKey]).fileSize,
-              size>0,size<=2*DownloadSourceBox.limit,
-              let encoded=try? Data(contentsOf:url),let box=try? JSONDecoder().decode(DownloadSourceBox.self,from:encoded),
+        guard let box=try? cache.read(),
               let verified=try? await verify(box) else { return nil }
         last=verified
         return verified
     }
     func cached() async -> Data? { await readCache()?.data }
-    private func store(_ box:DownloadSourceBox) throws {
-        let url=Self.cache,dir=url.deletingLastPathComponent(),files=FileManager.default
-        try files.createDirectory(at:dir,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
-        let resource=try dir.resourceValues(forKeys:[.isSymbolicLinkKey,.isDirectoryKey])
-        guard resource.isSymbolicLink != true, resource.isDirectory == true else { throw RosterError.invalidResponse }
-        try files.setAttributes([.posixPermissions:0o700],ofItemAtPath:dir.path)
-        let encoded=try JSONEncoder().encode(box)
-        // Create an owner-only temporary ciphertext in this same private
-        // directory before replacing the old report atomically.
-        let tmp=dir.appendingPathComponent(".download-sources-"+UUID().uuidString)
-        defer { try? files.removeItem(at:tmp) }
-        guard files.createFile(atPath:tmp.path,contents:encoded,attributes:[.posixPermissions:0o600]) else {
-            throw RosterError.invalidResponse
-        }
-        if files.fileExists(atPath:url.path) { _ = try files.replaceItemAt(url,withItemAt:tmp) }
-        else { try files.moveItem(at:tmp,to:url) }
-        try files.setAttributes([.posixPermissions:0o600],ofItemAtPath:url.path)
-    }
 
     func latest() async throws -> (data:Data,cachedFallback:Bool) {
         if let inFlight { return try await inFlight.value }
         let task=Task<(data:Data,cachedFallback:Bool),Error> {
             let previous=await self.readCache()
             do {
-                let reply=try await Self.gh(["repos/CHNragdoll/anki-pipeline/contents/"+Self.path+"?ref=project-metrics",
+                let reply=try await Self.gh(["repos/CHNragdoll/anki-pipeline/contents/"+self.kind.path+"?ref=project-metrics",
                     "--jq","{sha,path,type,size}"],limit:32*1024)
                 let meta=try JSONDecoder().decode(Metadata.self,from:reply)
-                guard meta.path==Self.path,meta.type=="file",meta.size>0,
+                guard meta.path==self.kind.path,meta.type=="file",meta.size>0,
                       meta.size<=DownloadSourceBox.limit,meta.sha.range(of:#"^[0-9a-f]{40}$"#,options:.regularExpression) != nil
                 else { throw RosterError.invalidResponse }
                 if let previous,previous.box.blobSHA==meta.sha,previous.box.encrypted.count==meta.size {
@@ -482,8 +491,10 @@ private actor LatestDownloadSourceArchive {
                       sealed.count==meta.size else { throw RosterError.invalidResponse }
                 let current=try await self.verify(.init(blobSHA:meta.sha,encrypted:sealed))
                 if let previous,previous.date>current.date { return (previous.data,true) }
-                try self.store(current.box)
+                // Verified current data stays usable in memory if the local
+                // cache path is insecure or unavailable; never weaken mode.
                 self.last=current
+                try? self.cache.store(current.box)
                 return (current.data,false)
             } catch {
                 if let previous { return (previous.data,true) }

@@ -1,4 +1,5 @@
 import CryptoKit
+import Darwin
 import Foundation
 import SwiftUI
 
@@ -17,6 +18,74 @@ struct DownloadSourceBox: Codable {
         hasher.update(data:Data(("blob "+String(encrypted.count)+String(UnicodeScalar(0))).utf8))
         hasher.update(data:encrypted)
         return hasher.finalize().map{String(format:"%02x",$0)}.joined()==blobSHA
+    }
+}
+
+/// Last-known-good GPG ciphertext only, stored in the owner's private directory.
+struct PrivateMetricCiphertextCache {
+    let location:URL
+    private var directory:URL { location.deletingLastPathComponent() }
+    private func check(_ url:URL,type:mode_t,permissions:mode_t) throws -> stat? {
+        var info=stat()
+        if lstat(url.path,&info) != 0 {
+            if errno==ENOENT { return nil }
+            throw CocoaError(.fileReadNoPermission)
+        }
+        guard info.st_uid==getuid(),(info.st_mode & mode_t(S_IFMT))==type,
+              (info.st_mode & 0o7777)==permissions else { throw CocoaError(.fileReadNoPermission) }
+        return info
+    }
+    private func safeDirectory(create:Bool) throws -> Bool {
+        guard directory.standardizedFileURL.path==directory.standardizedFileURL.resolvingSymlinksInPath().path else {
+            throw CocoaError(.fileReadNoPermission)
+        }
+        if try check(directory,type:mode_t(S_IFDIR),permissions:0o700) != nil { return true }
+        guard create else { return false }
+        try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+        guard try check(directory,type:mode_t(S_IFDIR),permissions:0o700) != nil else { throw CocoaError(.fileWriteNoPermission) }
+        return true
+    }
+    func read() throws -> DownloadSourceBox? {
+        guard try safeDirectory(create:false),
+              let info=try check(location,type:mode_t(S_IFREG),permissions:0o600),
+              info.st_size>0,info.st_size<=off_t(2*DownloadSourceBox.limit) else { return nil }
+        let fd=open(location.path,O_RDONLY|O_NOFOLLOW|O_CLOEXEC)
+        guard fd>=0 else { throw CocoaError(.fileReadNoPermission) }
+        let file=FileHandle(fileDescriptor:fd,closeOnDealloc:true)
+        defer { try? file.close() }
+        var actual=stat()
+        guard fstat(fd,&actual)==0,actual.st_uid==getuid(),
+              (actual.st_mode & mode_t(S_IFMT))==mode_t(S_IFREG),(actual.st_mode & 0o7777)==0o600,
+              actual.st_dev==info.st_dev,actual.st_ino==info.st_ino,
+              actual.st_size>0,actual.st_size<=off_t(2*DownloadSourceBox.limit) else { throw CocoaError(.fileReadNoPermission) }
+        var data=Data()
+        while let block=try file.read(upToCount:128*1024),!block.isEmpty {
+            guard data.count+block.count<=2*DownloadSourceBox.limit else { throw CocoaError(.fileReadUnknown) }
+            data.append(block)
+        }
+        guard data.count==Int(actual.st_size) else { throw CocoaError(.fileReadUnknown) }
+        let box=try JSONDecoder().decode(DownloadSourceBox.self,from:data)
+        guard box.valid else { throw CocoaError(.coderInvalidValue) }
+        return box
+    }
+    func store(_ box:DownloadSourceBox) throws {
+        guard box.valid,try safeDirectory(create:true) else { throw CocoaError(.fileWriteNoPermission) }
+        _ = try check(location,type:mode_t(S_IFREG),permissions:0o600)
+        let data=try JSONEncoder().encode(box)
+        let tmp=directory.appendingPathComponent(".private-metric-"+UUID().uuidString)
+        let fd=open(tmp.path,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,mode_t(0o600))
+        guard fd>=0 else { throw CocoaError(.fileWriteNoPermission) }
+        let file=FileHandle(fileDescriptor:fd,closeOnDealloc:true)
+        defer { try? file.close();_ = unlink(tmp.path) }
+        var actual=stat()
+        guard fstat(fd,&actual)==0,actual.st_uid==getuid(),
+              (actual.st_mode & mode_t(S_IFMT))==mode_t(S_IFREG),(actual.st_mode & 0o7777)==0o600 else {
+            throw CocoaError(.fileWriteNoPermission)
+        }
+        try file.write(contentsOf:data);try file.synchronize();try file.close()
+        guard try safeDirectory(create:false) else { throw CocoaError(.fileWriteNoPermission) }
+        _ = try check(location,type:mode_t(S_IFREG),permissions:0o600)
+        guard rename(tmp.path,location.path)==0 else { throw CocoaError(.fileWriteNoPermission) }
     }
 }
 
@@ -194,9 +263,11 @@ struct DownloadSourceReport: Decodable {
             throw CocoaError(.coderInvalidValue)
         }
         var total=0
+        var keys=Set<Key>()
         for row in decoded.rows {
             guard row.requests >= 0, Self.sources.contains(where:{$0.0==row.source}),
-                  day(row.day),row.day >= decoded.start,row.day <= decoded.end else {
+                  day(row.day),row.day >= decoded.start,row.day <= decoded.end,
+                  keys.insert(Key(row)).inserted else {
                 throw CocoaError(.coderInvalidValue)
             }
             let (new,overflow)=total.addingReportingOverflow(row.requests)

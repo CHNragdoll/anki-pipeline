@@ -259,6 +259,37 @@ enum MetricsTimeZone {
         let corruptData=try JSONSerialization.data(withJSONObject:["version":1,"zone":"Asia/Shanghai","start":"bad","end":"2026-12-26","collectedAt":"bad","rows":[after]])
         precondition((try? DownloadSourceReport.verified(corruptData))==nil)
         print("PASS Git immutable ciphertext hash and verified report schema/date gate")
+        let folder=FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("source-cache-fixture-"+UUID().uuidString)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:false,attributes:[.posixPermissions:0o700])
+        defer{try? FileManager.default.removeItem(at:folder)}
+        let cache=PrivateMetricCiphertextCache(location:folder.appendingPathComponent("cache.json"))
+        try cache.store(box)
+        let stored=try cache.read()
+        precondition(stored?.blobSHA==box.blobSHA)
+        try FileManager.default.setAttributes([.posixPermissions:0o644],ofItemAtPath:cache.location.path)
+        precondition((try? cache.read())==nil)
+        var accepted=true
+        do { try cache.store(box) } catch { accepted=false }
+        precondition(!accepted)
+        try FileManager.default.setAttributes([.posixPermissions:0o600],ofItemAtPath:cache.location.path)
+        let existing=folder.appendingPathComponent("original.json")
+        try FileManager.default.moveItem(at:cache.location,to:existing)
+        try FileManager.default.createSymbolicLink(at:cache.location,withDestinationURL:existing)
+        precondition((try? cache.read())==nil)
+        accepted=true;do{try cache.store(box)}catch{accepted=false};precondition(!accepted)
+        let linkTarget=try FileManager.default.destinationOfSymbolicLink(atPath:cache.location.path)
+        precondition(linkTarget==existing.path)
+        try FileManager.default.removeItem(at:cache.location)
+        try cache.store(box)
+        try FileManager.default.setAttributes([.posixPermissions:0o755],ofItemAtPath:folder.path)
+        precondition((try? cache.read())==nil)
+        try FileManager.default.setAttributes([.posixPermissions:0o700],ofItemAtPath:folder.path)
+        let alias=folder.appendingPathComponent("alias")
+        try FileManager.default.createSymbolicLink(at:alias,withDestinationURL:folder)
+        let linked=PrivateMetricCiphertextCache(location:alias.appendingPathComponent("cache.json"))
+        precondition((try? linked.read())==nil)
+        print("PASS encrypted cache regular owner-only file and directory; reject symlink or insecure modes and preserve prior record")
+
 
 
     }

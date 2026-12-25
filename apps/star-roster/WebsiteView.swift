@@ -151,7 +151,7 @@ struct WebsiteView: View {
     }
 }
 
-private struct CloudflareReport: Decodable {
+struct CloudflareReport: Decodable {
     struct Day: Decodable, Identifiable, Equatable {
         let host, date: String
         let requests, views, visits, sampleInterval: Int?
@@ -179,6 +179,32 @@ private struct CloudflareReport: Decodable {
     let detailSets: [Detail]?
     let hourly: [Day]?
     let hourlyStatus: String?
+
+    static func verified(_ bytes:Data)throws->Self {
+        guard !bytes.isEmpty,bytes.count<=64*1024*1024 else{throw CocoaError(.coderInvalidValue)}
+        let model=try Archive().decoder().decode(Self.self,from:bytes)
+        guard model.schemaVersion==1,model.timezone=="UTC",!model.days.isEmpty,
+              DownloadSourceReport.date(model.collectedAt) != nil else{throw CocoaError(.coderInvalidValue)}
+        let hosts:Set<String>=["kaoyan.dad.ac.cn","yanxishi.dad.ac.cn"]
+        let f=DateFormatter();f.locale=Locale(identifier:"en_US_POSIX");f.calendar=Calendar(identifier:.gregorian)
+        f.timeZone=TimeZone(secondsFromGMT:0);f.dateFormat="yyyy-MM-dd";f.isLenient=false
+        func day(_ value:String)->Bool { guard let d=f.date(from:value) else{return false};return f.string(from:d)==value }
+        func row(_ r:Day,hourly:Bool)->Bool {
+            hosts.contains(r.host) && (hourly ? DownloadSourceReport.date(r.date) != nil : day(r.date)) &&
+              DownloadSourceReport.date(r.collectedAt) != nil &&
+              [r.requests,r.views,r.visits,r.sampleInterval].allSatisfy{$0 == nil || $0! >= 0}
+        }
+        guard model.days.allSatisfy({row($0,hourly:false)}),
+              (model.hourly ?? []).allSatisfy({row($0,hourly:true)}),
+              (model.uvDays ?? []).allSatisfy({ ["dad.ac.cn","kaoyan.dad.ac.cn","yanxishi.dad.ac.cn"].contains($0.scope) &&
+                day($0.date) && DownloadSourceReport.date($0.collectedAt) != nil && $0.visitors>=0 }),
+              (model.detailSets ?? []).allSatisfy({ detail in
+                let a=DownloadSourceReport.date(detail.start),b=DownloadSourceReport.date(detail.end)
+                return a != nil && b != nil && a! <= b! && DownloadSourceReport.date(detail.collectedAt) != nil &&
+                    detail.rows.allSatisfy{ hosts.contains($0.host) && $0.count>=0 && $0.visits>=0 }
+              }) else{throw CocoaError(.coderInvalidValue)}
+        return model
+    }
 }
 
 // MARK: - Optional local Cloudflare analytics access
@@ -275,13 +301,16 @@ private final class CloudflareLiveStore:ObservableObject {
     func loadArchive(force:Bool=false) async {
         guard !busy else{return}
         busy=true;defer{busy=false}
+        if report==nil,let cached=await Archive().cachedCloudflare(),let value=try? CloudflareReport.verified(cached) {
+            currentBytes=cached;report=value;source="本机已验证加密归档";failure=nil
+        }
         do {
-            let bytes=try await Archive().encryptedExportRun(path:"latest-cloudflare.json.gpg")
-            let value=try decode(bytes)
-            if force || report==nil || value.collectedAt >= (report?.collectedAt ?? "") {
-                currentBytes=bytes;report=value;source="GitHub 加密归档"
+            let result=try await Archive().latestCloudflare()
+            let value=try CloudflareReport.verified(result.data)
+            if report==nil || value.collectedAt >= (report?.collectedAt ?? "") {
+                currentBytes=result.data;report=value;source=result.cachedFallback ? "本机已验证加密归档" : "GitHub 加密归档"
             }
-            failure=nil;status=nil
+            failure=nil;status=result.cachedFallback ? "云归档暂不可读，已保留最后验证数据。" : nil
         }catch{
             if report==nil {failure="无法读取加密归档，请检查网络和本机名单解密文件。"}
             else {status="云归档暂不可读，已保留已有数据。"}
