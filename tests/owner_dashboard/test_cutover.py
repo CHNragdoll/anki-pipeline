@@ -18,21 +18,25 @@ class Tests(unittest.TestCase):
  def test_explicit_provider_denial(self):
     url="https://stats.dad.ac.cn/"
     def err(code,body=b"",headers=None):
-        return HTTPError(url,code,"synthetic",headers or {"Cache-Control":"private, no-store","Content-Type":"text/html"},io.BytesIO(body))
-    login=b'<form action="/auth/login" method="post"></form>'
-    cutover.checked_denial("github","/","GET",err(401,login))
-    cutover.checked_denial("github","/","HEAD",err(401))
-    cutover.checked_denial("github","/api/v1/history","GET",err(403))
+        return HTTPError(url,code,"synthetic",headers or {"Cache-Control":"private, no-store","Content-Type":"text/html","X-Owner-Login":"github-identity-only-v1"},io.BytesIO(body))
+    # Read exact static login source locally; no account configuration or external network.
+    text=(Path(__file__).resolve().parents[2]/"deploy/owner-dashboard/github-auth.mjs").read_text()
+    login=re.search(r"const loginPage='([^']+)';",text).group(1).encode()
+    self.assertEqual(hashlib.sha256(login).hexdigest(),cutover.GITHUB_LOGIN_SHA256)
+    with err(200,login) as r:cutover.checked_denial("github","/","GET",r)
+    with err(200) as r:cutover.checked_denial("github","/","HEAD",r)
+    with err(403) as r:cutover.checked_denial("github","/api/v1/history","GET",r)
     access={"Location":"https://fixture.cloudflareaccess.com/cdn-cgi/access/login/test"}
-    cutover.checked_denial("access","/","GET",err(302,headers=access))
+    with err(302,headers=access) as r:cutover.checked_denial("access","/","GET",r)
     for provider,path,method,response in (
-        ("github","/","GET",err(401,b'old report')),
-        ("github","/","GET",err(401,login+b'metrics-data')),
+        ("github","/","GET",err(200,b'old report')),
+        ("github","/","GET",err(200,login+b'metrics-data')),
         ("github","/","GET",err(302,headers=access)),
         ("github","/report/","GET",err(403,b'secret')),
-        ("github","/report/","GET",err(401)),
-        ("github","/","HEAD",err(401,login)),
-        ("github","/","GET",err(401,login,headers={"Cache-Control":"public"})),
+        ("github","/report/","GET",err(200,login)),
+        ("github","/","HEAD",err(200,login)),
+        ("github","/","GET",err(200,login,headers={"Cache-Control":"public"})),
+        ("github","/","GET",err(401,login)),
         ("","/","GET",err(403)),
     ):
         with response,self.assertRaises(ValueError):cutover.checked_denial(provider,path,method,response)

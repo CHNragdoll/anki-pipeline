@@ -1,6 +1,6 @@
 """Inactive-by-default cutover gate and allowlisted data-branch staging."""
 from __future__ import annotations
-import argparse, json, os, re, shutil, subprocess, tempfile
+import argparse, hashlib, json, os, re, shutil, subprocess, tempfile
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
@@ -35,21 +35,28 @@ AUTH_DATA=("/ui/owner-dashboard.css","/ui/owner-dashboard.js","/report/",
            "/api/v1/cloudflare","/api/v1/search-console","/api/v1/ga4",
            "/api/v1/reconciliation","/api/v1/forks","/api/v1/git")
 
-def checked_denial(provider,path,method,exc):
+# Only this exact data-free checked-in login HTML may be anonymous 200.
+GITHUB_LOGIN_SHA256="fe2e0feac29971f041de043c7c0543dc1f8527ee6f12ff8ede015bc644d71b4a"
+def checked_denial(provider,path,method,response):
+    status=getattr(response,"status",getattr(response,"code",None))
     if provider=="github":
-        expected=401 if path in AUTH_ENTRY else 403
-        if exc.code!=expected or "no-store" not in exc.headers.get("Cache-Control","").lower():
-            raise ValueError("expected owner-only GitHub denial, not another provider or stale public page")
-        data=exc.read(8193)
-        if path in AUTH_ENTRY and method=="GET":
-            if len(data)>8192 or b'<form action="/auth/login" method="post">' not in data or b'metrics-data' in data or "text/html" not in exc.headers.get("Content-Type","").lower():
+        entry=path in AUTH_ENTRY
+        expected=200 if entry else 403
+        if status!=expected or "no-store" not in response.headers.get("Cache-Control","").lower():
+            raise ValueError("expected data-free owner-only GitHub login/denial, not another provider or stale public page")
+        data=response.read(8193)
+        if entry:
+            if response.headers.get("X-Owner-Login")!="github-identity-only-v1" or "text/html" not in response.headers.get("Content-Type","").lower():
                 raise ValueError("anonymous entry is not the reviewed data-free login")
-        elif data:raise ValueError("anonymous report/data/HEAD response must be empty")
+            if method=="GET" and (len(data)>8192 or hashlib.sha256(data).hexdigest()!=GITHUB_LOGIN_SHA256):
+                raise ValueError("anonymous entry HTML was not the exact reviewed data-free login")
+            if method=="HEAD" and data:raise ValueError("anonymous HEAD response must be empty")
+        elif data:raise ValueError("anonymous report/data response must be empty")
         return
     if provider!="access":raise ValueError("unreviewed owner identity provider")
-    if exc.code in {401,403}:return
-    p=urlsplit(exc.headers.get("Location",""))
-    if exc.code not in {302,303,307} or p.scheme!="https" or not (p.hostname or "").endswith(".cloudflareaccess.com") or not p.path.startswith("/cdn-cgi/access/login/"):
+    if status in {401,403}:return
+    p=urlsplit(response.headers.get("Location",""))
+    if status not in {302,303,307} or p.scheme!="https" or not (p.hostname or "").endswith(".cloudflareaccess.com") or not p.path.startswith("/cdn-cgi/access/login/"):
         raise ValueError("anonymous route did not return the expected Access gate")
 
 def deny_check(url):
@@ -59,7 +66,7 @@ def deny_check(url):
     for path in (*sorted(AUTH_ENTRY),*AUTH_DATA):
         for method in ("GET","HEAD"):
             try:
-                with client.open(Request(base+path,method=method),timeout=10) as _resp:raise ValueError("anonymous private route was not denied")
+                with client.open(Request(base+path,method=method),timeout=10) as response:checked_denial(provider,path,method,response)
             except HTTPError as exc:
                 with exc:checked_denial(provider,path,method,exc)
 

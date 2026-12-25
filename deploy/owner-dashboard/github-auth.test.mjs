@@ -24,7 +24,7 @@ function setup(t){
  async function req(path,{method="GET",at=origin,headers={},cookie,settings=local}={}){
   if(cookie)headers={...headers,Cookie:cookie};
   const r=await worker.fetch(new Request(at+path,{method,headers}),settings,{access:{aud:"fake-aud",getIdentity:async()=>({email:"owner@example.invalid"})}});
-  assert.match(r.headers.get("Cache-Control"),/no-store/);assert.equal(r.headers.get("Referrer-Policy"),r.status===401?"same-origin":"no-referrer");
+  assert.match(r.headers.get("Cache-Control"),/no-store/);assert.equal(r.headers.get("Referrer-Policy"),r.headers.get("X-Owner-Login")==="github-identity-only-v1"?"same-origin":"no-referrer");
   assert.equal(r.headers.get("Access-Control-Allow-Origin"),null);return r;
  }
  async function begin(){
@@ -48,7 +48,7 @@ test("anonymous direct GET/HEAD, alternate hosts, invalid configuration, forged 
  const {s,local,req}=setup(t);
  for(const path of routes)for(const method of ["GET","HEAD"]){
   const r=await req(path,{method,headers:{"Cf-Access-Authenticated-User-Email":"owner@example.invalid","X-User-ID":"123456",Authorization:"Bearer fake",Cookie:sessionName+"=fake"}});
-  assert.equal(r.status,path==="/"||path.startsWith("/analystic")?401:403);if(method==="HEAD"||r.status===403)assert.equal(await r.text(),"");else assert.match(await r.text(),/使用 GitHub 登录/);
+  assert.equal(r.status,path==="/"||path.startsWith("/analystic")?200:403);if(method==="HEAD"||r.status===403)assert.equal(await r.text(),"");else assert.match(await r.text(),/使用 GitHub 登录/);
   assert.equal(s.reads,0);assert.equal(s.calls.length,0);
  }
  for(const settings of [{...local,OWNER_AUTH_MODE:""},{...local,OWNER_AUTH_MODE:"unexpected"},{...local,OWNER_GITHUB_ID:123456},{...local,OWNER_SESSION_KEY:"too-short"},{...local,OWNER_ORIGIN:"https://kaoyan.dad.ac.cn"},{...local,OWNER_GITHUB_CLIENT_SECRET:""}])assert.equal((await req("/",{settings})).status,403);
@@ -90,4 +90,22 @@ test("invalid flow parameters, callback code/state replay/mismatch, identity err
  }
  s.opts={throwFetch:true};const failed=await complete(await begin());assert.equal(failed.res.status,503);assert(!failed.session);
  assert.equal((await req("/api/v1/snapshot")).status,403);assert.equal(s.reads,0);
+});
+
+test("temporary fixed callback diagnostics and exact public HTML, default off",async t=>{
+ const {s,local,req,begin}=setup(t);
+ const publicEntry=await req("/");assert.equal(publicEntry.status,200);assert.equal(publicEntry.headers.get("X-Owner-Login"),"github-identity-only-v1");
+ assert.equal(createHash("sha256").update(await publicEntry.text()).digest("hex"),"fe2e0feac29971f041de043c7c0543dc1f8527ee6f12ff8ede015bc644d71b4a");
+ let f=await begin();
+ const def=await req(f.callback.replace(f.state,"bad"),{cookie:f.cookie});
+ assert.equal(def.status,403);assert.equal(def.headers.get("X-Owner-Auth-Error"),null);assert(!((await def.text()).includes("callback-state")));
+ const debug={...local,OWNER_AUTH_DIAGNOSTICS:"1"};
+ for(const [variant,category] of [[{scope:"repo"},"exchange-scope-mismatch"],[{opts:{omitScope:true}},"identity-scope-header-missing"],[{scopeHeader:"user:email"},"identity-scope-mismatch"],[{userId:55555},"identity-not-owner"],[{opts:{throwFetch:true}},"exchange-unavailable"]]){
+   Object.assign(s,{userId:123456,scope:"",scopeHeader:"",opts:{}},variant);f=await begin();
+   const r=await req(f.callback,{cookie:f.cookie,settings:debug});assert(r.status===403||r.status===503);assert.equal(r.headers.get("X-Owner-Auth-Error"),category);
+   const body=await r.text();assert(body.includes(category));for(const sensitive of [f.state,f.flow.verifier,env.OWNER_GITHUB_CLIENT_SECRET,"fixture_token_not_real_001","55555","user:email"])assert(!body.includes(sensitive));
+   assert.equal(s.reads,0);
+ }
+ f=await begin();const invalid=await req(f.callback,{settings:debug});assert.equal(invalid.headers.get("X-Owner-Auth-Error"),"callback-cookie");
+ assert.equal((await req("/report/",{settings:debug})).headers.get("X-Owner-Auth-Error"),null);
 });

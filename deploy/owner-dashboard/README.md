@@ -34,7 +34,7 @@ logs, traces, and Logpush for this dedicated Worker.
    secrets. Generate the latter from 32 cryptographically random bytes
    encoded as 64 lowercase hex digits. Never put secrets into Git,
    CI report publisher credentials, chat, application HTML, or logs.
-3. The no-data entry is HTTP 401; the login form POST validates the exact
+3. The exact no-data login entry is HTTP 200; the login form POST validates the exact
    Origin. State and S256 PKCE are browser-bound by a signed 5-minute
    `__Host-` Secure, HttpOnly, SameSite=Lax cookie. The callback is fixed,
    verifies state before exchange, and permits only the exact code
@@ -43,7 +43,7 @@ logs, traces, and Logpush for this dedicated Worker.
    independently verifies the returned zero-scope token against `GET /user`,
    then compares the immutable owner ID. A broader user/repo/email scope,
    wrong owner, redirect or failed identity query cannot grant access.
-   The server never serializes or persists access or refresh tokens.
+   The server never serializes or persists access or refresh tokens. During synthetic deployment troubleshooting only, `OWNER_AUTH_DIAGNOSTICS=1` enables fixed callback failure categories, never provider fields, cookies, secrets, identifiers or logs. Unset it once login is verified.
 4. A fresh HMAC-signed browser session expires after one hour and is
    bound to the configured origin, OAuth app and numeric owner.
    Every request verifies it before reading storage. No token in
@@ -60,7 +60,7 @@ logs, traces, and Logpush for this dedicated Worker.
    unapproved person's credentials), invalid state, callback replay, logout,
    fresh anonymous browser and direct GET/HEAD of all report assets.
    Confirm no provider extra scopes. Test HTTPS host/alias denial and
-   no-store. Do not enable genuine report uploads before these checks.
+   no-store. The anonymous entry probe verifies the exact reviewed data-free HTML hash and marker; all direct report/data/assets are 403 with empty body. Do not enable genuine report uploads before these checks.
 
 GitHub references: [register an OAuth app](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app),
 [web flow and PKCE](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps),

@@ -4,6 +4,14 @@ const stateName="__Host-owner_oauth", sessionName="__Host-owner_session";
 const stateAge=300, sessionAge=3600, encoder=new TextEncoder(), decoder=new TextDecoder("utf-8",{fatal:true});
 const base64=/^[A-Za-z0-9_-]+$/, nonce=/^[A-Za-z0-9_-]{43}$/;
 const loginPage='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>仅限维护者</title><style>body{background:#f3f5f9;color:#182135;font:16px/1.6 -apple-system,BlinkMacSystemFont,sans-serif;margin:0;display:grid;min-height:100vh;place-items:center}main{box-sizing:border-box;width:min(92%,27rem);padding:2.2rem;background:#fff;border:1px solid #dce3ee;border-radius:1.1rem;box-shadow:0 12px 40px #16315213}h1{margin:0 0 1rem;font-size:1.4rem}p{color:#536077}button{width:100%;font:inherit;font-weight:600;border:0;border-radius:.6rem;padding:.8rem;background:#1575e9;color:#fff;cursor:pointer}button:focus-visible{outline:3px solid #8cc1ff;outline-offset:3px}</style></head><body><main><h1>Star 记录 · 私有统计</h1><p>仅限项目维护者本人。GitHub 登录仅用于核验账号，不访问私有仓库或邮箱。</p><form action="/auth/login" method="post"><button type="submit">使用 GitHub 登录</button></form></main></body></html>';
+const diagnosticCodes=new Set(["callback-shape","callback-cookie","callback-state","exchange-unavailable","exchange-rejected","exchange-scope-mismatch","exchange-format","identity-unavailable","identity-scope-header-missing","identity-scope-mismatch","identity-format","identity-not-owner","session-issuance"]);
+function callbackFailure(env,reply,code,status=403){
+  const debug=env?.OWNER_AUTH_DIAGNOSTICS==="1"&&diagnosticCodes.has(code);
+  // No dynamic provider response, URL parameters, account identity, credentials
+  // or other request content is ever included. Diagnostic codes are compile-time constants.
+  const page='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>登录未完成</title><style>body{background:#f3f5f9;color:#182135;font:16px/1.6 -apple-system,BlinkMacSystemFont,sans-serif;margin:0;display:grid;min-height:100vh;place-items:center}main{box-sizing:border-box;width:min(92%,27rem);padding:2rem;background:#fff;border:1px solid #dce3ee;border-radius:1rem}h1{font-size:1.4rem}p{color:#536077}a{color:#1575e9}</style></head><body><main><h1>维护者登录未完成</h1><p>请返回登录页，重新选择经过授权的 GitHub 账号。此页面没有任何项目统计或个人身份信息。</p>'+(debug?'<p>联调类别：<code>'+code+'</code></p>':'')+'<p><a href="/">返回登录页</a></p></main></body></html>';
+  return cleanFlow(reply(status,page,{"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; style-src 'unsafe-inline'",...(debug?{"X-Owner-Auth-Error":code}:{})}));
+}
 function canonical(bytes){return btoa(String.fromCharCode(...bytes)).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");}
 function decode(value,max){
   if(typeof value!=="string"||value.length>max||!base64.test(value)||value.length%4===1)throw Error("invalid encoding");
@@ -64,12 +72,21 @@ async function githubJSON(url,options){
 }
 async function exchange(c,code,verifier){
   const body=new URLSearchParams({client_id:c.cid,client_secret:c.secret,code,redirect_uri:c.redirect,code_verifier:verifier});
-  const {data}=await githubJSON("https://github.com/login/oauth/access_token",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/x-www-form-urlencoded"},body});
-  // Request no permissions. Even an older authorization with extra scopes must not
-  // be accepted. Expiring credentials may include refresh tokens; neither is stored.
-  if(!data||data.error||data.scope!==""||typeof data.token_type!=="string"||data.token_type.toLowerCase()!=="bearer"||typeof data.access_token!=="string"||!/^[A-Za-z0-9_]{16,256}$/.test(data.access_token))return false;
-  const user=await githubJSON("https://api.github.com/user",{method:"GET",headers:{Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2026-03-10",Authorization:"Bearer "+data.access_token,"User-Agent":"Anki-Pipeline-Owner-Identity"}});
-  return user.headers.has("X-OAuth-Scopes")&&user.headers.get("X-OAuth-Scopes")===""&&user.data?.type==="User"&&Number.isSafeInteger(user.data.id)&&String(user.data.id)===c.id;
+  let data;
+  try{({data}=await githubJSON("https://github.com/login/oauth/access_token",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/x-www-form-urlencoded"},body}));}
+  catch{return "exchange-unavailable";}
+  if(!data||data.error)return "exchange-rejected";
+  // Permission check is still fail-closed. Diagnostics reveal only a fixed code.
+  if(data.scope!=="")return "exchange-scope-mismatch";
+  if(typeof data.token_type!=="string"||data.token_type.toLowerCase()!=="bearer"||typeof data.access_token!=="string"||!/^[A-Za-z0-9_]{16,256}$/.test(data.access_token))return "exchange-format";
+  let user;
+  try{user=await githubJSON("https://api.github.com/user",{method:"GET",headers:{Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2026-03-10",Authorization:"Bearer "+data.access_token,"User-Agent":"Anki-Pipeline-Owner-Identity"}});}
+  catch{return "identity-unavailable";}
+  if(!user.headers.has("X-OAuth-Scopes"))return "identity-scope-header-missing";
+  if(user.headers.get("X-OAuth-Scopes")!=="")return "identity-scope-mismatch";
+  if(user.data?.type!=="User"||!Number.isSafeInteger(user.data.id))return "identity-format";
+  if(String(user.data.id)!==c.id)return "identity-not-owner";
+  return "owner";
 }
 export async function githubGate(request,env,reply){
   try{
@@ -88,16 +105,20 @@ export async function githubGate(request,env,reply){
     }
     if(path==="/auth/callback"){
       const wrong=method(request,"GET",reply);if(wrong)return wrong;
-      const refuse=()=>cleanFlow(reply(403));
+      const refuse=(reason,status=403)=>callbackFailure(env,reply,reason,status);
       // Callback state cookie is browser-bound and short-lived. GitHub's code is
       // single-use; no local replay store or token refresh endpoint is necessary.
-      if(url.search.length>2048||url.searchParams.size!==2||url.searchParams.getAll("state").length!==1||url.searchParams.getAll("code").length!==1)return refuse();
+      if(url.search.length>2048||url.searchParams.size!==2||url.searchParams.getAll("state").length!==1||url.searchParams.getAll("code").length!==1)return refuse("callback-shape");
       const state=await open(c,readCookie(request,stateName),"state",stateAge),code=url.searchParams.get("code");
-      if(!state||!same(state.state,url.searchParams.get("state"))||typeof code!=="string"||!/^[a-zA-Z0-9_\-]{8,256}$/.test(code))return refuse();
-      try{if(!await exchange(c,code,state.verifier))return refuse();}
-      catch{return cleanFlow(reply(503));}
-      const next=reply(303,null,{Location:"/"});
-      return withCookies(cleanFlow(next),cookie(sessionName,await seal(c,"session",{sid:random()},sessionAge),sessionAge));
+      if(!state)return refuse("callback-cookie");
+      if(!same(state.state,url.searchParams.get("state")))return refuse("callback-state");
+      if(typeof code!=="string"||!/^[a-zA-Z0-9_\-]{8,256}$/.test(code))return refuse("callback-shape");
+      const result=await exchange(c,code,state.verifier);
+      if(result!=="owner")return refuse(result,["exchange-unavailable","identity-unavailable"].includes(result)?503:403);
+      try{
+        const next=reply(303,null,{Location:"/"});
+        return withCookies(cleanFlow(next),cookie(sessionName,await seal(c,"session",{sid:random()},sessionAge),sessionAge));
+      }catch{return refuse("session-issuance",503);}
     }
     if(path==="/auth/logout"){
       const wrong=method(request,"POST",reply);if(wrong)return wrong;
@@ -107,7 +128,7 @@ export async function githubGate(request,env,reply){
     const session=await open(c,readCookie(request,sessionName),"session",sessionAge);if(session)return session.exp;
     // Only a data-free entry page reveals a login link; direct resources never do.
     if(["/","/analystic","/analystic/"].includes(path)&&["GET","HEAD"].includes(request.method))
-      return reply(401,request.method==="HEAD"?null:loginPage,{"Content-Type":"text/html; charset=utf-8","Referrer-Policy":"same-origin","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; style-src 'unsafe-inline'; form-action 'self' https://github.com"});
+      return reply(200,request.method==="HEAD"?null:loginPage,{"Content-Type":"text/html; charset=utf-8","X-Owner-Login":"github-identity-only-v1","Referrer-Policy":"same-origin","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; style-src 'unsafe-inline'; form-action 'self' https://github.com"});
     return reply(403);
   }catch{return reply(403);}
 }

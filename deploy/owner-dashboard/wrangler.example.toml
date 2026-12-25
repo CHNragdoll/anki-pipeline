@@ -15,6 +15,7 @@ preview_urls = false
 # OWNER_ORIGIN = "https://<dedicated-host>"
 # OWNER_GITHUB_CLIENT_ID = "<new identity-only OAuth app ID>"
 # OWNER_GITHUB_ID = "<verified immutable numeric owner ID>"
+# OWNER_AUTH_DIAGNOSTICS = "0" # 1 only during fictional-data callback integration
 # Set OWNER_GITHUB_CLIENT_SECRET and OWNER_SESSION_KEY as Worker secrets.
 # Optional alternative: OWNER_AUTH_MODE="access" and OWNER_EMAIL, OWNER_ACCESS_AUD
 # in Worker secrets, with independently verified Cloudflare Access.
