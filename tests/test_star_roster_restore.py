@@ -51,7 +51,7 @@ class StarRosterDesktopRegressionTests(unittest.TestCase):
         self.assertCountEqual(reachable, cases.keys())
         self.assertIn(".downloadSources", dict(groups)["流量与下载"].split(", "))
         self.assertIn("if dashboard.module == .downloadSources {", dashboard)
-        self.assertIn("DownloadSourcesView(refreshID: refreshID)", dashboard)
+        self.assertIn("DownloadSourcesView(refreshID: refreshID, timeZone: timeZone)", dashboard)
         self.assertIn("self != .downloadSources", dashboard)
         self.assertIn('case .atlas: ["#desktop-operations-atlas"]', dashboard)
         # Forecast must be installed before both consumers, not just copied to the bundle.

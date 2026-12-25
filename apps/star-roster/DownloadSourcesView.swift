@@ -11,9 +11,37 @@ struct DownloadSourceReport: Decodable {
         let requests: Int
         var format: String { (asset as NSString).pathExtension.uppercased() }
     }
+    // v1 reports before timestamp collection contain daily rows only. The
+    // optional detail buckets are a subset of these authoritative totals.
+    struct Event: Decodable {
+        let occurredAt, source, release, asset: String
+        let subject, coverage: String
+        let requests: Int
+    }
+    struct Key: Hashable {
+        let day, source, release, asset: String
+        init(_ row: Row) {
+            day = row.day; source = row.source; release = row.release; asset = row.asset
+        }
+        init(day: String, event: Event) {
+            self.day = day; source = event.source; release = event.release; asset = event.asset
+        }
+    }
+    struct Detail {
+        let row: Row
+        let occurredAt: Date?
+        let requests: Int
+        var key: Key { Key(row) }
+    }
+    struct Projection {
+        let rows: [Detail]
+        let inconsistent: Bool
+    }
     let version: Int
     let zone, start, end, collectedAt: String
     let rows: [Row]
+    let events: [Event]?
+    let eventsTruncated: Bool?
     static let sources = [("website", "官网"), ("legacy", "旧 .github.io"), ("readme", "主 README")]
     func selected(days: Int, release: String, format: String, subject: String = "", coverage: String = "") -> [Row] {
         var cal = Calendar(identifier: .gregorian)
@@ -27,10 +55,84 @@ struct DownloadSourceReport: Decodable {
             (release.isEmpty || $0.release == release) && (format.isEmpty || $0.format == format) &&
             (subject.isEmpty || $0.subject == subject) && (coverage.isEmpty || $0.coverage == coverage) }
     }
+
+    // Reconcile every included event against the daily row's Beijing day and
+    // immutable file/source key. The archive can be truncated or concurrently
+    // sampled; show a date-only remainder rather than assuming or inventing a
+    // timestamp. If an event group exceeds its authoritative daily total, do
+    // not display contradictory details for that group.
+    func requestDetails() -> Projection {
+        let beijing = DateFormatter()
+        beijing.locale = Locale(identifier: "en_US_POSIX")
+        beijing.calendar = Calendar(identifier: .gregorian)
+        beijing.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        beijing.dateFormat = "yyyy-MM-dd"
+        let plain = ISO8601DateFormatter()
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions.insert(.withFractionalSeconds)
+        let grouped = Dictionary(grouping: rows, by: Key.init)
+        var buckets: [Key: [Date: Int]] = [:]
+        var rejected = Set<Key>()
+        var inconsistent = false
+        for event in events ?? [] {
+            guard event.requests > 0,
+                  let time = plain.date(from: event.occurredAt) ?? fractional.date(from: event.occurredAt) else {
+                inconsistent = true; continue
+            }
+            let key = Key(day: beijing.string(from: time), event: event)
+            guard let daily = grouped[key], daily.count == 1, !rejected.contains(key),
+                  daily[0].requests > 0 else { inconsistent = true; continue }
+            let (count, overflow) = (buckets[key]?[time] ?? 0).addingReportingOverflow(event.requests)
+            guard !overflow, count <= daily[0].requests else {
+                rejected.insert(key); buckets.removeValue(forKey: key); inconsistent = true
+                continue
+            }
+            buckets[key, default: [:]][time] = count
+        }
+        var result: [Detail] = []
+        for row in rows where row.requests > 0 {
+            let key = Key(row)
+            var count = 0
+            let entries = rejected.contains(key) ? [:] : buckets[key] ?? [:]
+            var overflow = false
+            for amount in entries.values {
+                let (sum, over) = count.addingReportingOverflow(amount)
+                if over || sum > row.requests { overflow = true; break }
+                count = sum
+            }
+            if overflow {
+                inconsistent = true
+                result.append(.init(row: row, occurredAt: nil, requests: row.requests))
+                continue
+            }
+            for (time, amount) in entries {
+                result.append(.init(row: row, occurredAt: time, requests: amount))
+            }
+            if row.requests > count {
+                result.append(.init(row: row, occurredAt: nil, requests: row.requests - count))
+            }
+        }
+        result.sort {
+            if $0.row.day != $1.row.day { return $0.row.day > $1.row.day }
+            if $0.occurredAt != $1.occurredAt {
+                return ($0.occurredAt ?? .distantPast) > ($1.occurredAt ?? .distantPast)
+            }
+            return ($0.row.source, $0.row.release, $0.row.asset) < ($1.row.source, $1.row.release, $1.row.asset)
+        }
+        return Projection(rows: result, inconsistent: inconsistent)
+    }
+
+    static func date(_ value: String) -> Date? {
+        let parser = ISO8601DateFormatter()
+        if let date = parser.date(from: value) { return date }
+        parser.formatOptions.insert(.withFractionalSeconds)
+        return parser.date(from: value)
+    }
 }
 
 struct DownloadSourcesView: View {
     let refreshID: Int
+    let timeZone: MetricsTimeZone
     @SourceViewState private var report: DownloadSourceReport?
     @SourceViewState private var loading = false
     @SourceViewState private var error = false
@@ -39,6 +141,9 @@ struct DownloadSourcesView: View {
     @SourceViewState private var format = ""
     @SourceViewState private var subject = ""
     @SourceViewState private var coverage = ""
+    @SourceViewState private var projection: DownloadSourceReport.Projection?
+    @SourceViewState private var detailPage = 0
+    private let pageSize = 100
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
@@ -57,16 +162,30 @@ struct DownloadSourcesView: View {
             defer { if !Task.isCancelled { loading = false } }
             do {
                 let data = try await Archive().encryptedExportRun(path: "latest-download-sources.json.gpg")
-                let updated = try JSONDecoder().decode(DownloadSourceReport.self, from: data)
-                guard updated.version == 1, updated.zone == "Asia/Shanghai" else { throw CocoaError(.coderInvalidValue) }
-                if !Task.isCancelled { report = updated }
+                // A complete 30-day detail archive may contain tens of thousands
+                // of seconds. Decode and reconcile off the main/UI actor once.
+                let (updated, details) = try await Task.detached(priority: .utility) {
+                    let decoded = try JSONDecoder().decode(DownloadSourceReport.self, from: data)
+                    guard decoded.version == 1, decoded.zone == "Asia/Shanghai",
+                          decoded.rows.allSatisfy({ $0.requests >= 0 }) else { throw CocoaError(.coderInvalidValue) }
+                    return (decoded, decoded.requestDetails())
+                }.value
+                if !Task.isCancelled { report = updated; projection = details; detailPage = 0 }
             } catch { if !Task.isCancelled { self.error = true } }
         }
+        .onChange(of: days) { _, _ in detailPage = 0 }
+        .onChange(of: release) { _, _ in detailPage = 0 }
+        .onChange(of: format) { _, _ in detailPage = 0 }
+        .onChange(of: subject) { _, _ in detailPage = 0 }
+        .onChange(of: coverage) { _, _ in detailPage = 0 }
     }
     @ViewBuilder private func details(_ report: DownloadSourceReport) -> some View {
         let rows = report.selected(days: days, release: release, format: format, subject: subject, coverage: coverage)
         let total = rows.reduce(0) { $0 + $1.requests }
-        Text("统计日截止 \(report.end)（北京时间） · 归档 \(report.collectedAt)").font(.caption)
+        let stamp = DownloadSourceReport.date(report.collectedAt).map {
+            "\($0.formatted(timeZone.day)) \($0.formatted(timeZone.clock))（\(timeZone.label)）"
+        } ?? report.collectedAt
+        Text("统计日截止 \(report.end)（北京时间） · 归档 \(stamp)").font(.caption)
         Picker("统计窗口", selection: $days) {
             Text("当日").tag(1); Text("近 7 天").tag(7); Text("近 30 天").tag(30)
         }.pickerStyle(.segmented)
@@ -102,15 +221,54 @@ struct DownloadSourcesView: View {
             }
         }
         Divider()
-        Text("每日来源与文件").font(.headline)
-        LazyVStack(alignment: .leading, spacing: 4) {
-            ForEach(Array(rows.reversed().enumerated()), id: \.offset) { _, row in
-                HStack {
-                    Text(row.day).monospacedDigit()
-                    Text(DownloadSourceReport.sources.first { $0.0 == row.source }?.1 ?? row.source)
-                    Text(row.asset).textSelection(.enabled)
-                    Spacer(); Text("\(row.requests) 次").monospacedDigit()
-                }.font(.caption)
+        requestHistory(rows: rows, truncated: report.eventsTruncated == true)
+    }
+
+    @ViewBuilder private func requestHistory(rows: [DownloadSourceReport.Row], truncated: Bool) -> some View {
+        let selected = Set(rows.map(DownloadSourceReport.Key.init))
+        let detail = (projection?.rows ?? []).filter { selected.contains($0.key) }
+        let timed = detail.reduce(0) { $0 + ($1.occurredAt == nil ? 0 : $1.requests) }
+        let untimed = detail.reduce(0) { $0 + ($1.occurredAt == nil ? $1.requests : 0) }
+        let pageCount = max(1, (detail.count + pageSize - 1) / pageSize)
+        let page = min(detailPage, pageCount - 1)
+        let visible = Array(detail.dropFirst(page * pageSize).prefix(pageSize))
+        Text("下载请求时刻与每日来源").font(.headline)
+        Text("精确时刻按\(timeZone.label)显示，统计日仍按北京时间；已知时刻 \(timed) 次，时刻未知 \(untimed) 次。旧记录或未收录时刻的剩余请求仅展示日期，不推测时间，也不与汇总重复计数。")
+            .font(.caption).foregroundStyle(.secondary)
+        if truncated {
+            Text("服务端时刻明细已截断，未包含的请求保留为日期汇总。").font(.caption).foregroundStyle(.secondary)
+        }
+        if projection?.inconsistent == true {
+            Text("部分时刻明细无效或与汇总不一致；保留原日期统计。").font(.caption).foregroundStyle(.secondary)
+        }
+        if detail.isEmpty {
+            Text("当前条件暂无来源记录。").font(.callout).foregroundStyle(.secondary)
+        } else {
+            HStack {
+                Text("第 \(page + 1) / \(pageCount) 页 · 共 \(detail.count) 条明细").font(.caption)
+                Spacer()
+                Button("上一页") { detailPage = max(0, page - 1) }.disabled(page == 0)
+                Button("下一页") { detailPage = min(pageCount - 1, page + 1) }.disabled(page + 1 == pageCount)
+            }
+            LazyVStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(visible.enumerated()), id: \.offset) { _, item in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 1) {
+                            if let time = item.occurredAt {
+                                Text("\(time.formatted(timeZone.day)) \(time.formatted(timeZone.clock))").monospacedDigit()
+                                Text(timeZone.label).font(.caption2).foregroundStyle(.secondary)
+                            } else {
+                                Text(item.row.day).monospacedDigit()
+                                Text("日期汇总 · 时刻未知（北京时间）").font(.caption2).foregroundStyle(.secondary)
+                            }
+                        }.frame(minWidth: 165, alignment: .leading)
+                        Text(DownloadSourceReport.sources.first { $0.0 == item.row.source }?.1 ?? item.row.source)
+                            .frame(minWidth: 80, alignment: .leading)
+                        Text(item.row.asset).textSelection(.enabled)
+                        Spacer()
+                        Text("\(item.requests) 次").monospacedDigit()
+                    }.font(.caption)
+                }
             }
         }
     }

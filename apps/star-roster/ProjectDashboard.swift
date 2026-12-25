@@ -82,7 +82,7 @@ struct ProjectDashboard: View {
                     .allowsHitTesting(dashboard.module.isWeb)
                     .accessibilityHidden(!dashboard.module.isWeb)
                 if dashboard.module == .downloadSources {
-                    DownloadSourcesView(refreshID: refreshID)
+                    DownloadSourcesView(refreshID: refreshID, timeZone: timeZone)
                 } else if dashboard.module == .websites {
                     WebsiteView(refreshID: refreshID)
                 } else if dashboard.module == .acquisition {

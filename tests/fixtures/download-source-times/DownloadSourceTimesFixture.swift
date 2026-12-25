@@ -1,0 +1,70 @@
+// Isolated native fixture: no network, credentials, actual archive or UI writes.
+import Foundation
+import SwiftUI
+
+struct Archive {
+    func encryptedExportRun(path: String) async throws -> Data { fatalError("Unexpected actual archive") }
+}
+enum MetricsTimeZone {
+    case beijing, utc
+    var label: String { self == .beijing ? "北京时间" : "UTC" }
+    var value: TimeZone { TimeZone(identifier: self == .beijing ? "Asia/Shanghai" : "UTC")! }
+    var day: Date.VerbatimFormatStyle {
+        .init(format:"\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)", locale: Locale(identifier: "en_US_POSIX"), timeZone:value, calendar: Calendar(identifier:.gregorian))
+    }
+    var clock: Date.VerbatimFormatStyle {
+        .init(format:"\(hour: .twoDigits(clock:.twentyFourHour,hourCycle:.zeroBased)):\(minute:.twoDigits):\(second:.twoDigits)", locale: Locale(identifier:"en_US_POSIX"), timeZone:value,calendar:Calendar(identifier:.gregorian))
+    }
+}
+@main struct Fixture {
+    static func main() throws {
+        func row(_ day:String, _ file:String = "synthetic.pdf", _ count:Int = 3, _ source:String = "website") -> [String:Any] {
+            ["day":day,"source":source,"release":"math-exams","asset":file,"subject":"数学","coverage":"fixture","requests":count]
+        }
+        func event(_ time:String, _ file:String = "synthetic.pdf", _ count:Int = 1, _ source:String = "website") -> [String:Any] {
+            var result=row("unused",file,count,source);result.removeValue(forKey:"day");result["occurredAt"]=time;return result
+        }
+        func decode(_ rows:[[String:Any]],_ events:[[String:Any]]? = nil,_ truncated:Bool? = nil) throws -> DownloadSourceReport {
+            var data:[String:Any]=["version":1,"zone":"Asia/Shanghai","start":"2026-12-01","end":"2026-12-26","collectedAt":"2026-12-25T17:02:04.603Z","rows":rows]
+            if let events { data["events"]=events };if let truncated { data["eventsTruncated"]=truncated }
+            return try JSONDecoder().decode(DownloadSourceReport.self,from:JSONSerialization.data(withJSONObject:data))
+        }
+        let before=row("2026-12-25","legacy.pdf",4,"legacy"),after=row("2026-12-26","synthetic.pdf",3,"website")
+        let old=try decode([before,after]);let oldProjection=old.requestDetails()
+        precondition(old.events == nil && oldProjection.rows.count==2 && oldProjection.rows.allSatisfy{$0.occurredAt==nil})
+        precondition(oldProjection.rows.reduce(0){$0+$1.requests}==7)
+        print("PASS old date-only report; no invented timestamp")
+        let mixed=try decode([before,after],[event("2026-12-25T16:02:03Z"),event("2026-12-25T16:02:04Z", "synthetic.pdf", 1)],true)
+        let m=mixed.requestDetails()
+        precondition(mixed.eventsTruncated == true && !m.inconsistent)
+        precondition(m.rows.reduce(0){$0+$1.requests}==7 && m.rows.filter{$0.occurredAt != nil}.reduce(0){$0+$1.requests}==2)
+        precondition(m.rows.filter{$0.occurredAt == nil}.reduce(0){$0+$1.requests}==5)
+        let afterMidnight=m.rows.first!.occurredAt!
+        precondition(afterMidnight.formatted(MetricsTimeZone.beijing.day)=="2026-12-26")
+        precondition(afterMidnight.formatted(MetricsTimeZone.beijing.clock)=="00:02:04")
+        precondition(afterMidnight.formatted(MetricsTimeZone.utc.day)=="2026-12-25")
+        precondition(afterMidnight.formatted(MetricsTimeZone.utc.clock)=="16:02:04")
+        print("PASS seconds across Beijing midnight, UTC selection, truncated remainder, totals preserved")
+        let chosen=mixed.selected(days:1,release:"math-exams",format:"PDF",subject:"数学",coverage:"fixture")
+        let keys=Set(chosen.map(DownloadSourceReport.Key.init))
+        precondition(chosen.count==1 && m.rows.filter{keys.contains($0.key)}.reduce(0){$0+$1.requests}==3)
+        print("PASS filtering and no double counting")
+        let inconsistent=try decode([after],[event("2026-12-25T16:02:01Z","synthetic.pdf",2),event("2026-12-25T16:02:02Z","synthetic.pdf",2),event("not-a-time"),event("2026-12-25T16:02:03Z","missing.pdf")])
+        let i=inconsistent.requestDetails()
+        precondition(i.inconsistent && i.rows.count==1 && i.rows[0].occurredAt==nil && i.rows[0].requests==3)
+        print("PASS invalid, unmatched and overcount detail fails closed to authoritative daily aggregate")
+        let same=try decode([after],[event("2026-12-25T16:02:03Z"),event("2026-12-25T16:02:03Z")])
+        let d=same.requestDetails()
+        precondition(d.rows.count==2 && d.rows.first?.requests==2 && d.rows.first?.occurredAt != nil)
+        print("PASS equal timestamp aggregates request count without identity or duplicate total")
+        // Realistic sustained 60k second buckets; date boundaries in Beijing
+        // are reconciled before any display pagination occurs.
+        let fmt=ISO8601DateFormatter();let calendar=Calendar(identifier:.gregorian)
+        let base=fmt.date(from:"2026-12-25T16:00:00Z")!
+        let many=(0..<60_000).map{event(fmt.string(from:base.addingTimeInterval(Double($0))))}
+        let big=try decode([row("2026-12-26","synthetic.pdf",60_000)],many,false)
+        let p=big.requestDetails()
+        precondition(!p.inconsistent && p.rows.count==60_000 && p.rows.reduce(0){$0+$1.requests}==60_000)
+        print("PASS 60k real-shape buckets reconciled, no truncation in reader")
+    }
+}
