@@ -42,6 +42,69 @@ struct DownloadSourceReport: Decodable {
     let rows: [Row]
     let events: [Event]?
     let eventsTruncated: Bool?
+    // Optional shared producer projection. Unknown is never a fourth recorded
+    // source or an event: only a conservative stable-asset residual.
+    struct Reconciliation: Decodable {
+        struct Asset: Decodable {
+            let release, asset, subject, coverage: String
+            var format: String { (asset as NSString).pathExtension.uppercased() }
+        }
+        struct Observation: Decodable {
+            let assetId, status: String
+            let rawDelta, tracked, unknown: Int?
+        }
+        struct Interval: Decodable {
+            let start, end: String
+            let rows: [Observation]
+        }
+        let version: Int
+        let method: String
+        let coverageSince: String?
+        let asOf: String
+        let assets: [String: Asset]
+        let intervals: [Interval]
+    }
+    struct UnknownWindow {
+        let start, end: Date
+        var raw = 0, tracked = 0, unknown = 0
+        var estimated = 0
+        var failures: [String: Int] = [:]
+        var unavailable: Int { failures.values.reduce(0, +) }
+    }
+    struct UnknownSummary {
+        let coverage: Date?
+        var windows: [UnknownWindow] = []
+        var skippedBoundaryWindows = 0
+        var unavailableReason: String?
+        var estimatedPairs: Int { windows.reduce(0) { $0 + $1.estimated } }
+        var unavailablePairs: Int { windows.reduce(0) { $0 + $1.unavailable } }
+        var raw: Int { windows.reduce(0) { $0 + $1.raw } }
+        var tracked: Int { windows.reduce(0) { $0 + $1.tracked } }
+        var unknown: Int? {
+            guard estimatedPairs > 0, unavailableReason == nil else { return nil }
+            return windows.reduce(0) { $0 + $1.unknown }
+        }
+    }
+    let reconciliation: Reconciliation?
+
+    enum CodingKeys: String, CodingKey {
+        case version, zone, start, end, collectedAt, rows, events, eventsTruncated, reconciliation
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = try c.decode(Int.self, forKey: .version)
+        zone = try c.decode(String.self, forKey: .zone)
+        start = try c.decode(String.self, forKey: .start)
+        end = try c.decode(String.self, forKey: .end)
+        collectedAt = try c.decode(String.self, forKey: .collectedAt)
+        rows = try c.decode([Row].self, forKey: .rows)
+        // An unavailable optional extension must not hide the real measured
+        // daily counts or replace them with a guessed number.
+        events = try? c.decode([Event].self, forKey: .events)
+        eventsTruncated = try? c.decode(Bool.self, forKey: .eventsTruncated)
+        reconciliation = try? c.decode(Reconciliation.self, forKey: .reconciliation)
+    }
+
     static let sources = [("website", "官网"), ("legacy", "旧 .github.io"), ("readme", "主 README")]
     func selected(days: Int, release: String, format: String, subject: String = "", coverage: String = "") -> [Row] {
         var cal = Calendar(identifier: .gregorian)
@@ -122,6 +185,95 @@ struct DownloadSourceReport: Decodable {
         return Projection(rows: result, inconsistent: inconsistent)
     }
 
+    func unknownSummary(days: Int, release: String, format: String,
+                        subject: String = "", coverage: String = "") -> UnknownSummary {
+        guard let rec = reconciliation, rec.version == 1,
+              rec.method == "release_delta_minus_requests",
+              let since = rec.coverageSince.flatMap(Self.date), let asOf = Self.date(rec.asOf),
+              since <= asOf else {
+            return UnknownSummary(coverage: nil, unavailableReason: "尚无已验证的完整对账起点或采样窗口。")
+        }
+        var summary = UnknownSummary(coverage: since)
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "en_US_POSIX"); fmt.calendar = cal; fmt.timeZone = cal.timeZone
+        fmt.dateFormat = "yyyy-MM-dd"
+        guard let last = fmt.date(from: end), let reportStart = fmt.date(from: start),
+              let first = cal.date(byAdding: .day, value: 1-days, to: last),
+              let upper = cal.date(byAdding: .day, value: 1, to: last) else {
+            summary.unavailableReason = "统计日范围无效。"; return summary
+        }
+        let lower = max(reportStart, first)
+        var intervals: [(Date, Date, Reconciliation.Interval)] = []
+        for interval in rec.intervals {
+            guard let a = Self.date(interval.start), let b = Self.date(interval.end),
+                  a < b, a >= since, b <= asOf else {
+                summary.unavailableReason = "验证对账窗口失败，保留三入口实测统计。"; return summary
+            }
+            intervals.append((a, b, interval))
+        }
+        intervals.sort { $0.0 < $1.0 }
+        for (before, after) in zip(intervals, intervals.dropFirst()) where before.1 > after.0 {
+            summary.unavailableReason = "对账窗口重叠；无法安全去重。"; return summary
+        }
+        let unfiltered = release.isEmpty && format.isEmpty && subject.isEmpty && coverage.isEmpty
+        for (a, b, interval) in intervals {
+            // Never allocate a partial raw counter interval across days.
+            guard a >= lower && b < upper else {
+                // Producer intervals are (start, end]; an end exactly at
+                // the next Beijing midnight belongs to the next stats day.
+                if a < upper && b >= lower { summary.skippedBoundaryWindows += 1 }
+                continue
+            }
+            var window = UnknownWindow(start: a, end: b)
+            let groups = Dictionary(grouping: interval.rows, by: \.assetId)
+            for (assetID, observations) in groups {
+                guard let asset = rec.assets[assetID] else {
+                    if unfiltered { window.failures["missing_baseline", default: 0] += 1 }
+                    continue
+                }
+                guard (release.isEmpty || asset.release == release) &&
+                      (format.isEmpty || asset.format == format) &&
+                      (subject.isEmpty || asset.subject == subject) &&
+                      (coverage.isEmpty || asset.coverage == coverage) else { continue }
+                guard observations.count == 1, let row = observations.first else {
+                    window.failures["invalid", default: 0] += 1; continue
+                }
+                guard row.status == "estimated", let raw = row.rawDelta, let recorded = row.tracked,
+                      let gap = row.unknown, raw >= 0, recorded >= 0, recorded <= raw,
+                      gap == raw-recorded else {
+                    window.failures[row.status == "estimated" ? "invalid" : row.status, default: 0] += 1
+                    continue
+                }
+                let (newRaw, rawOverflow) = window.raw.addingReportingOverflow(raw)
+                let (newTracked, trackedOverflow) = window.tracked.addingReportingOverflow(recorded)
+                let (newUnknown, gapOverflow) = window.unknown.addingReportingOverflow(gap)
+                guard !rawOverflow && !trackedOverflow && !gapOverflow else {
+                    summary.unavailableReason = "对账计数溢出。"; return summary
+                }
+                window.raw = newRaw; window.tracked = newTracked; window.unknown = newUnknown
+                window.estimated += 1
+            }
+            if window.estimated > 0 || window.unavailable > 0 { summary.windows.append(window) }
+        }
+        // Also guard aggregate arithmetic across non-overlapping windows.
+        var totalRaw = 0, totalTracked = 0, totalUnknown = 0
+        for window in summary.windows {
+            let (r, ro) = totalRaw.addingReportingOverflow(window.raw)
+            let (t, to) = totalTracked.addingReportingOverflow(window.tracked)
+            let (u, uo) = totalUnknown.addingReportingOverflow(window.unknown)
+            guard !(ro || to || uo) else {
+                return UnknownSummary(coverage: since, unavailableReason: "对账计数溢出。")
+            }
+            totalRaw = r; totalTracked = t; totalUnknown = u
+        }
+        if summary.estimatedPairs == 0 {
+            summary.unavailableReason = "所选条件暂无可比较的完整采样窗口；不补零。"
+        }
+        return summary
+    }
+
     static func date(_ value: String) -> Date? {
         let parser = ISO8601DateFormatter()
         if let date = parser.date(from: value) { return date }
@@ -143,6 +295,10 @@ struct DownloadSourcesView: View {
     @SourceViewState private var coverage = ""
     @SourceViewState private var projection: DownloadSourceReport.Projection?
     @SourceViewState private var detailPage = 0
+    @SourceViewState private var unknownSummary: DownloadSourceReport.UnknownSummary?
+    private var unknownSelection: String {
+        [report?.collectedAt ?? "", String(days), release, format, subject, coverage].joined(separator: "\u{1f}")
+    }
     private let pageSize = 100
     var body: some View {
         ScrollView {
@@ -173,6 +329,17 @@ struct DownloadSourcesView: View {
                 if !Task.isCancelled { report = updated; projection = details; detailPage = 0 }
             } catch { if !Task.isCancelled { self.error = true } }
         }
+        .task(id: unknownSelection) {
+            unknownSummary = nil
+            guard let report else { return }
+            let selectedDays = days, selectedRelease = release, selectedFormat = format
+            let selectedSubject = subject, selectedCoverage = coverage
+            let value = await Task.detached(priority: .utility) {
+                report.unknownSummary(days: selectedDays, release: selectedRelease, format: selectedFormat,
+                                      subject: selectedSubject, coverage: selectedCoverage)
+            }.value
+            if !Task.isCancelled { unknownSummary = value }
+        }
         .onChange(of: days) { _, _ in detailPage = 0 }
         .onChange(of: release) { _, _ in detailPage = 0 }
         .onChange(of: format) { _, _ in detailPage = 0 }
@@ -182,6 +349,7 @@ struct DownloadSourcesView: View {
     @ViewBuilder private func details(_ report: DownloadSourceReport) -> some View {
         let rows = report.selected(days: days, release: release, format: format, subject: subject, coverage: coverage)
         let total = rows.reduce(0) { $0 + $1.requests }
+        let reconciliationAssets = Array(report.reconciliation?.assets.values ?? [:].values)
         let stamp = DownloadSourceReport.date(report.collectedAt).map {
             "\($0.formatted(timeZone.day)) \($0.formatted(timeZone.clock))（\(timeZone.label)）"
         } ?? report.collectedAt
@@ -192,21 +360,21 @@ struct DownloadSourcesView: View {
         HStack {
             Picker("资料类别", selection: $release) {
                 Text("全部 Release").tag("")
-                ForEach(Set(report.rows.map(\.release)).sorted(), id: \.self) { Text($0).tag($0) }
+                ForEach(Set(report.rows.map(\.release)).union(reconciliationAssets.map(\.release)).sorted(), id: \.self) { Text($0).tag($0) }
             }
             Picker("文件类型", selection: $format) {
                 Text("全部").tag("")
-                ForEach(Set(report.rows.map(\.format)).sorted(), id: \.self) { Text($0).tag($0) }
+                ForEach(Set(report.rows.map(\.format)).union(reconciliationAssets.map(\.format)).sorted(), id: \.self) { Text($0).tag($0) }
             }
         }
         HStack {
             Picker("科目", selection: $subject) {
                 Text("全部").tag("")
-                ForEach(Set(report.rows.map(\.subject)).sorted(), id: \.self) { Text($0).tag($0) }
+                ForEach(Set(report.rows.map(\.subject)).union(reconciliationAssets.map(\.subject)).sorted(), id: \.self) { Text($0).tag($0) }
             }
             Picker("覆盖年份／版次", selection: $coverage) {
                 Text("全部").tag("")
-                ForEach(Set(report.rows.map(\.coverage)).sorted(), id: \.self) { Text($0).tag($0) }
+                ForEach(Set(report.rows.map(\.coverage)).union(reconciliationAssets.map(\.coverage)).sorted(), id: \.self) { Text($0).tag($0) }
             }
         }
         Text("已归因 \(total) 次").font(.headline)
@@ -220,8 +388,79 @@ struct DownloadSourcesView: View {
                     .monospacedDigit().frame(minWidth: 105, alignment: .trailing)
             }
         }
+        unknownChannel(summary: unknownSummary)
         Divider()
         requestHistory(rows: rows, truncated: report.eventsTruncated == true)
+    }
+
+    private func sampleTime(_ date: Date) -> String {
+        "\(date.formatted(timeZone.day)) \(date.formatted(timeZone.clock))"
+    }
+
+    private func statusLabel(_ value: String) -> String {
+        switch value {
+        case "missing_baseline": "缺失可比基线"
+        case "asset_changed": "附件替换或缺失"
+        case "counter_reset": "计数回退／归零"
+        case "attribution_exceeds_raw": "入口请求超过 GitHub 增量 · 口径差"
+        case "legacy_time_unknown": "旧请求仅有日期"
+        case "coverage_unknown": "采集覆盖未知"
+        case "boundary_time_unknown": "窗口边界时间不明"
+        default: "无效或不可比"
+        }
+    }
+
+    @ViewBuilder private func unknownChannel(summary: DownloadSourceReport.UnknownSummary?) -> some View {
+        // Deliberately not part of the three measured-source bars or source percentages.
+        HStack {
+            Text("Unknown").frame(width: 110, alignment: .leading)
+            Text("未归因估计 · 非实测入口").foregroundStyle(.secondary)
+            Spacer()
+            if let estimated = summary?.unknown {
+                Text("约 \(estimated) 次").font(.headline).monospacedDigit()
+            } else {
+                Text(summary == nil ? "正在核对…" : "暂不可估算").foregroundStyle(.secondary)
+            }
+        }
+        Text("只在同一完整采样窗口、稳定附件 ID 的 GitHub 下载计数增量与三入口请求数可比时估计差额。Unknown 不计入上方实测百分比，不代表第四类真实下载事件，也没有逐次下载时刻。")
+            .font(.caption).foregroundStyle(.secondary)
+        if let summary {
+            if let reason = summary.unavailableReason {
+                Text(reason).font(.caption).foregroundStyle(.secondary)
+            }
+            if let since = summary.coverage {
+                Text("有效对账起点（\(timeZone.label)）：\(sampleTime(since))；更早记录未测量。").font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if summary.unknown != nil {
+                Text("可比附件×窗口 \(summary.estimatedPairs) 项 · GitHub 增量 \(summary.raw) · 入口请求 \(summary.tracked) · 估计差额 \(summary.unknown ?? 0)")
+                    .font(.caption.monospacedDigit())
+            }
+            if summary.unavailablePairs > 0 || summary.skippedBoundaryWindows > 0 {
+                Text("部分覆盖：\(summary.unavailablePairs) 个附件×窗口不可比，\(summary.skippedBoundaryWindows) 个跨选定范围边界窗口未纳入。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if !summary.windows.isEmpty {
+                DisclosureGroup("查看实际对账采样窗口与不可比原因") {
+                    LazyVStack(alignment: .leading, spacing: 6) {
+                        ForEach(Array(summary.windows.enumerated()), id: \.offset) { _, window in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(sampleTime(window.start)) 至 \(sampleTime(window.end))（\(timeZone.label)）")
+                                    .font(.caption.monospacedDigit())
+                                Text(window.estimated > 0
+                                     ? "GitHub +\(window.raw) · 三入口 \(window.tracked) · Unknown 约 \(window.unknown) · 仅此采样窗口"
+                                     : "该窗口暂无可比估计")
+                                    .font(.caption)
+                                ForEach(window.failures.keys.sorted(), id: \.self) { reason in
+                                    Text("\(statusLabel(reason))：\(window.failures[reason] ?? 0) 项")
+                                        .font(.caption2).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }.font(.caption)
+            }
+        }
     }
 
     @ViewBuilder private func requestHistory(rows: [DownloadSourceReport.Row], truncated: Bool) -> some View {

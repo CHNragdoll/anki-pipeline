@@ -21,6 +21,11 @@ class DownloadSourceTimesNativeTests(unittest.TestCase):
         self.assertIn("Task.detached(priority: .utility)", text)
         self.assertIn("pageSize = 100", text)
         self.assertIn("let total = rows.reduce(0) { $0 + $1.requests }", text)
+        self.assertIn('Text("Unknown")', text)
+        self.assertIn("gap == raw-recorded", text)
+        self.assertIn("a >= lower && b < upper", text)
+        self.assertIn("before.1 > after.0", text)
+        self.assertIn("Unknown 不计入上方实测百分比", text)
 
     @unittest.skipUnless(platform.system() == "Darwin" and shutil.which("swiftc"), "macOS native fixture")
     def test_real_swift_projection_old_and_new_reports(self):
@@ -30,7 +35,7 @@ class DownloadSourceTimesNativeTests(unittest.TestCase):
             self.assertEqual(result.returncode,0,result.stderr)
             test=subprocess.run([str(binary)],capture_output=True,text=True,timeout=90)
             self.assertEqual(test.returncode,0,test.stderr)
-            self.assertEqual(test.stdout.count("PASS "),6,test.stdout)
+            self.assertEqual(test.stdout.count("PASS "),9,test.stdout)
 
 if __name__ == "__main__":
     unittest.main()

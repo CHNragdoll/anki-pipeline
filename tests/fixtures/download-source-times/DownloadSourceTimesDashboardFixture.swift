@@ -14,7 +14,19 @@ struct Archive {
          ],"events":[
             {"occurredAt":"2026-12-25T16:40:51Z","source":"legacy","release":"math-exams","asset":"fixture-timed.apkg","subject":"数学","coverage":"合成","requests":1},
             {"occurredAt":"2026-12-25T16:02:04Z","source":"website","release":"math-exams","asset":"fixture-timed.pdf","subject":"数学","coverage":"合成","requests":2}
-         ],"eventsTruncated":false}
+         ],"eventsTruncated":false,
+         "reconciliation":{"version":1,"method":"release_delta_minus_requests","coverageSince":"2026-12-25T16:00:00Z","asOf":"2026-12-25T17:02:04Z",
+           "assets":{
+             "1":{"release":"math-exams","asset":"fixture-timed.pdf","subject":"数学","coverage":"合成"},
+             "2":{"release":"math-exams","asset":"fixture-timed.apkg","subject":"数学","coverage":"合成"},
+             "3":{"release":"math-exams","asset":"fixture-unmatched.pdf","subject":"数学","coverage":"合成"}
+           },
+           "intervals":[{"start":"2026-12-25T16:00:00Z","end":"2026-12-25T17:00:00Z","rows":[
+                {"assetId":"1","status":"estimated","rawDelta":7,"tracked":2,"unknown":5},
+                {"assetId":"2","status":"estimated","rawDelta":3,"tracked":1,"unknown":2},
+                {"assetId":"3","status":"missing_baseline","rawDelta":null,"tracked":null,"unknown":null}
+           ]}]
+         }}
         """.utf8)
     }
 }

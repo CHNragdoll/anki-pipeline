@@ -24,9 +24,11 @@ enum MetricsTimeZone {
         func event(_ time:String, _ file:String = "synthetic.pdf", _ count:Int = 1, _ source:String = "website") -> [String:Any] {
             var result=row("unused",file,count,source);result.removeValue(forKey:"day");result["occurredAt"]=time;return result
         }
-        func decode(_ rows:[[String:Any]],_ events:[[String:Any]]? = nil,_ truncated:Bool? = nil) throws -> DownloadSourceReport {
+        func decode(_ rows:[[String:Any]],_ events:[[String:Any]]? = nil,_ truncated:Bool? = nil,
+                    reconciliation:[String:Any]? = nil) throws -> DownloadSourceReport {
             var data:[String:Any]=["version":1,"zone":"Asia/Shanghai","start":"2026-12-01","end":"2026-12-26","collectedAt":"2026-12-25T17:02:04.603Z","rows":rows]
             if let events { data["events"]=events };if let truncated { data["eventsTruncated"]=truncated }
+            if let reconciliation { data["reconciliation"]=reconciliation }
             return try JSONDecoder().decode(DownloadSourceReport.self,from:JSONSerialization.data(withJSONObject:data))
         }
         let before=row("2026-12-25","legacy.pdf",4,"legacy"),after=row("2026-12-26","synthetic.pdf",3,"website")
@@ -66,5 +68,42 @@ enum MetricsTimeZone {
         let p=big.requestDetails()
         precondition(!p.inconsistent && p.rows.count==60_000 && p.rows.reduce(0){$0+$1.requests}==60_000)
         print("PASS 60k real-shape buckets reconciled, no truncation in reader")
+        func asset(_ file:String,_ subject:String="数学")->[String:Any] {
+            ["release":"math-exams","asset":file,"subject":subject,"coverage":"fixture"]
+        }
+        func observation(_ id:String,_ status:String,_ raw:Int?,_ tracked:Int?,_ unknown:Int?)->[String:Any] {
+            ["assetId":id,"status":status,"rawDelta":raw as Any? ?? NSNull(),
+             "tracked":tracked as Any? ?? NSNull(),"unknown":unknown as Any? ?? NSNull()]
+        }
+        func interval(_ a:String,_ b:String,_ rows:[[String:Any]])->[String:Any] { ["start":a,"end":b,"rows":rows] }
+        let eligible=interval("2026-12-25T16:00:00Z","2026-12-25T17:00:00Z",[
+            observation("1","estimated",5,1,4),observation("2","attribution_exceeds_raw",1,2,nil),
+            observation("3","estimated",2,2,0),observation("4","estimated",8,3,6)
+        ])
+        let covering=interval("2026-12-25T15:58:00Z","2026-12-25T16:00:00Z",[observation("1","estimated",6,1,5)])
+        var rec:[String:Any]=["version":1,"method":"release_delta_minus_requests",
+             "coverageSince":"2026-12-25T15:55:00Z","asOf":"2026-12-25T17:30:00Z",
+             "assets":["1":asset("synthetic.pdf"),"2":asset("second.pdf"),"3":asset("zero.apkg"),"4":asset("inconsistent.pdf")],
+             "intervals":[covering,eligible]]
+        let r=try decode([before,after],reconciliation:rec)
+        let unknown=r.unknownSummary(days:1,release:"",format:"")
+        precondition(unknown.unknown==4 && unknown.raw==7 && unknown.tracked==3)
+        precondition(unknown.estimatedPairs==2 && unknown.unavailablePairs==2 && unknown.skippedBoundaryWindows==1)
+        precondition(r.rows.reduce(0){$0+$1.requests}==7)
+        print("PASS Unknown whole aligned interval estimate, invalid and mismatch excluded, boundary skipped, three totals unchanged")
+        let zero=r.unknownSummary(days:1,release:"math-exams",format:"APKG")
+        precondition(zero.unknown==0 && zero.estimatedPairs==1)
+        let absent=r.unknownSummary(days:1,release:"not-known",format:"")
+        precondition(absent.unknown==nil)
+        precondition(old.unknownSummary(days:1,release:"",format:"").unknown==nil)
+        print("PASS zero is distinct from unavailable, old reports cannot fabricate Unknown")
+        rec["coverageSince"]=NSNull()
+        let noCoverage=try decode([after],reconciliation:rec)
+        precondition(noCoverage.unknownSummary(days:1,release:"",format:"").unknown==nil)
+        rec["coverageSince"]="2026-12-25T15:55:00Z"
+        rec["intervals"]=[eligible,eligible]
+        let overlapping=try decode([after],reconciliation:rec)
+        precondition(overlapping.unknownSummary(days:1,release:"",format:"").unknown==nil)
+        print("PASS missing coverage and overlapping interval fail closed")
     }
 }
