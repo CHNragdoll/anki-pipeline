@@ -17,6 +17,12 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+if __package__ and __package__.startswith("scripts."):
+    from ..download_page_urls import validate_event_pages
+else:
+    import sys
+    sys.path.insert(0,str(ROOT / "scripts"))
+    from download_page_urls import validate_event_pages
 EXTRAS = {"download-sources","cloudflare","search-console","ga4","reconciliation","forks","git"}
 # Compressed KV values have a 25 MiB ceiling; leave headroom and fail before publishing.
 MAX_VALUE = 24 * 1024**2
@@ -85,11 +91,12 @@ def clean_extra(key,obj):
                 if k in totals:raise ValueError("duplicate authoritative day partition")
                 totals[k]=row["requests"]
             for row in obj["events"]:
-                if not isinstance(row,dict) or set(row)!=(SOURCE_FIELDS-{"day"})|{"occurredAt"} or row["source"] not in {"website","legacy","readme"}:raise ValueError("invalid exact source event")
+                if not isinstance(row,dict) or set(row)-{"pages"}!=(SOURCE_FIELDS-{"day"})|{"occurredAt"} or row["source"] not in {"website","legacy","readme"}:raise ValueError("invalid exact source event")
                 t=row["occurredAt"]
                 if not isinstance(t,str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z",t):raise ValueError("invalid exact event second")
                 z=datetime.fromisoformat(t.replace("Z","+00:00"))
                 if z>limit or type(row["requests"]) is not int or row["requests"]<=0:raise ValueError("bad event count or cutoff")
+                validate_event_pages(row)
                 dimsval=tuple(row[d] for d in dims);key=(t,*dimsval);daily=(z.astimezone(ZoneInfo("Asia/Shanghai")).date().isoformat(),*dimsval)
                 if key in seen or daily not in totals:raise ValueError("duplicate event or no authoritative day")
                 seen.add(key);timed[daily]=timed.get(daily,0)+row["requests"]

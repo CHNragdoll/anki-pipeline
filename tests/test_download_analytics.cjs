@@ -182,7 +182,7 @@ test("selected channel is independent from GA4, keeps native links and has no se
   for(const [options,chan] of [[{},"website"],[{origin:"https://chnragdoll.github.io",path:"/anki-pipeline/math/"},"legacy"]]){
     const b=browser({source:true,...options});const target=new URL(b.anchor.href);
     assert.equal(target.pathname,"/api/download-source/"+chan);
-    assert.equal(target.searchParams.get("asset"),direct);assert.equal(b.anchor.dataset.channelOriginal,direct);
+    assert.equal(target.searchParams.get("asset"),direct);assert.equal(target.searchParams.get("page"),chan==="website"?"/catalog/math/":"/math/");assert.equal(b.anchor.dataset.channelOriginal,direct);
     b.click("click",{isTrusted:true,target:{closest:()=>b.anchor}});b.click("auxclick",{isTrusted:true,target:{closest:()=>b.anchor}});
     assert.equal(b.pings.length,0);assert.equal(b.loaded.length,0);
     b.reject();assert.equal(b.anchor.href,target.href); // GA4-only control
@@ -190,6 +190,9 @@ test("selected channel is independent from GA4, keeps native links and has no se
     b.setFull(true);assert.equal(b.anchor.href,direct); // GA consent cannot re-enable first-party counts
     b.setChannel(true);assert.equal(b.anchor.href,target.href);
     b.rejectTop();assert.equal(b.anchor.href,direct); // explicit generic rejection stops both
+  }
+  for(const [path,wanted] of [["/math/index.html","/math/"],["/resources/politics.anki/","/resources/politics.anki/"],["/private/identity/",null],["/catalog/../",null],["/math/?email=a",null]]) {
+    const b=browser({source:true,path});assert.equal(new URL(b.anchor.href).searchParams.get("page"),wanted);
   }
   const veto=browser({source:true,channelChoice:"yes",writeFails:true});
   veto.rejectTop();veto.pageShow(true);assert.equal(veto.anchor.href,direct);

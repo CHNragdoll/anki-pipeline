@@ -61,7 +61,7 @@ class DownloadSourcesTests(unittest.TestCase):
         class Opener:
             def open(self,request,timeout):
                 self_test.assertEqual(request.get_method(),"GET")
-                self_test.assertEqual(request.full_url,collector.URL+"?detail=1")
+                self_test.assertEqual(request.full_url,collector.URL+"?detail=2")
                 self_test.assertEqual(request.get_header("User-agent"),"Anki-Pipeline-Report-Collector/1.0")
                 self_test.assertEqual(request.get_header("Authorization"),"Bearer synthetic-only")
                 return BytesIO(payload)
@@ -74,7 +74,7 @@ class DownloadSourcesTests(unittest.TestCase):
         dim=dict(source="website",release="math",asset="x.pdf",subject="数学",coverage="2026")
         common=dict(version=1,zone="Asia/Shanghai",collectedAt=at,asOf=at,start=start,end=start)
         first=dict(**common,rows=[dict(**dim,day=start,requests=5)],timedRequests=3,
-                   events=[dict(**dim,occurredAt="2026-12-26T09:00:00Z",requests=2)],eventsNext="next1",eventsTruncated=True)
+                   events=[dict(**dim,occurredAt="2026-12-26T09:00:00Z",requests=2,pages=[dict(url="https://kaoyan.dad.ac.cn/math/",evidence="tagged",requests=1)])],eventsNext="next1",eventsTruncated=True)
         last=dict(**common,events=[dict(**dim,occurredAt="2026-12-26T08:00:00Z",requests=1)],eventsNext=None,eventsTruncated=False)
         hits=[]
         class Read:
@@ -83,11 +83,17 @@ class DownloadSourcesTests(unittest.TestCase):
                 return BytesIO(json.dumps(last if "cursor=" in req.full_url else first).encode())
         with patch.dict("os.environ",{"DOWNLOAD_SOURCE_REPORT_TOKEN":"synthetic"}),patch.object(collector.urllib.request,"build_opener",return_value=Read()):
             result=json.loads(collector.fetch_report(start))
-            self.assertEqual(hits,[collector.URL+"?detail=1&day="+start,collector.URL+"?cursor=next1"])
+            self.assertEqual(hits,[collector.URL+"?detail=2&day="+start,collector.URL+"?cursor=next1"])
             self.assertEqual(sum(x["requests"] for x in result["events"]),3)
             self.assertEqual(result["rows"][0]["requests"],5)
             self.assertFalse(result["eventsTruncated"])
             self.assertNotIn("eventsNext",result)
+            self.assertEqual(result["events"][0]["pages"][0]["requests"],1)
+            pg=first["events"][0]["pages"][0]; saved=dict(pg)
+            for illegal in [{"requests":3},{"url":"https://kaoyan.dad.ac.cn/math/?identity=abc"},{"url":"https://outside.invalid/math/"},{"evidence":"readme-entry"}]:
+                pg.update(illegal)
+                with self.assertRaises(ValueError):collector.fetch_report(start)
+                pg.clear();pg.update(saved)
             first["timedRequests"]=2
             with self.assertRaises(ValueError):collector.fetch_report(start)
             first["timedRequests"]=3;last["asOf"]="2026-12-26T10:00:01Z"

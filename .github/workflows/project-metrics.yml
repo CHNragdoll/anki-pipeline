@@ -33,6 +33,7 @@ on:
       - scripts/exam_download_analytics.js
       - scripts/download_sources.py
       - scripts/archive_download_sources.py
+      - scripts/download_page_urls.py
       - scripts/owner_dashboard/**
       - apps/owner-analytics-ui/**
       - apps/star-roster/Metrics*js

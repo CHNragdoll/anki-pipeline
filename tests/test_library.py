@@ -31,7 +31,7 @@ class LibraryTest(unittest.TestCase):
             for route in ("index.html", "math/index.html", "catalog/annual2027/index.html",
                           "resources/redbook2027.anki/index.html"):
                 page = (output / route).read_text()
-                self.assertIn("download-analytics.js?v=5", page)
+                self.assertIn("download-analytics.js?v=6", page)
                 self.assertEqual(page.count('id="download-analytics-notice"'), 1)
                 self.assertEqual(page.count('id="download-analytics-controls"'), 1)
                 self.assertIn('id="download-analytics-limited"', page)
@@ -51,6 +51,10 @@ class LibraryTest(unittest.TestCase):
             urls = (output / "sitemap.txt").read_text().splitlines()
             self.assertEqual(urls, re.findall(r"<loc>(.*?)</loc>", (output / "sitemap.xml").read_text()))
             self.assertEqual(urls[0], SITE + "/")
+            source_catalog=json.loads((output / "download-source-catalog.json").read_text())
+            self.assertEqual(source_catalog["pages"], [url.removeprefix(SITE) for url in urls])
+            self.assertNotIn("/analystic/", source_catalog["pages"])
+            self.assertEqual(len(source_catalog["pages"]),len(set(source_catalog["pages"])))
             self.assertTrue(all(url.startswith(SITE + "/") for url in urls))
             for key in ("math", "politics", "english", "cs408", "management199", "economics396"):
                 self.assertIn(f'../catalog/{key}/', (output / key / "index.html").read_text())

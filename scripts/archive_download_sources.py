@@ -6,6 +6,10 @@ from datetime import datetime, timedelta, timezone
 import sys
 import urllib.request
 from pathlib import Path
+if __package__:
+    from .download_page_urls import validate_event_pages
+else:
+    from download_page_urls import validate_event_pages
 
 URL = "https://kaoyan.dad.ac.cn/api/download-source/report"
 
@@ -28,7 +32,7 @@ def fetch_report(day=None):
     if day is not None:
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}",day): raise ValueError("invalid partition day")
         datetime.strptime(day,"%Y-%m-%d")
-    report=page(URL+"?detail=1"+("&day="+day if day else ""))
+    report=page(URL+"?detail=2"+("&day="+day if day else ""))
     if report.get("version")!=1 or report.get("zone")!="Asia/Shanghai" or not isinstance(report.get("rows"),list):
         raise ValueError("source report unavailable")
     if "events" in report:
@@ -51,6 +55,7 @@ def fetch_report(day=None):
                 day=dt.astimezone(timezone(timedelta(hours=8))).date().isoformat()
                 if not report["start"]<=day<=report["end"] or type(row["requests"])!=int or row["requests"]<1:
                     raise ValueError("invalid timed count")
+                validate_event_pages(row)
                 daily=(day,*key[1:]);timed[daily]=timed.get(daily,0)+row["requests"]
                 previous=key
             event_list.extend(events)
