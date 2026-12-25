@@ -132,11 +132,19 @@ def validate_unknown(x):
             for c in s) for s in v.values()):raise ValueError("invalid Unknown label")
     if not isinstance(x["intervals"],list):raise ValueError("invalid Unknown intervals")
     statuses={"estimated","missing_baseline","asset_changed","counter_reset","attribution_exceeds_raw","legacy_time_unknown","coverage_unknown","boundary_time_unknown"}
-    recent={};total=0
+    recent={};total=0;zero_total=0
     for period in x["intervals"]:
-        if not isinstance(period,dict) or set(period)!={"start","end","rows"} or not isinstance(period["rows"],list):raise ValueError("invalid Unknown interval")
+        if not isinstance(period,dict) or set(period) not in ({"start","end","rows"},{"start","end","rows","zeroAssetIds"}) or not isinstance(period["rows"],list):raise ValueError("invalid Unknown interval")
         a,b=moment(period["start"]),moment(period["end"])
         if a>=b or b>end:raise ValueError("invalid exact interval")
+        zero=period.get("zeroAssetIds",[])
+        if not isinstance(zero,list) or len(zero)>len(assets):raise ValueError("invalid compact verified-zero list")
+        zero_total+=len(zero)
+        if zero_total>2_000_000 or (zero and (since is None or a<since)):raise ValueError("invalid compact zero coverage")
+        for aid in zero:
+            if not isinstance(aid,str) or aid not in assets or (aid in recent and a<recent[aid]):
+                raise ValueError("duplicate, overlapping or unregistered compact zero")
+            recent[aid]=b
         for row in period["rows"]:
             total+=1
             if total>200000:raise ValueError("Unknown estimate budget exceeded; partition instead of truncating")

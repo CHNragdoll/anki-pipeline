@@ -22,9 +22,9 @@ class UnknownReconciliationTests(unittest.TestCase):
         self.assertEqual(r,before)
         self.assertEqual(x["method"],"release_delta_minus_requests")
         self.assertEqual(set(x["assets"]),{"1","2"});self.assertEqual(len(x["intervals"]),2)
-        a,b=x["intervals"][0]["rows"]
+        a,=x["intervals"][0]["rows"]
         self.assertEqual(a,{"assetId":"1","status":"estimated","rawDelta":5,"tracked":2,"unknown":3})
-        self.assertEqual(b["unknown"],0);self.assertEqual(x["intervals"][1]["rows"][0]["unknown"],1)
+        self.assertEqual(x["intervals"][0]["zeroAssetIds"],["2"]);self.assertEqual(x["intervals"][1]["rows"][0]["unknown"],1)
         self.assertNotIn("occurredAt",a);self.assertNotIn("source",a)
     def test_marker_and_complete_archive_are_mandatory(self):
         self.assertEqual(result(since=None)["intervals"],[])
@@ -46,8 +46,8 @@ class UnknownReconciliationTests(unittest.TestCase):
         self.assertEqual(result(h=h)["intervals"][0]["rows"][0]["status"],"asset_changed")
     def test_legacy_residual_same_file_unavailable_unrelated_asset_unaffected(self):
         r=report();r["rows"][0]["requests"]=4
-        a,b=result(r=r)["intervals"][0]["rows"]
-        self.assertEqual(a["status"],"legacy_time_unknown");self.assertIsNone(a["unknown"]);self.assertEqual(b["unknown"],0)
+        w=result(r=r)["intervals"][0];a,=w["rows"]
+        self.assertEqual(a["status"],"legacy_time_unknown");self.assertIsNone(a["unknown"]);self.assertEqual(w["zeroAssetIds"],["2"])
     def test_boundary_and_raw_registry_gap(self):
         r=report();r["events"][0]["occurredAt"]=T(30)
         for window in result(r=r)["intervals"]:
@@ -74,3 +74,14 @@ class UnknownReconciliationTests(unittest.TestCase):
         from scripts.owner_dashboard.bundle import clean_extra
         src=report();src["reconciliation"]=result(r=src)
         self.assertIs(clean_extra("download-sources",src),src)
+
+    def test_compact_zeros_prove_membership_and_cannot_mask_a_nonzero_row(self):
+        from scripts.owner_dashboard.bundle import clean_extra
+        src=report();r=result(r=src);src["reconciliation"]=r
+        self.assertEqual(r["intervals"][0]["zeroAssetIds"],["2"])
+        self.assertEqual(clean_extra("download-sources",src),src)
+        for bad in (["1"],["2","2"],["absent"],[12]):
+            x=deepcopy(src);x["reconciliation"]["intervals"][0]["zeroAssetIds"]=bad
+            with self.assertRaises(ValueError):clean_extra("download-sources",x)
+        w=deepcopy(src);w["reconciliation"]["coverageSince"]=None
+        with self.assertRaises(ValueError):clean_extra("download-sources",w)

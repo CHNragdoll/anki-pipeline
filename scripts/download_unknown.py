@@ -133,7 +133,12 @@ def reconcile(history, report, coverage_since=None, catalog=None):
                 if status is None:
                     if tracked>raw: status="attribution_exceeds_raw"
                     else: status="estimated";unknown=raw-tracked
-            window["rows"].append({"assetId":i,"status":status,"rawDelta":raw,"tracked":tracked,"unknown":unknown})
+            if status=="estimated" and raw==0 and tracked==0:
+                # Lossless: every listed ID was actually present, stable and checked.
+                # An unlisted ID is never interpreted as a verified zero.
+                window.setdefault("zeroAssetIds",[]).append(i)
+            else:
+                window["rows"].append({"assetId":i,"status":status,"rawDelta":raw,"tracked":tracked,"unknown":unknown})
         result["intervals"].append(window)
     return result
 
@@ -177,7 +182,8 @@ def attach_reconciliation(source, history_path, coverage_since, root):
     # Publish the measured sources even if the optional projection cannot fit
     # the current strict owner envelope. Do not truncate or present a partial
     # estimate as complete: the raw samples remain available for partitioning.
-    if sum(len(w["rows"]) for w in result["intervals"])>200_000:
+    if (sum(len(w["rows"]) for w in result["intervals"])>200_000 or
+            sum(len(w.get("zeroAssetIds",())) for w in result["intervals"])>2_000_000):
         return False
     source["reconciliation"]=result
     return True
