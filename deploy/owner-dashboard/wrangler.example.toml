@@ -1,0 +1,12 @@
+# Copy to untracked wrangler.local.toml only AFTER owner access gate is configured.
+# Do not add [assets], Vite static assets, service-binding routing, or a public origin.
+name = "anki-owner-dashboard"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+# routes = [{ pattern = "<private host>", custom_domain = true }]
+# [[kv_namespaces]]
+# binding = "OWNER_REPORTS"
+# id = "<dedicated private namespace>"
+# Set OWNER_EMAIL and OWNER_ACCESS_AUD as Worker secrets.

@@ -1,0 +1,49 @@
+import gzip,hashlib,json,os,re,shutil,subprocess,tempfile,unittest,zipfile
+from pathlib import Path
+from unittest.mock import patch
+from scripts.owner_dashboard import archive,bundle,cutover
+from test_boundary import sample
+class Tests(unittest.TestCase):
+ def test_gate(self):
+    self.assertEqual(cutover.mode("",False),"legacy")
+    self.assertEqual(cutover.mode("stage",False,web=True),"stage")
+    self.assertEqual(cutover.mode("private",True,True,True,True,True),"private")
+    for args in (("legacy",True),("stage",True,True),("stage",False),("bad",False),("private",False,True,False,True,True)):
+        with self.assertRaises(ValueError):cutover.mode(*args)
+    with patch.dict(os.environ,{"OWNER_ALLOWED_DASHBOARD_HOST":"stats.dad.ac.cn"}):
+        self.assertEqual(cutover.host_url("https://stats.dad.ac.cn/"),"https://stats.dad.ac.cn")
+        for url in ["https://kaoyan.dad.ac.cn/","https://other.dad.ac.cn/","https://stats.dad.ac.cn/?q=private","https://stats.dad.ac.cn:456/"]:
+            with self.assertRaises(ValueError):cutover.host_url(url)
+ def test_plain_retirement_requires_migration(self):
+    with tempfile.TemporaryDirectory() as t,patch.dict(os.environ,{"RUNNER_TEMP":"","OWNER_ALLOWED_DASHBOARD_HOST":"stats.dad.ac.cn"}):
+        os.environ["RUNNER_TEMP"]=t;p=Path(t)/"project-metrics-publish";p.mkdir();subprocess.run(["git","init","-q",str(p)],check=True)
+        a=p/"runs/123/1";a.mkdir(parents=True);(a/"snapshot.json").write_text("{}");(p/"traffic.svg").write_text("PRIVATE");(p/"snapshot.json").write_text("PRIVATE")
+        r=Path(t)/"render";r.mkdir();(r/"downloads.svg").write_text("public badge")
+        with self.assertRaises(ValueError):cutover.stage_branch(p,r,"https://stats.dad.ac.cn/")
+        self.assertTrue((p/"snapshot.json").exists());(a/"owner-snapshot.json.gpg").write_bytes(b"synthetic fixture")
+        cutover.stage_branch(p,r,"https://stats.dad.ac.cn/")
+        self.assertTrue((p/cutover.MARKER).is_file());self.assertFalse((a/"snapshot.json").exists());self.assertFalse((p/"snapshot.json").exists())
+        self.assertEqual((p/"downloads.svg").read_text(),"public badge");self.assertNotIn("PRIVATE",(p/"traffic.svg").read_text())
+ def test_cum_history_not_repeated(self):
+    s=sample();s["history"]["views_window"]={"count":16};s["download_slots"]=[{"id":"demo","points":[{"total":111},{"total":123}],"utc_points":[{"total":132}]}]
+    c=archive.compact(s);self.assertEqual(c["history"],{"views_window":{"count":16}});self.assertEqual(c["download_slots"][0]["points"],[{"total":123}])
+ @unittest.skipUnless(shutil.which("gpg"),"GnuPG unavailable")
+ def test_encrypted_app_artifact(self):
+    with tempfile.TemporaryDirectory() as t:
+        tmp=Path(t);home=tmp/"gpg";home.mkdir(mode=0o700);d=tmp/"render";d.mkdir()
+        with patch.dict(os.environ,{"GNUPGHOME":str(home),"STAR_ROSTER_PASSPHRASE":"synthetic-local-functional-test-only","OWNER_DASHBOARD_URL":"https://stats.dad.ac.cn/","OWNER_ALLOWED_DASHBOARD_HOST":"stats.dad.ac.cn"}):
+            s=sample();(d/"index.html").write_text('<html><script id="metrics-data" type="application/json"></script></html>')
+            (d/"snapshot.json").write_bytes(bundle.packed_json(s));(d/"history.json").write_bytes(bundle.packed_json(s["history"]))
+            out=tmp/"encrypted";archive.build(d,out,tmp/"sample.gpg")
+            self.assertEqual({p.name for p in out.iterdir()},set(archive.NAMES.values()))
+            z=tmp/"app.zip"
+            with zipfile.ZipFile(z,"w",compression=zipfile.ZIP_STORED) as f:
+                for p in out.iterdir():f.write(p,p.name)
+            ptr=archive.pointer(d,"15",archive.sha(z.read_bytes()),"12")
+            self.assertEqual(ptr["dashboardURL"],"https://stats.dad.ac.cn/")
+            archive.extract_history(z,ptr,tmp/"restored.json");self.assertEqual(json.loads((tmp/"restored.json").read_text()),s["history"])
+            bad={**ptr,"sha256":"0"*64}
+            with self.assertRaises(ValueError):archive.extract_history(z,bad,tmp/"wrong.json")
+            self.assertFalse((tmp/"wrong.json").exists())
+            subprocess.run(["gpgconf","--homedir",str(home),"--kill","gpg-agent"],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+if __name__=="__main__":unittest.main()
