@@ -19,7 +19,7 @@ fi
 # The Swift 6.4 optimized build crashed in async task completion during full exports.
 swiftc -swift-version 5 -target "$(uname -m)-apple-macos14.0" -Onone \
     "$source_dir/Roster.swift" "$source_dir/AvatarView.swift" "$source_dir/StarApp.swift" "$source_dir/ActivityLog.swift" \
-    "$source_dir/WebsiteView.swift" "$source_dir/AcquisitionView.swift" "$source_dir/DownloadSourcesView.swift" "$source_dir/ProjectMetrics.swift" "$source_dir/MetricsWorkflow.swift" "$source_dir/ProjectDashboard.swift" "$source_dir/AtlasEngineering.swift" "$source_dir/ForksView.swift" "$source_dir/main.swift" \
+    "$source_dir/WebsiteView.swift" "$source_dir/AcquisitionView.swift" "$source_dir/DownloadSourcesView.swift" "$source_dir/OwnerMetrics.swift" "$source_dir/ProjectMetrics.swift" "$source_dir/MetricsWorkflow.swift" "$source_dir/ProjectDashboard.swift" "$source_dir/AtlasEngineering.swift" "$source_dir/ForksView.swift" "$source_dir/main.swift" \
     "$source_dir/MetricsExport.swift" "$source_dir/MetricsExportView.swift" \
     "$source_dir/MetricsScheduler.swift" "$source_dir/MetricsSchedulerLaunchAgent.swift" "$source_dir/MetricsCollectionControls.swift" \
     "$source_dir/GitHistory.swift" "$source_dir/GitWorktreeProbe.swift" "$source_dir/GitWorktreeDiagnostics.swift" "$source_dir/GitAuthorAvatar.swift" "$source_dir/GitHistoryView.swift" \

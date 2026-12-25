@@ -93,10 +93,7 @@ private struct AcquisitionGitHub: Decodable {
     let downloadSlots: [Slot]
 
     static func load() async throws -> Self {
-        let url = ProjectMetrics.siteURL.appendingPathComponent("snapshot.json")
-        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25)
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        let data = try await OwnerMetricsAccess.latestSnapshot()
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         return try decoder.decode(Self.self, from: data)

@@ -28,7 +28,10 @@ struct ProjectMetrics: Decodable {
     }
 
     // Until the first library deployment the root still contains the dashboard.
-    static func dashboardURL() async -> URL {
+    static func dashboardURL() async -> URL? {
+        if OwnerMetricsArchive.required { return await OwnerMetricsAccess.protectedWebURL() }
+        if let protected = await OwnerMetricsAccess.protectedWebURL() { return protected }
+        guard !OwnerMetricsArchive.required else { return nil }
         var request = URLRequest(url: pageURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 6)
         request.httpMethod = "HEAD"
         if let (_, response) = try? await URLSession.shared.data(for: request),
@@ -37,12 +40,7 @@ struct ProjectMetrics: Decodable {
     }
 
     static func load() async throws -> ProjectMetrics {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 20
-        let url = siteURL.appendingPathComponent("snapshot.json")
-        let session = URLSession(configuration: configuration)
-        let (data, response) = try await session.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData))
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw RosterError.invalidResponse }
+        let data = try await OwnerMetricsAccess.latestSnapshot()
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         decoder.dateDecodingStrategy = .iso8601
@@ -58,11 +56,14 @@ struct ProjectMetrics: Decodable {
 
     static func runHistory() async throws -> (runs: [Run], missing: Int) {
         let archive = Archive()
-        let paths = try await archive.recordedPaths(["snapshot.json"])["snapshot.json"] ?? []
+        let owner = try await OwnerMetricsAccess.useOwnerArchive()
+        let indexed = try await archive.recordedPaths(["snapshot.json", "owner-snapshot.json.gpg"])
+        let paths = archive.metricsRunPaths(indexed, owner: owner)
         let rows = await archive.readBatch(paths) { path in
-            try archive.decoder().decode(Run.self, from: await archive.publicRun(path: path))
+            try archive.decoder().decode(Run.self, from: await archive.metricsRun(path: path, owner: owner))
         }
-        return (uniqueRuns(rows), paths.count - rows.count)
+        return (uniqueRuns(rows), paths.count - rows.count +
+                archive.uncachedLegacyRunCount(indexed, owner: owner, selected: paths))
     }
 
     static func uniqueRuns(_ rows: [Run]) -> [Run] {
@@ -370,14 +371,23 @@ private struct DayReconciliationRow: View {
 struct DashboardLink: View {
     let title: String
     var section = "project-summary"
+    @ExportState private var unavailable = false
 
     var body: some View {
         Button(title) {
             Task { @MainActor in
-                let base = await ProjectMetrics.dashboardURL()
-                let anchor = base == ProjectMetrics.pageURL && section == "project-summary" ? "" : "#" + section
-                NSWorkspace.shared.open(URL(string: base.absoluteString + anchor)!)
+                guard let base = await ProjectMetrics.dashboardURL() else {
+                    unavailable = true
+                    return
+                }
+                let anchor = section == "project-summary" && (base == ProjectMetrics.pageURL || OwnerMetricsArchive.required) ? "" : "#" + section
+                if let url = URL(string: base.absoluteString + anchor) { NSWorkspace.shared.open(url) }
             }
         }.buttonStyle(.link)
+        .alert("受保护网页版尚未启用", isPresented: $unavailable) {
+            Button("知道了", role: .cancel) {}
+        } message: {
+            Text("等待已验证的所有者登录地址；不会打开旧公开统计页。")
+        }
     }
 }
