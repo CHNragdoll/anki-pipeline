@@ -105,5 +105,41 @@ enum MetricsTimeZone {
         let overlapping=try decode([after],reconciliation:rec)
         precondition(overlapping.unknownSummary(days:1,release:"",format:"").unknown==nil)
         print("PASS missing coverage and overlapping interval fail closed")
+
+        rec["intervals"]=[eligible]
+        var compact=eligible
+        let allRows=eligible["rows"] as! [[String:Any]]
+        compact["rows"]=allRows.filter { $0["assetId"] as? String != "3" }
+        compact["zeroAssetIds"]=["3"]
+        // Compact zero must represent a truly zero raw/recorded/unknown row,
+        // not a positive-raw zero-residual item.
+        var denseZero=eligible
+        denseZero["rows"]=allRows.map { ($0["assetId"] as? String == "3") ? observation("3","estimated",0,0,0) : $0 }
+        rec["intervals"]=[denseZero]
+        let dense=try decode([after],reconciliation:rec).unknownSummary(days:1,release:"",format:"")
+        rec["intervals"]=[compact]
+        let packed=try decode([after],reconciliation:rec).unknownSummary(days:1,release:"",format:"")
+        precondition(packed.raw==dense.raw && packed.tracked==dense.tracked && packed.unknown==dense.unknown)
+        precondition(packed.estimatedPairs==dense.estimatedPairs && packed.unavailablePairs==dense.unavailablePairs)
+        let onlyZero=try decode([after],reconciliation:rec).unknownSummary(days:1,release:"",format:"APKG")
+        precondition(onlyZero.unknown==0 && onlyZero.estimatedPairs==1)
+        compact["zeroAssetIds"]=["3","3","1"]
+        rec["intervals"]=[compact]
+        let invalid=try decode([after],reconciliation:rec).unknownSummary(days:1,release:"",format:"")
+        precondition(invalid.unknown==nil && invalid.unavailablePairs==4)
+        print("PASS compact zero IDs equal dense zero observations; filtered zeros count, duplicates/row overlaps fail closed")
+        precondition(DownloadSourceReport.entryURL("website")?.absoluteString=="https://kaoyan.dad.ac.cn/")
+        precondition(DownloadSourceReport.entryURL("legacy")?.absoluteString=="https://chnragdoll.github.io/anki-pipeline/")
+        precondition(DownloadSourceReport.entryURL("readme")?.absoluteString=="https://github.com/CHNragdoll/anki-pipeline#readme")
+        precondition(DownloadSourceReport.entryURL("Unknown")==nil)
+        let example=old.rows[1]
+        precondition(DownloadSourceReport.directAssetURL(example,catalog:["math-exams/synthetic.pdf"])?.absoluteString ==
+                       "https://github.com/CHNragdoll/anki-pipeline/releases/download/math-exams/synthetic.pdf")
+        precondition(DownloadSourceReport.directAssetURL(example,catalog:[])==nil)
+        precondition(DownloadSourceReport.directAssetURL(example,catalog:nil)==nil)
+        for invalidKey in ["../file.pdf","math-exams/../file.pdf","math-exams/file.pdf?x=1","math-exams/file#fake.pdf","https://example.test/foo.pdf","math-exams/unsafe%2f.pdf"] {
+            precondition(!DownloadSourceReport.DirectCatalog.safeAssetKey(invalidKey))
+        }
+        print("PASS actual entry roots, canonical direct file only when allowlisted, no unknown/fabricated historical links")
     }
 }

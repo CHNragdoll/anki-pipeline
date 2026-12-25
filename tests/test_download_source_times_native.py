@@ -26,6 +26,12 @@ class DownloadSourceTimesNativeTests(unittest.TestCase):
         self.assertIn("a >= lower && b < upper", text)
         self.assertIn("before.1 > after.0", text)
         self.assertIn("Unknown 不计入上方实测百分比", text)
+        self.assertIn("let zeroAssetIds: [String]?", text)
+        self.assertIn("compact.count == 1, groups[assetID] == nil", text)
+        self.assertIn("let catalog = catalogOverride == nil ? await DownloadSourceReport.DirectCatalog.load() : catalogOverride", text)
+        self.assertIn("catalog?.contains(key) == true", text)
+        self.assertIn("Link(destination:entry)", text)
+        self.assertIn("未记录具体来访页面路径", text)
 
     @unittest.skipUnless(platform.system() == "Darwin" and shutil.which("swiftc"), "macOS native fixture")
     def test_real_swift_projection_old_and_new_reports(self):
@@ -35,7 +41,7 @@ class DownloadSourceTimesNativeTests(unittest.TestCase):
             self.assertEqual(result.returncode,0,result.stderr)
             test=subprocess.run([str(binary)],capture_output=True,text=True,timeout=90)
             self.assertEqual(test.returncode,0,test.stderr)
-            self.assertEqual(test.stdout.count("PASS "),9,test.stdout)
+            self.assertEqual(test.stdout.count("PASS "),11,test.stdout)
 
 if __name__ == "__main__":
     unittest.main()

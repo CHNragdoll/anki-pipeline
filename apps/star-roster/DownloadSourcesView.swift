@@ -56,6 +56,9 @@ struct DownloadSourceReport: Decodable {
         struct Interval: Decodable {
             let start, end: String
             let rows: [Observation]
+            // Compact producer v1: these are exact comparable zero-only
+            // observations, not missing rows or guessed values.
+            let zeroAssetIds: [String]?
         }
         let version: Int
         let method: String
@@ -106,6 +109,54 @@ struct DownloadSourceReport: Decodable {
     }
 
     static let sources = [("website", "官网"), ("legacy", "旧 .github.io"), ("readme", "主 README")]
+    /// These are the actual entry-point roots; we never recorded the
+    /// individual web page where a download took place.
+    static func entryURL(_ source: String) -> URL? {
+        let roots = ["website":"https://kaoyan.dad.ac.cn/",
+                     "legacy":"https://chnragdoll.github.io/anki-pipeline/",
+                     "readme":"https://github.com/CHNragdoll/anki-pipeline#readme"]
+        return roots[source].flatMap(URL.init(string:))
+    }
+
+    struct DirectCatalog: Decodable {
+        let version: Int
+        let assets: [String]
+
+        static func safeAssetKey(_ key: String) -> Bool {
+            key.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}/[A-Za-z0-9][A-Za-z0-9._+\-]{0,200}\.(?:apkg|pdf|zip|txt)$"#,
+                      options: [.regularExpression,.caseInsensitive]) != nil
+        }
+
+        static func load() async -> Set<String>? {
+            let urls = ["https://chnragdoll.github.io/anki-pipeline/download-source-catalog.json",
+                        "https://kaoyan.dad.ac.cn/download-source-catalog.json"]
+            let config = URLSessionConfiguration.ephemeral
+            config.timeoutIntervalForRequest = 12
+            config.timeoutIntervalForResource = 18
+            let session = URLSession(configuration: config)
+            defer { session.finishTasksAndInvalidate() }
+            for url in urls.compactMap(URL.init(string:)) {
+                guard let (data,response) = try? await session.data(for: URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData)),
+                      (response as? HTTPURLResponse)?.statusCode == 200, response.url == url,
+                      data.count <= 1024*1024, let catalog = try? JSONDecoder().decode(Self.self,from:data),
+                      catalog.version == 1, !catalog.assets.isEmpty, catalog.assets.count <= 5000,
+                      catalog.assets.allSatisfy(safeAssetKey) else { continue }
+                return Set(catalog.assets)
+            }
+            return nil
+        }
+    }
+
+    /// Direct original GitHub release link only if the current public allowlist
+    /// explicitly contains it. Unknown or historical absent assets stay text.
+    static func directAssetURL(_ row: Row, catalog: Set<String>?) -> URL? {
+        let key = row.release + "/" + row.asset
+        guard DirectCatalog.safeAssetKey(key), catalog?.contains(key) == true else { return nil }
+        let path = "/CHNragdoll/anki-pipeline/releases/download/" + key
+        guard let url = URL(string:"https://github.com"+path), url.scheme == "https", url.host == "github.com",
+              url.path == path, url.query == nil, url.fragment == nil else { return nil }
+        return url
+    }
     func selected(days: Int, release: String, format: String, subject: String = "", coverage: String = "") -> [Row] {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(secondsFromGMT: 8 * 3600)!
@@ -228,7 +279,8 @@ struct DownloadSourceReport: Decodable {
             }
             var window = UnknownWindow(start: a, end: b)
             let groups = Dictionary(grouping: interval.rows, by: \.assetId)
-            for (assetID, observations) in groups {
+            let zeroes = Dictionary(grouping: interval.zeroAssetIds ?? [], by: { $0 })
+            for assetID in Set(groups.keys).union(zeroes.keys) {
                 guard let asset = rec.assets[assetID] else {
                     if unfiltered { window.failures["missing_baseline", default: 0] += 1 }
                     continue
@@ -237,7 +289,15 @@ struct DownloadSourceReport: Decodable {
                       (format.isEmpty || asset.format == format) &&
                       (subject.isEmpty || asset.subject == subject) &&
                       (coverage.isEmpty || asset.coverage == coverage) else { continue }
-                guard observations.count == 1, let row = observations.first else {
+                if let compact = zeroes[assetID] {
+                    guard compact.count == 1, groups[assetID] == nil else {
+                        window.failures["invalid", default: 0] += 1; continue
+                    }
+                    window.estimated += 1
+                    continue
+                }
+                guard let observations = groups[assetID], observations.count == 1,
+                      let row = observations.first else {
                     window.failures["invalid", default: 0] += 1; continue
                 }
                 guard row.status == "estimated", let raw = row.rawDelta, let recorded = row.tracked,
@@ -285,6 +345,11 @@ struct DownloadSourceReport: Decodable {
 struct DownloadSourcesView: View {
     let refreshID: Int
     let timeZone: MetricsTimeZone
+    private let catalogOverride: Set<String>?
+    init(refreshID: Int, timeZone: MetricsTimeZone, catalogOverride: Set<String>? = nil) {
+        self.refreshID = refreshID; self.timeZone = timeZone; self.catalogOverride = catalogOverride
+    }
+    @SourceViewState private var publicCatalog: Set<String>?
     @SourceViewState private var report: DownloadSourceReport?
     @SourceViewState private var loading = false
     @SourceViewState private var error = false
@@ -328,6 +393,12 @@ struct DownloadSourcesView: View {
                 }.value
                 if !Task.isCancelled { report = updated; projection = details; detailPage = 0 }
             } catch { if !Task.isCancelled { self.error = true } }
+        }
+        .task(id: refreshID) {
+            // Independent from report loading: an unavailable public catalog
+            // never blanks the statistics or fabricates historical links.
+            let catalog = catalogOverride == nil ? await DownloadSourceReport.DirectCatalog.load() : catalogOverride
+            if !Task.isCancelled { publicCatalog = catalog }
         }
         .task(id: unknownSelection) {
             unknownSummary = nil
@@ -382,7 +453,9 @@ struct DownloadSourcesView: View {
             let count = rows.filter { $0.source == source }.reduce(0) { $0 + $1.requests }
             let share = total > 0 ? Double(count) / Double(total) : 0
             HStack {
-                Text(label).frame(width: 110, alignment: .leading)
+                if let entry = DownloadSourceReport.entryURL(source) {
+                    Link(label,destination:entry).help(entry.absoluteString).frame(width:110,alignment:.leading)
+                } else { Text(label).frame(width:110,alignment:.leading) }
                 ProgressView(value: share)
                 Text(total > 0 ? String(format:"%d 次 · %.1f%%", count, share*100) : "0 次 · —")
                     .monospacedDigit().frame(minWidth: 105, alignment: .trailing)
@@ -474,6 +547,8 @@ struct DownloadSourcesView: View {
         Text("下载请求时刻与每日来源").font(.headline)
         Text("精确时刻按\(timeZone.label)显示，统计日仍按北京时间；已知时刻 \(timed) 次，时刻未知 \(untimed) 次。旧记录或未收录时刻的剩余请求仅展示日期，不推测时间，也不与汇总重复计数。")
             .font(.caption).foregroundStyle(.secondary)
+        Text("来源列为实际入口根地址（未记录具体来访页面路径）；附件仅链接当前公开清单可核验的 GitHub 原始直链，不走归因接口。")
+            .font(.caption).foregroundStyle(.secondary)
         if truncated {
             Text("服务端时刻明细已截断，未包含的请求保留为日期汇总。").font(.caption).foregroundStyle(.secondary)
         }
@@ -501,9 +576,24 @@ struct DownloadSourcesView: View {
                                 Text("日期汇总 · 时刻未知（北京时间）").font(.caption2).foregroundStyle(.secondary)
                             }
                         }.frame(minWidth: 165, alignment: .leading)
-                        Text(DownloadSourceReport.sources.first { $0.0 == item.row.source }?.1 ?? item.row.source)
-                            .frame(minWidth: 80, alignment: .leading)
-                        Text(item.row.asset).textSelection(.enabled)
+                        if let entry = DownloadSourceReport.entryURL(item.row.source) {
+                            Link(destination:entry) {
+                                Text(entry.absoluteString).fixedSize(horizontal:false,vertical:true)
+                            }
+                            .help("实际入口根地址（不是逐次访问页面）")
+                            .frame(minWidth:165,maxWidth:245,alignment:.leading)
+                        } else {
+                            Text(item.row.source).frame(minWidth:165,alignment:.leading)
+                        }
+                        if let asset = DownloadSourceReport.directAssetURL(item.row,catalog:publicCatalog) {
+                            Link(item.row.asset,destination:asset).help("GitHub 原始直链：" + asset.absoluteString)
+                        } else {
+                            VStack(alignment:.leading,spacing:1) {
+                                Text(item.row.asset).textSelection(.enabled)
+                                Text(publicCatalog == nil ? "直链待核验" : "当前清单未核验此旧附件")
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }
+                        }
                         Spacer()
                         Text("\(item.requests) 次").monospacedDigit()
                     }.font(.caption)

@@ -9,15 +9,15 @@ struct Archive {
         {"version":1,"zone":"Asia/Shanghai","start":"2026-11-27","end":"2026-12-26","collectedAt":"2026-12-25T17:02:04.603Z",
          "rows":[
             {"day":"2026-12-25","source":"readme","release":"math-exams","asset":"fixture-historical.pdf","subject":"数学","coverage":"合成","requests":2},
-            {"day":"2026-12-26","source":"website","release":"math-exams","asset":"fixture-timed.pdf","subject":"数学","coverage":"合成","requests":3},
+            {"day":"2026-12-26","source":"website","release":"math-exams","asset":"all-math1-questions-20261108.pdf","subject":"数学","coverage":"合成","requests":3},
             {"day":"2026-12-26","source":"legacy","release":"math-exams","asset":"fixture-timed.apkg","subject":"数学","coverage":"合成","requests":1}
          ],"events":[
             {"occurredAt":"2026-12-25T16:40:51Z","source":"legacy","release":"math-exams","asset":"fixture-timed.apkg","subject":"数学","coverage":"合成","requests":1},
-            {"occurredAt":"2026-12-25T16:02:04Z","source":"website","release":"math-exams","asset":"fixture-timed.pdf","subject":"数学","coverage":"合成","requests":2}
+            {"occurredAt":"2026-12-25T16:02:04Z","source":"website","release":"math-exams","asset":"all-math1-questions-20261108.pdf","subject":"数学","coverage":"合成","requests":2}
          ],"eventsTruncated":false,
          "reconciliation":{"version":1,"method":"release_delta_minus_requests","coverageSince":"2026-12-25T16:00:00Z","asOf":"2026-12-25T17:02:04Z",
            "assets":{
-             "1":{"release":"math-exams","asset":"fixture-timed.pdf","subject":"数学","coverage":"合成"},
+             "1":{"release":"math-exams","asset":"all-math1-questions-20261108.pdf","subject":"数学","coverage":"合成"},
              "2":{"release":"math-exams","asset":"fixture-timed.apkg","subject":"数学","coverage":"合成"},
              "3":{"release":"math-exams","asset":"fixture-unmatched.pdf","subject":"数学","coverage":"合成"}
            },
@@ -52,7 +52,7 @@ private typealias QAState<Value> = SwiftUI.State<Value>
                 Picker("查看时区",selection:$zone) {
                     ForEach(MetricsTimeZone.allCases) { Text($0.label).tag($0) }
                 }.pickerStyle(.segmented).frame(width:220)
-                DownloadSourcesView(refreshID:1,timeZone:zone)
+                DownloadSourcesView(refreshID:1,timeZone:zone,catalogOverride:["math-exams/all-math1-questions-20261108.pdf"])
             }.frame(minWidth:900,minHeight:680)
         }.defaultSize(width:1100,height:850)
     }
