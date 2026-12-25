@@ -1,4 +1,5 @@
-import base64,gzip,hashlib,json,re,tempfile,unittest
+import base64,gzip,hashlib,json,os,re,tempfile,unittest
+from unittest.mock import patch
 from pathlib import Path
 from scripts.owner_dashboard import bundle,aggregates,public_stage,publish
 
@@ -77,6 +78,38 @@ class Tests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             def render(p,_): (p/"history.json").write_text("{}")
             with self.assertRaises(ValueError):public_stage.stage(sample(),Path(t)/"site","https://owner.example.test/",render)
+    def test_exact_public_download_tracking_script(self):
+        source=public_stage.ROOT/"scripts"/"exam_download_analytics.js"
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t)
+            def render(p,_):
+                (p/"index.html").write_text("public catalog")
+                (p/"download-analytics.js").write_bytes(source.read_bytes())
+            out=public_stage.stage(sample(),root/"valid","https://owner.example.test/",render)
+            self.assertEqual((out/"download-analytics.js").read_bytes(),source.read_bytes())
+            for kind in ("different-bytes","symlink","directory","other-js","nested-private"):
+                def bad(p,_):
+                    (p/"index.html").write_text("public catalog")
+                    target=p/"download-analytics.js"
+                    if kind=="different-bytes":target.write_bytes(b"private fixture")
+                    elif kind=="symlink":target.symlink_to(source)
+                    elif kind=="directory":target.mkdir();(target/"nested.txt").write_text("fixture")
+                    elif kind=="other-js":(p/"unexpected.js").write_text("fixture")
+                    else:(p/"library").mkdir();(p/"library/history.json").write_text("private fixture")
+                with self.assertRaises(ValueError):public_stage.stage(sample(),root/kind,"https://owner.example.test/",bad)
+    def test_real_public_renderer_with_attribution_and_measurement(self):
+        from scripts.render_exam_pages import render
+        source=public_stage.ROOT/"scripts"/"exam_download_analytics.js"
+        s=sample();s["traffic_sample"]={"value":"SYNTHETIC-PRIVATE-NEVER-PUBLISH"}
+        with tempfile.TemporaryDirectory() as t,patch.dict(os.environ,{"DOWNLOAD_ATTRIBUTION_ENABLED":"1"}):
+            out=public_stage.stage(s,Path(t)/"public","https://owner.example.test/",render,"G-SYNTHETIC1")
+            self.assertEqual((out/"download-analytics.js").read_bytes(),source.read_bytes())
+            self.assertIn("download-analytics.js",(out/"index.html").read_text())
+            self.assertIn("https://owner.example.test/",(out/"analystic/index.html").read_text())
+            self.assertTrue((out/"download-source-catalog.json").is_file())
+            self.assertTrue((out/"math/index.html").is_file())
+            self.assertFalse(any(f.name in {"history.json","snapshot.json"} or f.suffix==".gpg" for f in out.rglob("*")))
+            self.assertNotIn("SYNTHETIC-PRIVATE-NEVER-PUBLISH",(out/"index.html").read_text())
     def test_optional(self):
         r={"version":1,"zone":"Asia/Shanghai","start":"2026-12-25","end":"2026-12-25","collectedAt":"2026-12-25T01:00:00Z","rows":[]}
         self.assertIs(bundle.clean_extra("download-sources",r),r)

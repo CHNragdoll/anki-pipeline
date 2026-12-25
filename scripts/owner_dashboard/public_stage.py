@@ -71,6 +71,14 @@ def stage(full,out,owner_url,renderer,measurement_id=""):
     allowed={"index.html","favicon.ico","favicon.png","apple-touch-icon.png","sitemap.txt","sitemap.xml","download-source-catalog.json","analystic","stats.html","answer-sheets","catalog","cs408","economics396","english","library","management199","math","politics","resources","samples","workbooks"}
     for f in out.rglob("*"):
         first=f.relative_to(out).parts[0]
+        if first=="download-analytics.js":
+            # The reviewed public GA4/source-tracking renderer copies this
+            # static script verbatim only when the corresponding feature is on.
+            # Do not admit arbitrary root JavaScript, directories, or reports.
+            source=ROOT/"scripts"/"exam_download_analytics.js"
+            if f!=out/"download-analytics.js" or f.is_symlink() or not f.is_file() or f.read_bytes()!=source.read_bytes():
+                raise ValueError("unreviewed public download-tracking script; do not publish")
+            continue
         if f.is_symlink() or (first not in allowed and not re.fullmatch("google[0-9a-f]+[.]html",first)):
             raise ValueError("unreviewed public output path; do not publish")
         if f.name in {"snapshot.json","history.json"} or f.suffix.lower()==".gpg":
