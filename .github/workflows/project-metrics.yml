@@ -3,6 +3,12 @@ on:
   schedule:
     - cron: '23 * * * *' # Hourly at minute 23; GitHub may delay scheduled runs.
   workflow_dispatch:
+    inputs:
+      owner_validation_only:
+        description: "Read-only owner App rehearsal: encrypted 1-day artifacts, no data-branch or Pages changes"
+        type: boolean
+        default: false
+        required: false
   release:
     types: [published, edited, deleted, unpublished]
   push:
@@ -27,6 +33,9 @@ on:
       - scripts/exam_download_analytics.js
       - scripts/download_sources.py
       - scripts/archive_download_sources.py
+      - scripts/owner_dashboard/**
+      - apps/owner-analytics-ui/**
+      - apps/star-roster/Metrics*js
       - assets/math-pdf/**
       - assets/politics-pdf/**
       - assets/english-pdf/**
@@ -47,9 +56,15 @@ concurrency:
   cancel-in-progress: false
 jobs:
   update:
+    # Operator-controlled short hold for a stable exact backup inventory.
+    if: vars.OWNER_BOOTSTRAP_FREEZE != '1' && !inputs.owner_validation_only
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
+      OWNER_DASHBOARD_MODE: ${{ vars.OWNER_DASHBOARD_MODE }}
+      OWNER_WEB_AUTH_PROVIDER: ${{ vars.OWNER_WEB_AUTH_PROVIDER }}
+      OWNER_ALLOWED_DASHBOARD_HOST: ${{ vars.OWNER_ALLOWED_DASHBOARD_HOST }}
+      OWNER_DASHBOARD_URL: ${{ vars.OWNER_DASHBOARD_URL }}
       PAGES_ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
     environment:
       name: github-pages
@@ -58,18 +73,45 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Restore accumulated history from the data-only branch
+      - name: Fetch the data-only branch without changing it
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh auth setup-git
           if git ls-remote --exit-code --heads origin project-metrics > /dev/null; then
             git fetch --no-tags origin project-metrics:refs/remotes/origin/project-metrics
-            git show origin/project-metrics:history.json > "$RUNNER_TEMP/project-metrics-history.json"
           else
             # Only absence (exit 2) is a valid first run; a network failure must not reset history.
             code=$?
             test "$code" -eq 2
+            : # legitimate first run; actual restore follows the publication-mode gate
+          fi
+      - name: Determine publication mode (private is sticky and fails closed)
+        id: boundary
+        env:
+          STAR_ROSTER_PASSPHRASE: ${{ secrets.STAR_ROSTER_PASSPHRASE }}
+          OWNER_WEB_AUTH_VERIFIED: ${{ vars.OWNER_WEB_AUTH_VERIFIED }}
+          OWNER_APP_ARCHIVE_VERIFIED: ${{ vars.OWNER_APP_ARCHIVE_VERIFIED }}
+          OWNER_HISTORY_BACKUP_VERIFIED: ${{ vars.OWNER_HISTORY_BACKUP_VERIFIED }}
+        run: python3 -m scripts.owner_dashboard.cutover gate "$GITHUB_OUTPUT"
+      - name: Restore the exact last history, never silently reset a private series
+        env:
+          MODE: ${{ steps.boundary.outputs.mode }}
+          STAR_ROSTER_PASSPHRASE: ${{ secrets.STAR_ROSTER_PASSPHRASE }}
+          OWNER_CF_ACCOUNT: ${{ vars.OWNER_CF_ACCOUNT }}
+          OWNER_KV_NAMESPACE: ${{ vars.OWNER_KV_NAMESPACE }}
+          OWNER_KV_WRITE_TOKEN: ${{ secrets.OWNER_KV_WRITE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          umask 077
+          if git cat-file -e origin/project-metrics:latest-owner-bundle.json 2>/dev/null; then
+            git show origin/project-metrics:latest-owner-bundle.json > "$RUNNER_TEMP/previous-owner-pointer.json"
+          fi
+          if test "$MODE" = private; then
+            python3 -m scripts.owner_dashboard.archive restore "$RUNNER_TEMP/previous-owner-pointer.json" "$RUNNER_TEMP/project-metrics-history.json"
+          elif git show-ref --verify --quiet refs/remotes/origin/project-metrics; then
+            git show origin/project-metrics:history.json > "$RUNNER_TEMP/project-metrics-history.json"
+          else
             cp assets/project-metrics/history.json "$RUNNER_TEMP/project-metrics-history.json"
           fi
       - name: Restore encrypted Star and Fork lists
@@ -174,8 +216,60 @@ jobs:
           else
             echo '::warning::Source attribution unavailable; retaining previous encrypted snapshot.'
           fi
+      - name: Prepare and verify encrypted owner App files outside the Pages artifact
+        if: steps.boundary.outputs.mode != 'legacy'
+        env:
+          STAR_ROSTER_PASSPHRASE: ${{ secrets.STAR_ROSTER_PASSPHRASE }}
+        run: |
+          umask 077
+          python3 -m scripts.owner_dashboard.archive build "$RUNNER_TEMP/project-metrics-render" "$RUNNER_TEMP/owner-app-artifact" "$RUNNER_TEMP/owner-snapshot.json.gpg"
+          # 3 days × 48 runs/day fits a bounded temporary space budget at today's size.
+          test "$(du -sk "$RUNNER_TEMP/owner-app-artifact" | cut -f1)" -le 3072
+      - name: Upload encrypted App artifact (three fixed files only)
+        if: steps.boundary.outputs.mode != 'legacy'
+        id: owner_app
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: owner-app-metrics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/owner-app-artifact/latest-owner-snapshot.json.gpg
+            ${{ runner.temp }}/owner-app-artifact/latest-owner-history.json.gpg
+            ${{ runner.temp }}/owner-app-artifact/latest-owner-dashboard.html.gpg
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+      - name: Stage a verified owner generation in the private namespace
+        if: steps.boundary.outputs.mode != 'legacy'
+        env:
+          ARTIFACT_ID: ${{ steps.owner_app.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.owner_app.outputs.artifact-digest }}
+          OWNER_CF_ACCOUNT: ${{ vars.OWNER_CF_ACCOUNT }}
+          OWNER_KV_NAMESPACE: ${{ vars.OWNER_KV_NAMESPACE }}
+          OWNER_KV_WRITE_TOKEN: ${{ secrets.OWNER_KV_WRITE_TOKEN }}
+          STAR_ROSTER_PASSPHRASE: ${{ secrets.STAR_ROSTER_PASSPHRASE }}
+        run: |
+          umask 077
+          rendered="$RUNNER_TEMP/project-metrics-render"
+          python3 -m scripts.owner_dashboard.archive pointer "$rendered" "$RUNNER_TEMP/owner-pointer.json" "$ARTIFACT_ID" "$ARTIFACT_DIGEST" "$GITHUB_RUN_ID" --previous "$RUNNER_TEMP/previous-owner-pointer.json"
+          args=()
+          for kind in cloudflare download-sources; do
+            sealed="$RUNNER_TEMP/$kind.json.gpg"
+            if ! test -f "$RUNNER_TEMP/$kind-complete"; then
+              if ! git cat-file -e "origin/project-metrics:latest-$kind.json.gpg" 2>/dev/null; then continue; fi
+              sealed="$RUNNER_TEMP/old-owner-$kind.gpg"
+              git show "origin/project-metrics:latest-$kind.json.gpg" > "$sealed"
+            fi
+            clear="$RUNNER_TEMP/owner-extra-$kind.json"
+            gpg --quiet --batch --no-tty --pinentry-mode loopback --passphrase-fd 3 --output "$clear" --decrypt "$sealed" 3<<<"$STAR_ROSTER_PASSPHRASE"
+            args+=(--extra "$kind=$clear")
+          done
+          python3 -m scripts.owner_dashboard.bundle --render "$rendered" --output "$RUNNER_TEMP/owner-web-generation" "${args[@]}"
+          python3 -m scripts.owner_dashboard.publish "$RUNNER_TEMP/owner-web-generation" --apply
       - name: Update only the dedicated data branch
         env:
+          OWNER_MIGRATION_BATCH: ${{ vars.OWNER_MIGRATION_BATCH }}
+          STAR_ROSTER_PASSPHRASE: ${{ secrets.STAR_ROSTER_PASSPHRASE }}
+          MODE: ${{ steps.boundary.outputs.mode }}
           GH_TOKEN: ${{ github.token }}
         run: |
           target="$RUNNER_TEMP/project-metrics-publish"
@@ -190,7 +284,13 @@ jobs:
           archive="runs/$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT"
           mkdir -p "$target/$archive"
           test ! -e "$target/$archive/snapshot.json"
-          cp "$rendered/snapshot.json" "$target/$archive/snapshot.json"
+          if test "$MODE" != private; then
+            cp "$rendered/snapshot.json" "$target/$archive/snapshot.json"
+          fi
+          if test "$MODE" != legacy; then
+            cp "$RUNNER_TEMP/owner-snapshot.json.gpg" "$target/$archive/owner-snapshot.json.gpg"
+            cp "$RUNNER_TEMP/owner-pointer.json" "$target/latest-owner-bundle.json"
+          fi
           for list in stargazers forks; do
             cp "$RUNNER_TEMP/$list.json.gpg" "$target/$archive/$list.json.gpg"
             if test -f "$RUNNER_TEMP/$list-complete"; then
@@ -207,10 +307,20 @@ jobs:
             cp "$RUNNER_TEMP/cloudflare.json.gpg" "$target/$archive/cloudflare.json.gpg"
             cp "$RUNNER_TEMP/cloudflare.json.gpg" "$target/latest-cloudflare.json.gpg"
           fi
-          cp "$rendered/"* "$target/"
+          if test "$MODE" = stage; then
+            python3 -m scripts.owner_dashboard.cutover migrate "$target" --limit "${OWNER_MIGRATION_BATCH:-24}"
+          fi
+          if test "$MODE" = private; then
+            python3 -m scripts.owner_dashboard.cutover branch "$target" "$rendered"
+          else
+            cp "$rendered/"* "$target/"
+          fi
           git -C "$target" config user.name 'github-actions[bot]'
           git -C "$target" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git -C "$target" add -- '*.json' '*.svg' '*.html'
+          if test "$MODE" != legacy; then
+            git -C "$target" add -- "$archive/owner-snapshot.json.gpg" latest-owner-bundle.json
+          fi
           for list in stargazers forks; do
             git -C "$target" add -- "$archive/$list.json.gpg"
             if test -f "$RUNNER_TEMP/$list-complete"; then
@@ -223,6 +333,9 @@ jobs:
           if test -f "$RUNNER_TEMP/download-sources-complete"; then
             cp "$RUNNER_TEMP/download-sources.json.gpg" "$target/latest-download-sources.json.gpg"
             git -C "$target" add -- latest-download-sources.json.gpg
+          fi
+          if test "$MODE" = private; then
+            python3 -m scripts.owner_dashboard.cutover audit "$target"
           fi
           git -C "$target" commit -m "chore: archive project metrics run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"
           git -C "$target" push origin HEAD:refs/heads/project-metrics
@@ -245,16 +358,25 @@ jobs:
           python3 -m pip install 'PyMuPDF==1.26.3' 'Pillow==11.3.0'
           python3 -m scripts.library.sync refresh "$RUNNER_TEMP/public.json"
       - name: Add exam download pages and sitemap
+        id: public_site
         env:
+          MODE: ${{ steps.boundary.outputs.mode }}
           DOWNLOAD_ATTRIBUTION_ENABLED: ${{ vars.DOWNLOAD_ATTRIBUTION_ENABLED }}
           GA4_MEASUREMENT_ID: ${{ vars.GA4_MEASUREMENT_ID }}
-        run: python3 scripts/render_exam_pages.py "$RUNNER_TEMP/project-metrics-render"
+        run: |
+          if test "$MODE" = private; then
+            python3 -m scripts.owner_dashboard.public_stage --snapshot "$RUNNER_TEMP/project-metrics-render/snapshot.json" --output "$RUNNER_TEMP/project-catalog-public" --owner-url "$OWNER_DASHBOARD_URL" --measurement-id "$GA4_MEASUREMENT_ID"
+            echo "directory=project-catalog-public" >> "$GITHUB_OUTPUT"
+          else
+            python3 scripts/render_exam_pages.py "$RUNNER_TEMP/project-metrics-render"
+            echo "directory=project-metrics-render" >> "$GITHUB_OUTPUT"
+          fi
       - name: Upload public statistics site
         id: pages_artifact
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           name: ${{ env.PAGES_ARTIFACT_NAME }}
-          path: ${{ runner.temp }}/project-metrics-render
+          path: ${{ runner.temp }}/${{ steps.public_site.outputs.directory }}
       - name: Wait for the Pages artifact to become visible
         shell: bash
         timeout-minutes: 2
@@ -282,6 +404,96 @@ jobs:
       - name: Remove temporary Star, Fork and Cloudflare plaintext
         if: always()
         run: |
+          rm -f "$RUNNER_TEMP"/owner-extra-{cloudflare,download-sources}.json
+          if test -d "$RUNNER_TEMP/owner-web-generation"; then
+            find "$RUNNER_TEMP/owner-web-generation" -maxdepth 1 -type f -delete
+          fi
           for list in stargazers forks cloudflare; do
             rm -f "$RUNNER_TEMP/$list.json" "$RUNNER_TEMP/previous-$list.json"
+          done
+  owner_rehearsal:
+    # Reuse the existing main-only protected environment credential. No
+    # repository secret copy, branch-policy change, Pages deploy or write token.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.owner_validation_only
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: github-pages
+    permissions:
+      contents: read
+      actions: read
+    env:
+      OWNER_WEB_AUTH_PROVIDER: ${{ vars.OWNER_WEB_AUTH_PROVIDER }}
+      OWNER_ALLOWED_DASHBOARD_HOST: ${{ vars.OWNER_ALLOWED_DASHBOARD_HOST }}
+      OWNER_DASHBOARD_URL: ${{ vars.OWNER_DASHBOARD_URL }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Require approved exact code and tested single-owner gate
+        env:
+          ACCEPTED: ${{ vars.OWNER_WEB_AUTH_VERIFIED }}
+          APPROVED_SHA: ${{ vars.OWNER_REHEARSAL_APPROVED_SHA }}
+          REHEARSAL_CURRENT_MODE: ${{ vars.OWNER_DASHBOARD_MODE }}
+        run: |
+          test "$GITHUB_REPOSITORY" = CHNragdoll/anki-pipeline
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch && test "$GITHUB_REF" = refs/heads/main
+          case "$REHEARSAL_CURRENT_MODE" in ""|legacy) ;; *) echo "Rehearsal is before stage only"; exit 1;; esac
+          [[ "$APPROVED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$ACCEPTED" = 1 && test "$GITHUB_SHA" = "$APPROVED_SHA"
+          python3 -m scripts.owner_dashboard.cutover probe "$OWNER_DASHBOARD_URL"
+      - name: Read only the already published artifacts from one pinned revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          umask 077
+          render="$RUNNER_TEMP/owner-rehearsal-input"
+          mkdir "$render"
+          repo="repos/$GITHUB_REPOSITORY"
+          rev=$(gh api "$repo/branches/project-metrics" --jq .commit.sha)
+          [[ "$rev" =~ ^[0-9a-f]{40}$ ]]
+          tree=$(gh api "$repo/git/commits/$rev" --jq .tree.sha)
+          gh api "$repo/git/trees/$tree" > "$RUNNER_TEMP/owner-rehearsal-tree.json"
+          jq -e '(.truncated == false) and all(.tree[]; .path != "owner-dashboard-private-v1.json")' "$RUNNER_TEMP/owner-rehearsal-tree.json" >/dev/null
+          for n in snapshot.json history.json index.html; do
+            blob=$(jq -er --arg n "$n" '.tree[] | select(.type == "blob" and .path == $n) | .sha' "$RUNNER_TEMP/owner-rehearsal-tree.json")
+            [[ "$blob" =~ ^[0-9a-f]{40}$ ]]
+            gh api --header 'Accept: application/vnd.github.raw+json' "$repo/contents/$n?ref=$rev" > "$render/$n"
+            test "$(git hash-object "$render/$n")" = "$blob"
+          done
+      - name: Seal and locally restore-check the native files
+        env:
+          STAR_ROSTER_PASSPHRASE: ${{ secrets.STAR_ROSTER_PASSPHRASE }}
+        run: |
+          umask 077
+          python3 -m scripts.owner_dashboard.archive build "$RUNNER_TEMP/owner-rehearsal-input" "$RUNNER_TEMP/owner-rehearsal-encrypted" "$RUNNER_TEMP/owner-rehearsal-sample.gpg"
+          test "$(du -sk "$RUNNER_TEMP/owner-rehearsal-encrypted" | cut -f1)" -le 3072
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        id: sealed
+        with:
+          name: owner-app-rehearsal-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/owner-rehearsal-encrypted/latest-owner-snapshot.json.gpg
+            ${{ runner.temp }}/owner-rehearsal-encrypted/latest-owner-history.json.gpg
+            ${{ runner.temp }}/owner-rehearsal-encrypted/latest-owner-dashboard.html.gpg
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - name: Make the portable validation pointer without publishing it to the data branch
+        env:
+          APP_ID: ${{ steps.sealed.outputs.artifact-id }}
+          APP_SHA: ${{ steps.sealed.outputs.artifact-digest }}
+        run: |
+          umask 077
+          python3 -m scripts.owner_dashboard.archive pointer "$RUNNER_TEMP/owner-rehearsal-input" "$RUNNER_TEMP/owner-validation-pointer.json" "$APP_ID" "$APP_SHA" "$GITHUB_RUN_ID" --validation-only
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: owner-app-rehearsal-pointer-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/owner-validation-pointer.json
+          retention-days: 1
+          if-no-files-found: error
+      - name: Remove only temporary rehearsal plaintext
+        if: always()
+        run: |
+          for n in snapshot.json history.json index.html; do
+            rm -f "$RUNNER_TEMP/owner-rehearsal-input/$n"
           done
