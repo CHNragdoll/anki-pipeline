@@ -1,12 +1,12 @@
-# 下载入口归因（默认关闭）
+# 下载入口归因（分阶段启用）
 
-GitHub Release 的 `download_count`、资产、徽章、历史快照和下载链接不由此模块改写。另一个指标统计**经过已标记入口的请求**，不是下载完成人数、唯一用户数或下载完成率。历史来源无法回填。复制 README 追踪链接到别处后仍标记为 README；无标记直链、广告拦截、离线或拒绝统计均可能不在来源报告内。不能把各来源占比外推到全部 GitHub 下载。
+GitHub Release 的 `download_count`、资产、徽章、历史快照和原始下载地址不由此模块改写。另一个指标统计**经过已标记入口的请求**，不是下载完成人数、唯一用户数或下载完成率。历史来源无法回填。复制 README 追踪链接到别处后仍标记为 README；无标记直链、广告拦截、离线或拒绝统计均可能不在来源报告内。不能把各来源占比外推到全部 GitHub 下载。
 
 | 入口 | 识别与下载方式 |
 | --- | --- |
 | 新官网 | `kaoyan.dad.ac.cn` 的 HTML/原生 Release href 保持不变；已同意统计的真实用户点击，后台 POST 至同一官网 Worker。 |
 | 旧站 | `chnragdoll.github.io/anki-pipeline/` 实际页面同上；Worker 按确切浏览器 Origin 归为 legacy，不依赖 Referer。两个域名分别存储浏览器偏好。 |
-| 根 README | 仅在后续显式启用时，将该 README 的 Release 按钮改成受限的 302；逐文件 GitHub 直链另有清单。GitHub 的 Markdown 本身不能安全运行本站脚本。 |
+| 根 README | README 的 Release 下载按钮使用受限的 302；[逐文件 GitHub 原始直链清单](DIRECT_DOWNLOADS.md) 可完全绕过统计。GitHub 的 Markdown 本身不能安全运行本站脚本。 |
 | 直达 Releases、其他项目 | GitHub 照常计数；没有可靠入口标记，不分摊，也不凭空加入“研习室”。 |
 
 ## 本地开发
@@ -17,7 +17,7 @@ GitHub Release 的 `download_count`、资产、徽章、历史快照和下载链
 - `node --test tests/test_download_sources.cjs tests/test_download_analytics.cjs tests/test_ga4_worker.cjs`（Node 22.13+）；`python3 -m unittest tests.test_download_sources tests.test_project_download_slots tests.test_library`。本地只生成预览，不会改 README：`python3 scripts/download_sources.py preview > /tmp/download-source-README.md`。
 - 运行 `DOWNLOAD_ATTRIBUTION_ENABLED=1 python3 scripts/render_exam_pages.py <已建空目录>` 生成真实各科网页。无 GA4 ID 也可使用来源统计，不会因此加载 Google。构建 `bash apps/star-roster/build.sh '<临时路径>/Star 记录.app'`；不要覆盖用户已安装应用来做验证。
 
-## 单独授权后的上线顺序（仅合并代码不会启用）
+## 上线顺序与重新部署（未配置时默认不计数）
 
 1. 正常生成/发布 Pages 后，检查新目录清单是否与当期 Release 一致；保留现有官方直链。
 2. 为现有 `anki-pipeline-kaoyan` Worker 创建 D1，应用 `deploy/kaoyan/download-sources.sql`，配置 `DOWNLOAD_SOURCES_DB` 绑定。在 Worker 设置随机 `DOWNLOAD_SOURCE_REPORT_TOKEN` secret；同名 Actions secret 仅供采集任务读取。不要把实际 ID、凭据或所有者报表放入 README、公开 JSON、日志或代码。生产更新必须保留既有域名、绑定和其他环境变量。

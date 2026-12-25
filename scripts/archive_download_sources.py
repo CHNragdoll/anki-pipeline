@@ -15,7 +15,8 @@ def fetch_report():
     token=os.environ["DOWNLOAD_SOURCE_REPORT_TOKEN"]
     if not token:
         raise ValueError("missing report credential")
-    req=urllib.request.Request(URL,headers={"Authorization":"Bearer "+token,"Accept":"application/json"})
+    req=urllib.request.Request(URL,headers={"Authorization":"Bearer "+token,"Accept":"application/json",
+                                            "User-Agent":"Anki-Pipeline-Report-Collector/1.0"})
     with urllib.request.build_opener(NoRedirect).open(req, timeout=30) as res:
         data=res.read(8*1024*1024+1)
     if len(data)>8*1024*1024:
