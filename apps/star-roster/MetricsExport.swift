@@ -225,17 +225,14 @@ struct MetricsExport {
         if !publicSelected.isEmpty {
             await report("正在读取项目历史…")
             do {
-                let url = ProjectMetrics.siteURL.appendingPathComponent("snapshot.json")
-                let (data, response) = try await URLSession.shared.data(for: URLRequest(url: url,
-                           cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30))
-                guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw RosterError.invalidResponse }
+                let data = try await OwnerMetricsAccess.latestSnapshot()
                 let source = try Self.object(data)
                 latest = source
                 for (dataset, series) in historicalSeries(source) where datasets.contains(dataset) {
                     payload[dataset] = series
                 }
             } catch {
-                for item in publicSelected { issues[item, default: []].append("公开项目历史：\(error.localizedDescription)") }
+                for item in publicSelected { issues[item, default: []].append("项目统计历史：\(error.localizedDescription)") }
             }
         }
 
@@ -246,7 +243,8 @@ struct MetricsExport {
         if needsArchive {
             let archive = Archive()
             do {
-                var names = ["snapshot.json"]
+                let owner = try await OwnerMetricsAccess.useOwnerArchive()
+                var names = ["snapshot.json", "owner-snapshot.json.gpg"]
                 if !rosterSelected.isEmpty { names.append("stargazers.json.gpg") }
                 if datasets.contains(.forks) { names.append("forks.json.gpg") }
                 let paths = try await archive.recordedPaths(names)
@@ -282,9 +280,16 @@ struct MetricsExport {
                 }
 
                 if publicRuns {
-                    let result = try await batch((paths["snapshot.json"] ?? []).sorted(),
+                    let selectedRuns = archive.metricsRunPaths(paths, owner: owner).sorted()
+                    let unavailableLegacy = archive.uncachedLegacyRunCount(paths, owner: owner, selected: selectedRuns)
+                    if unavailableLegacy > 0 {
+                        for item in archiveDatasets {
+                            issues[item, default: []].append("有 \(unavailableLegacy) 个历史采集尚未迁移或缓存在本机；未通过旧公开地址读取。")
+                        }
+                    }
+                    let result = try await batch(selectedRuns,
                                                  label: "正在读取采集归档", report: report) { path in
-                        let data = try await archive.publicRun(path: path)
+                        let data = try await archive.metricsRun(path: path, owner: owner)
                         var row = try Self.object(data)
                         let history = row["history"] as? Object ?? [:]
                         row["history"] = history.filter { ["views_window", "clones_window"].contains($0.key) }
@@ -341,7 +346,7 @@ struct MetricsExport {
         if publicRuns, let latest, let time = latest["collected_at"] as? String, range.includesTimestamp(time),
            !(samples[.summary] ?? samples[.stars] ?? samples[.downloads] ?? samples[.traffic] ?? samples[.forks] ?? [])
                 .contains(where: { $0["collected_at"] as? String == time }) {
-            record(latest, time, "snapshot.json", into: &samples)
+            record(latest, time, OwnerMetricsArchive.required ? "owner-bundle" : "snapshot.json", into: &samples)
         }
         for (item, points) in samples {
             payload[item, default: [:]]["collection_samples"] = points.sorted {

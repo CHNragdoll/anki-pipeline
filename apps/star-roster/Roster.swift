@@ -192,6 +192,46 @@ struct Archive {
         return try await decrypt(path: path, gpg: gpg)
     }
 
+    func decryptOwnerBytes(_ encrypted: Data) async throws -> Data {
+        guard FileManager.default.isReadableFile(atPath: key.path) else { throw RosterError.noKey }
+        guard let gpg = ["/opt/homebrew/bin/gpg", "/usr/local/bin/gpg", "/usr/local/MacGPG2/bin/gpg"]
+            .first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else { throw RosterError.noGPG }
+        return try await Self.decrypt(encrypted, gpg: gpg, key: key)
+    }
+
+    func metricsRunPaths(_ paths: [String: [String]], owner: Bool) -> [String] {
+        let plain = paths["snapshot.json"] ?? []
+        guard owner else { return plain }
+        let sealed = paths["owner-snapshot.json.gpg"] ?? []
+        let encryptedRuns = Set(sealed.map { $0.split(separator: "/").dropLast().joined(separator: "/") })
+        // Preserve pre-migration history already stored on this Mac, without requesting a public file.
+        return sealed + plain.filter { path in
+            let run = path.split(separator: "/").dropLast().joined(separator: "/")
+            return !encryptedRuns.contains(run) && ArchiveFiles.location(path).map {
+                FileManager.default.isReadableFile(atPath: $0.path)
+            } == true
+        }
+    }
+
+    func uncachedLegacyRunCount(_ paths: [String: [String]], owner: Bool, selected: [String]) -> Int {
+        guard owner else { return 0 }
+        let all = Set(((paths["snapshot.json"] ?? []) + (paths["owner-snapshot.json.gpg"] ?? [])).map {
+            $0.split(separator: "/").dropLast().joined(separator: "/")
+        })
+        let known = Set(selected.map { $0.split(separator: "/").dropLast().joined(separator: "/") })
+        return all.subtracting(known).count
+    }
+
+    func metricsRun(path: String, owner: Bool) async throws -> Data {
+        if path.hasSuffix("/owner-snapshot.json.gpg") { return try await encryptedExportRun(path: path) }
+        if owner || OwnerMetricsArchive.required {
+            guard let local = ArchiveFiles.location(path), let data = try? Data(contentsOf: local), !data.isEmpty
+            else { throw OwnerMetricsError.unavailable }
+            return data
+        }
+        return try await publicRun(path: path)
+    }
+
     private func authenticatedTree() throws -> Data {
         guard let gh = ["/opt/homebrew/bin/gh", "/usr/local/bin/gh"]
             .first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else {
@@ -344,7 +384,7 @@ private enum ArchiveFiles {
         .appendingPathComponent("local.anki-pipeline.star-roster/archive-v1", isDirectory: true)
 
     static func location(_ path: String) -> URL? {
-        guard path.range(of: #"^runs/[0-9]+/[0-9]+/(snapshot\.json|stargazers\.json\.gpg|forks\.json\.gpg)$"#,
+        guard path.range(of: #"^runs/[0-9]+/[0-9]+/(snapshot\.json|owner-snapshot\.json\.gpg|stargazers\.json\.gpg|forks\.json\.gpg)$"#,
                          options: .regularExpression) != nil else { return nil }
         return root.appendingPathComponent(path)
     }

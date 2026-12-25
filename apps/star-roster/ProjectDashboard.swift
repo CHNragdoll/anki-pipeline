@@ -262,8 +262,9 @@ private struct MetricsPage: NSViewRepresentable {
         private var pageRevision = 0
         private var reloadPosition: (module: MetricsModule, y: Double, atBottom: Bool)?
         private var onlineTask: Task<Void, Never>?
-        private var nextOnline: (html: String, url: URL)?
+        private var nextOnline: (html: String, url: URL, owner: Bool)?
         private var onlineCandidate: String?
+        private var showingOwner = false
         private var displayedStamp: String?
         private var renderingModule = false
 
@@ -287,6 +288,17 @@ private struct MetricsPage: NSViewRepresentable {
             html.contains("href=\"../\">资料首页</a>") ? ProjectMetrics.pageURL : ProjectMetrics.siteURL
         }
 
+        private func offlineHTML(_ html: String) -> String {
+            guard let head = html.range(of: "<head>") else { return html }
+            var result = html
+            // The owner dashboard is self-contained. No subresource fetch can talk to the
+            // retired public metrics endpoint (including the generated refresh button).
+            result.insert(contentsOf: """
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+            """, at: head.upperBound)
+            return result
+        }
+
         private func localSnapshot() -> String? {
             let candidates = [Self.cacheURL, Bundle.main.url(forResource: "ProjectMetricsPreview", withExtension: "html")]
                 .compactMap { $0 }
@@ -296,7 +308,11 @@ private struct MetricsPage: NSViewRepresentable {
             return candidates.max { $0.1 < $1.1 }?.0
         }
 
-        private static func onlineDashboard() async throws -> (String, URL) {
+        private static func onlineDashboard() async throws -> (String, URL, Bool) {
+            if let bundle = try await OwnerMetricsArchive.shared.latest() {
+                return (bundle.dashboard, ProjectMetrics.siteURL, true)
+            }
+            guard !OwnerMetricsArchive.required else { throw OwnerMetricsError.unavailable }
             let configuration = URLSessionConfiguration.ephemeral
             configuration.timeoutIntervalForRequest = 20
             configuration.timeoutIntervalForResource = 90
@@ -314,7 +330,8 @@ private struct MetricsPage: NSViewRepresentable {
                       let html = String(data: data, encoding: .utf8), captureStamp(html) != nil else {
                     throw URLError(.cannotDecodeContentData)
                 }
-                return (html, url)
+                guard !OwnerMetricsArchive.required else { throw OwnerMetricsError.unavailable }
+                return (html, url, false)
             }
             throw URLError(.badServerResponse)
         }
@@ -362,10 +379,12 @@ private struct MetricsPage: NSViewRepresentable {
             if pendingNavigation == nil && (view.url == nil || view.alphaValue == 0 || source == .status) {
                 if let html = localSnapshot() {
                     source = .preview
+                    showingOwner = false
                     displayedStamp = Self.captureStamp(html)
                     let base = dashboardBaseURL(html)
                     legacyDashboard = base == ProjectMetrics.siteURL
-                    pendingNavigation = view.loadHTMLString(html, baseURL: base)
+                    pendingNavigation = view.loadHTMLString(OwnerMetricsArchive.required ? offlineHTML(html) : html,
+                                                            baseURL: base)
                 } else {
                     showStatus(in: view, title: "正在读取项目数据", detail: "在线统计正在下载；若暂时无法连接，可稍后点击「刷新」。")
                 }
@@ -373,9 +392,15 @@ private struct MetricsPage: NSViewRepresentable {
             let revision = pageRevision
             onlineTask = Task { [weak self, weak view] in
                 do {
-                    let (html, url) = try await Self.onlineDashboard()
+                    // A locally retained encrypted owner bundle is usable before any network request.
+                    if let saved = await OwnerMetricsArchive.shared.cached(),
+                       let self, let view, !Task.isCancelled, self.pageRevision == revision {
+                        self.nextOnline = (saved.dashboard, ProjectMetrics.siteURL, true)
+                        self.presentReadyOnline(in: view)
+                    }
+                    let (html, url, owner) = try await Self.onlineDashboard()
                     guard let self, let view, !Task.isCancelled, self.pageRevision == revision else { return }
-                    self.nextOnline = (html, url)
+                    self.nextOnline = (html, url, owner)
                     self.presentReadyOnline(in: view)
                 } catch {
                     guard let self, let view, !Task.isCancelled, self.pageRevision == revision else { return }
@@ -391,13 +416,19 @@ private struct MetricsPage: NSViewRepresentable {
         private func presentReadyOnline(in view: WKWebView) {
             guard pendingNavigation == nil, !renderingModule, let next = nextOnline else { return }
             nextOnline = nil
+            if OwnerMetricsArchive.required && !next.owner { return }
+            if next.owner && showingOwner && Self.captureStamp(next.html) == displayedStamp { return }
             if let displayedStamp, let fetchedStamp = Self.captureStamp(next.html), fetchedStamp < displayedStamp {
                 return // Never replace a newer verified snapshot with a stale edge response.
             }
-            onlineCandidate = next.html
-            source = .hosted
+            // No private plaintext cache. The validated encrypted ZIP persists in OwnerMetricsArchive.
+            onlineCandidate = next.owner ? nil : next.html
+            showingOwner = next.owner
+            source = next.owner ? .preview : .hosted
+            if next.owner { displayedStamp = Self.captureStamp(next.html) }
             legacyDashboard = next.url == ProjectMetrics.siteURL
-            pendingNavigation = view.loadHTMLString(next.html, baseURL: next.url)
+            pendingNavigation = view.loadHTMLString(next.owner ? offlineHTML(next.html) : next.html,
+                                                    baseURL: next.url)
         }
 
         func changeModule(in view: WKWebView) {
@@ -454,11 +485,13 @@ private struct MetricsPage: NSViewRepresentable {
             if source == .hosted, let html = localSnapshot() {
                 ActivityLog.shared.record("页面", "改用本机已有真实快照。")
                 source = .preview
+                showingOwner = false
                 displayedStamp = Self.captureStamp(html)
                 pageRevision += 1
                 let base = dashboardBaseURL(html)
                 legacyDashboard = base == ProjectMetrics.siteURL
-                pendingNavigation = view.loadHTMLString(html, baseURL: base)
+                pendingNavigation = view.loadHTMLString(OwnerMetricsArchive.required ? offlineHTML(html) : html,
+                                                            baseURL: base)
             } else {
                 showStatus(in: view, title: "项目数据暂时无法加载",
                            detail: "检查网络后，点击窗口右上角的「刷新」。")
@@ -492,6 +525,11 @@ private struct MetricsPage: NSViewRepresentable {
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
+            if OwnerMetricsArchive.required && ["/anki-pipeline/history.json", "/anki-pipeline/snapshot.json",
+                    "/history.json", "/snapshot.json"].contains(url.path) {
+                decisionHandler(.cancel)
+                return
+            }
             if url.scheme == "about" || ProjectMetrics.isPage(url) ||
                 (legacyDashboard && url.absoluteString.split(separator: "#").first.map(String.init) == ProjectMetrics.siteURL.absoluteString) {
                 decisionHandler(.allow)
@@ -508,6 +546,8 @@ private struct MetricsPage: NSViewRepresentable {
             let sections = module.sections
             let isModel = module == .models
             let isPreview = source == .preview
+            let owner = showingOwner || OwnerMetricsArchive.required
+            let ownerSnapshot = showingOwner
             let selected = module
             let revision = pageRevision
             let position = reloadPosition?.module == selected ? reloadPosition : nil
@@ -520,6 +560,17 @@ private struct MetricsPage: NSViewRepresentable {
                     return false;
                 }
                 main.hidden = false;
+                if (owner) {
+                    // Historical public JSON links are not a private data export; the native export
+                    // command is the supported equivalent. Keep this dashboard self-contained.
+                    main.querySelectorAll('a[href]').forEach(link => {
+                        let target;
+                        try { target = new URL(link.getAttribute('href'), document.baseURI); } catch { return; }
+                        if (target.pathname.endsWith('/snapshot.json') || target.pathname.endsWith('/history.json')) {
+                            link.removeAttribute('href'); link.textContent = '请使用 Star 记录导出所有者统计';
+                        }
+                    });
+                }
                 if (selected === '流量') main.prepend(chosen[0]);
 
                 const heatmap = main.querySelector('#heatmap');
@@ -579,7 +630,7 @@ private struct MetricsPage: NSViewRepresentable {
                         note.className = 'hint';
                         const sampleTime = document.createElement('span');
                         sampleTime.id = 'star-app-preview-time';
-                        note.append('本机真实快照 · ', sampleTime, '。在线更新不影响当前显示；可点击「刷新」重试。');
+                        note.append(ownerSnapshot ? '所有者加密快照 · ' : '本机真实快照 · ', sampleTime, '。在线更新不影响当前显示；可点击「刷新」重试。');
                     }
                     note.querySelector('#star-app-preview-time').textContent = document.getElementById('updated')?.textContent || '';
                     if (note.parentElement !== chosen[0]) chosen[0].prepend(note);
@@ -599,7 +650,7 @@ private struct MetricsPage: NSViewRepresentable {
                 const page = document.scrollingElement;
                 page.scrollTop = atBottom ? page.scrollHeight : scrollY;
                 return true;
-                """, arguments: ["sections": sections, "isModel": isModel, "isPreview": isPreview,
+                """, arguments: ["sections": sections, "isModel": isModel, "isPreview": isPreview, "owner": owner, "ownerSnapshot": ownerSnapshot,
                                   "zone": timeZone.rawValue, "counts": chartBoundaries, "starSamples": chartStarSamples,
                                   "selected": selected.rawValue, "scrollY": position?.y ?? 0, "atlasData": atlasArguments,
                                   "atBottom": position?.atBottom ?? false],
@@ -618,7 +669,7 @@ private struct MetricsPage: NSViewRepresentable {
                     }
                     self.reloadPosition = nil
                     view.alphaValue = 1
-                    if self.source == .hosted, let html = self.onlineCandidate {
+                    if self.source == .hosted, !OwnerMetricsArchive.required, let html = self.onlineCandidate {
                         self.onlineCandidate = nil
                         self.displayedStamp = Self.captureStamp(html)
                         self.cacheRenderedDashboard(html)
