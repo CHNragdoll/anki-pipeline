@@ -21,3 +21,17 @@ CREATE TABLE IF NOT EXISTS download_source_second (
     requests INTEGER NOT NULL CHECK(requests > 0),
     PRIMARY KEY(received_at,source,release,asset,committed_at)
 ) WITHOUT ROWID;
+
+-- Additive optional page subdimension. Only validated static public path keys and evidence.
+-- Every count is a subset of download_source_second, never an additional download.
+CREATE TABLE IF NOT EXISTS download_source_page_second (
+    received_at TEXT NOT NULL,
+    source TEXT NOT NULL CHECK(source IN ('website','legacy','readme')),
+    release TEXT NOT NULL,
+    asset TEXT NOT NULL,
+    committed_at TEXT NOT NULL,
+    page_path TEXT NOT NULL,
+    evidence TEXT NOT NULL CHECK(evidence IN ('tagged','matching-referrer','readme-entry')),
+    requests INTEGER NOT NULL CHECK(requests > 0),
+    PRIMARY KEY(received_at,source,release,asset,committed_at,page_path,evidence)
+) WITHOUT ROWID;

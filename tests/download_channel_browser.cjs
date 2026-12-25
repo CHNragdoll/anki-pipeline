@@ -17,7 +17,7 @@ const channels=[["https://kaoyan.dad.ac.cn/math/","website"],["https://chnragdol
      const req=new Request(u,{method:r.request().method(),headers:await r.request().allHeaders()});
      const out=await downloadSourceRoute(req,{},{}); // No D1 or external calls.
      assert.equal(out.status,302);assert.equal(u.pathname,"/api/download-source/"+channel);
-     assert.equal(out.headers.get("Location"),u.searchParams.get("asset"));counts++;
+     assert.equal(out.headers.get("Location"),u.searchParams.get("asset"));assert.equal(u.searchParams.get("page"),"/math/");counts++;
      // Do not follow a real Release Location in browser QA. The exact 302 was just verified.
      return r.fulfill({status:200,contentType:"text/html",body:"<p>Offline verified redirect</p>"});
     }
@@ -30,6 +30,7 @@ const channels=[["https://kaoyan.dad.ac.cn/math/","website"],["https://chnragdol
    const page=await ctx.newPage();await page.goto(url);
    const a=page.locator('a[data-channel-original]').first(), d=await a.getAttribute("data-channel-original");
    assert.ok(d.startsWith(gh));assert.equal(new URL(await a.getAttribute("href")).pathname,"/api/download-source/"+channel);
+   assert.equal(new URL(await a.getAttribute("href")).searchParams.get("page"),"/math/");
    assert.equal(await page.locator("#download-analytics-enabled").isChecked(),false);
    // Clicks, keyboard navigation, and dynamically created cards all use real native hrefs.
    const injected=await page.evaluate(d=>{let a=document.createElement("a");a.href=d;a.id="late-download";document.body.append(a);return true;},d);

@@ -17,7 +17,13 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-EXTRAS = {"download-sources","cloudflare","search-console","ga4","reconciliation","forks","git"}
+if __package__ and __package__.startswith("scripts."):
+    from ..download_page_urls import validate_event_pages
+else:
+    import sys
+    sys.path.insert(0,str(ROOT / "scripts"))
+    from download_page_urls import validate_event_pages
+EXTRAS = {"download-sources","cloudflare","search-console","ga4","reconciliation","forks","git","chart-context","activity"}
 # Compressed KV values have a 25 MiB ceiling; leave headroom and fail before publishing.
 MAX_VALUE = 24 * 1024**2
 MAX_BULK = 70 * 1024**2
@@ -52,12 +58,16 @@ def day(s):
     return s
 
 def clean_extra(key,obj):
-    if key not in EXTRAS or not isinstance(obj,dict) or obj.get("version")!=1: raise ValueError("unknown supplemental report")
+    if key not in EXTRAS or not isinstance(obj,dict): raise ValueError("unknown supplemental report")
+    from .history_tables import validate_table_v2, validate_chart_context
+    if key=="chart-context":return validate_chart_context(obj)
+    if obj.get("version")==2:return validate_table_v2(key,obj)
+    if obj.get("version")!=1:raise ValueError("unknown supplemental report version")
     rows=obj.get("rows")
     if not isinstance(rows,list) or len(rows)>200000: raise ValueError("invalid rows")
     if key=="download-sources":
         required={"version","zone","collectedAt","start","end","rows"}
-        if not required<=set(obj) or set(obj)-required-{"events","eventsTruncated","asOf","timedRequests","reconciliation"} or obj["zone"]!="Asia/Shanghai":
+        if not required<=set(obj) or set(obj)-required-{"events","eventsTruncated","asOf","timedRequests","reconciliation","activeAssets"} or obj["zone"]!="Asia/Shanghai":
             raise ValueError("invalid download-source envelope")
         timestamp(obj["collectedAt"]); day(obj["start"]); day(obj["end"])
         if obj["start"]>obj["end"]: raise ValueError("inverted date range")
@@ -69,7 +79,7 @@ def clean_extra(key,obj):
                 v=r[field]
                 if not isinstance(v,str) or len(v)>255 or any(ord(c)<32 for c in v) or any(c in v for c in "\\/<>"): raise ValueError("invalid asset dimension")
         optional=set(obj)-required
-        if optional-{"reconciliation"}:
+        if optional-{"reconciliation","activeAssets"}:
             from zoneinfo import ZoneInfo
             if not {"events","eventsTruncated"}<=optional or type(obj["eventsTruncated"]) is not bool or not isinstance(obj["events"],list) or len(obj["events"])>200000:raise ValueError("invalid full event archive")
             limit=datetime.fromisoformat(obj["collectedAt"].replace("Z","+00:00"))
@@ -85,11 +95,12 @@ def clean_extra(key,obj):
                 if k in totals:raise ValueError("duplicate authoritative day partition")
                 totals[k]=row["requests"]
             for row in obj["events"]:
-                if not isinstance(row,dict) or set(row)!=(SOURCE_FIELDS-{"day"})|{"occurredAt"} or row["source"] not in {"website","legacy","readme"}:raise ValueError("invalid exact source event")
+                if not isinstance(row,dict) or set(row)-{"pages"}!=(SOURCE_FIELDS-{"day"})|{"occurredAt"} or row["source"] not in {"website","legacy","readme"}:raise ValueError("invalid exact source event")
                 t=row["occurredAt"]
                 if not isinstance(t,str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z",t):raise ValueError("invalid exact event second")
                 z=datetime.fromisoformat(t.replace("Z","+00:00"))
                 if z>limit or type(row["requests"]) is not int or row["requests"]<=0:raise ValueError("bad event count or cutoff")
+                validate_event_pages(row)
                 dimsval=tuple(row[d] for d in dims);key=(t,*dimsval);daily=(z.astimezone(ZoneInfo("Asia/Shanghai")).date().isoformat(),*dimsval)
                 if key in seen or daily not in totals:raise ValueError("duplicate event or no authoritative day")
                 seen.add(key);timed[daily]=timed.get(daily,0)+row["requests"]
@@ -100,6 +111,15 @@ def clean_extra(key,obj):
             actual=obj.get("asOf",obj["collectedAt"])
             if datetime.fromisoformat(estimate["asOf"].replace("Z","+00:00"))!=datetime.fromisoformat(actual.replace("Z","+00:00")):
                 raise ValueError("mismatched Unknown cutoff")
+        if "activeAssets" in obj:
+            active=obj["activeAssets"]
+            if not isinstance(active,list) or len(active)>20000:raise ValueError("invalid current asset allowlist")
+            seen=set()
+            for row in active:
+                if not isinstance(row,dict) or set(row)!={"release","asset"} or any(not safe_asset_label(row[k]) for k in ("release","asset")):raise ValueError("invalid verified current asset")
+                key=(row["release"],row["asset"])
+                if key in seen:raise ValueError("duplicate active asset")
+                seen.add(key)
         return obj
     if set(obj)!={"version","generatedAt","columns","rows"}: raise ValueError("invalid aggregate envelope")
     timestamp(obj["generatedAt"])
@@ -115,6 +135,14 @@ def clean_extra(key,obj):
             if k=="site" and v not in SITES: raise ValueError("unreviewed site")
             if k not in {"day","site"} and v is not None and type(v) not in (int,float): raise ValueError("expected aggregate number")
     return obj
+
+def safe_asset_label(v):
+    return isinstance(v,str) and 0<len(v)<=255 and not any(ord(c)<32 or c in "\\/<>?#" for c in v)
+
+def active_assets(snapshot):
+    # Current published assets only, not historical cumulatives or guessed URLs.
+    pairs={(r["tag"],r["name"]) for r in snapshot.get("current_assets",[]) if isinstance(r,dict) and r.get("published") is True and type(r.get("asset_id")) is int and r["asset_id"]>0 and safe_asset_label(r.get("tag")) and safe_asset_label(r.get("name"))}
+    return [{"release":tag,"asset":name} for tag,name in sorted(pairs)]
 
 def validate_unknown(x):
     if not isinstance(x,dict) or set(x)!={"version","method","coverageSince","asOf","assets","intervals"} or x["version"]!=1 or x["method"]!="release_delta_minus_requests":raise ValueError("invalid Unknown estimate envelope")
@@ -132,11 +160,19 @@ def validate_unknown(x):
             for c in s) for s in v.values()):raise ValueError("invalid Unknown label")
     if not isinstance(x["intervals"],list):raise ValueError("invalid Unknown intervals")
     statuses={"estimated","missing_baseline","asset_changed","counter_reset","attribution_exceeds_raw","legacy_time_unknown","coverage_unknown","boundary_time_unknown"}
-    recent={};total=0
+    recent={};total=0;zero_total=0
     for period in x["intervals"]:
-        if not isinstance(period,dict) or set(period)!={"start","end","rows"} or not isinstance(period["rows"],list):raise ValueError("invalid Unknown interval")
+        if not isinstance(period,dict) or set(period) not in ({"start","end","rows"},{"start","end","rows","zeroAssetIds"}) or not isinstance(period["rows"],list):raise ValueError("invalid Unknown interval")
         a,b=moment(period["start"]),moment(period["end"])
         if a>=b or b>end:raise ValueError("invalid exact interval")
+        zero=period.get("zeroAssetIds",[])
+        if not isinstance(zero,list) or len(zero)>len(assets):raise ValueError("invalid compact verified-zero list")
+        zero_total+=len(zero)
+        if zero_total>2_000_000 or (zero and (since is None or a<since)):raise ValueError("invalid compact zero coverage")
+        for aid in zero:
+            if not isinstance(aid,str) or aid not in assets or (aid in recent and a<recent[aid]):
+                raise ValueError("duplicate, overlapping or unregistered compact zero")
+            recent[aid]=b
         for row in period["rows"]:
             total+=1
             if total>200000:raise ValueError("Unknown estimate budget exceeded; partition instead of truncating")
@@ -182,7 +218,7 @@ def make_report(template, data, scripts):
     hashes=["sha256-"+base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() for s in active+scripts]
     return report.encode(),hashes
 
-def assemble(source,ui,template,charts,destination,extras=None,google_export=None):
+def assemble(source,ui,template,charts,destination,extras=None,google_export=None,local_import=False,star_archive=None,fork_archive=None):
     # Destination is newly created mode 0700. No live upload, credentials, keys, or report samples in Git.
     destination=Path(destination).resolve()
     if destination.is_relative_to(ROOT.resolve()) or destination.is_relative_to(Path(source).resolve()):
@@ -204,7 +240,14 @@ def assemble(source,ui,template,charts,destination,extras=None,google_export=Non
     for key,path in extras.items():
         data=json.loads(Path(path).read_bytes())
         if key=="cloudflare" and isinstance(data,dict) and data.get("schema_version")==1: data=from_cloudflare(data)
+        if key=="download-sources":data={**data,"activeAssets":active_assets(snap)}
         blobs[key]=packed_json(clean_extra(key,data))
+    if local_import:
+        from .publish import KV
+        from .persistent_history import integrate
+        store=KV(os.getenv("OWNER_CF_ACCOUNT"),os.getenv("OWNER_KV_NAMESPACE"),os.getenv("OWNER_KV_WRITE_TOKEN"))
+        for key,data in integrate(store,snap,{k:Path(v) for k,v in extras.items()},star_archive,fork_archive).items():
+            blobs[key]=packed_json(clean_extra(key,data))
     release=uuid.uuid4().hex
     dest=destination; dest.mkdir(mode=0o700,parents=False)
     rows=[]
@@ -215,11 +258,24 @@ def assemble(source,ui,template,charts,destination,extras=None,google_export=Non
         rows.append({"key":"owner/v1/"+release+"/"+key,"base64":True,"value":base64.b64encode(zipped).decode()})
     if len(packed_json(rows))>MAX_BULK: raise ValueError("encoded bundle exceeds publication budget")
     index={"version":1,"generatedAt":moment,"release":release,"available":sorted(blobs),"reportScriptHashes":hashes,
-           "summary":{out:snap[k] for out,k in (("stars","stars"),("forks","forks"),("ankiDownloads","apkg_downloads_all_releases"),("pdfDownloads","pdf_downloads_all_releases")) if type(snap.get(k)) is int and snap[k]>=0},
+           "summary":summary_counts(snap),
            "reportBytes":len(report)}
+    if local_import:index["historyImportVersion"]=1
     for file,obj in (("current.json",index),("objects.bulk.json",rows)):
         p=dest/file; p.write_bytes(packed_json(obj)); p.chmod(0o600)
     return index
+
+def summary_counts(snap):
+    out={out:snap[k] for out,k in (("stars","stars"),("forks","forks"),("ankiDownloads","apkg_downloads_all_releases"),("pdfDownloads","pdf_downloads_all_releases")) if type(snap.get(k)) is int and snap[k]>=0}
+    if "pdfDownloads" not in out:
+        r=snap.get("release_totals");total=snap.get("downloads_all_releases")
+        if isinstance(r,dict) and r and type(total) is int and total>=0:
+            values=list(r.values())
+            if all(isinstance(v,dict) and type(v.get("release_downloads")) is int and v["release_downloads"]>=0 and
+                all(k=="release_downloads" or (k.startswith("release_") and k.endswith("_downloads") and type(n) is int and n>=0) for k,n in v.items()) and
+                sum(n for k,n in v.items() if k!="release_downloads")==v["release_downloads"] for v in values) and sum(v["release_downloads"] for v in values)==total:
+                out["pdfDownloads"]=sum(v.get("release_pdf_downloads",0) for v in values)
+    return out
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
@@ -227,10 +283,11 @@ def main():
     ap.add_argument("--ui",type=Path,default=ROOT/"apps/owner-analytics-ui")
     ap.add_argument("--google-export",type=Path,help="explicit Google-only export from Star app; never a full archive")
     ap.add_argument("--extra",action="append",default=[],metavar="KEY=AGGREGATE_JSON")
+    ap.add_argument("--owner-local-import",action="store_true");ap.add_argument("--star-archive",type=Path);ap.add_argument("--fork-archive",type=Path)
     a=ap.parse_args()
     pairs=[s.split("=",1) for s in a.extra]
     if any(len(p)!=2 for p in pairs) or len(dict(pairs))!=len(pairs): ap.error("invalid or duplicate --extra")
     charts=[ROOT/"apps/star-roster"/(name+".js") for name in ["MetricsForecast","MetricsCharts","MetricsAtlasCharts"]]
-    index=assemble(a.render,a.ui,ROOT/"scripts/project_metrics_dashboard.html",charts,a.output,dict(pairs),a.google_export)
+    index=assemble(a.render,a.ui,ROOT/"scripts/project_metrics_dashboard.html",charts,a.output,dict(pairs),a.google_export,a.owner_local_import,a.star_archive,a.fork_archive)
     print(f"Prepared {len(index['available'])} private objects, data as of {index['generatedAt']}; not published.")
 if __name__=="__main__": main()

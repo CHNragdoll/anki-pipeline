@@ -347,3 +347,49 @@ prove the hosted rehearsal. Only after the actual native artifact works may
 the owner explicitly enable the separately gated stage dual-write.
 
 Use `python3 -m scripts.owner_dashboard.synthetic --output /private/new-fake-generation` for first sign-in. It only uses fixed year-2000 fictional counters, labels its HTML as a test, and does not accept real input files. Run the default publish validation; use the deliberate publisher apply mode on the separate private namespace only after the empty verified-auth gate is in place.
+
+## Restoring complete owner-local and historical reports
+
+This is a **separate, reviewed private import**, not part of public Pages.
+A fixed private KV namespace may contain GPG-encrypted supplementary source
+objects at `owner/v1/local-import/{google,operational,historical}-v1.gpg`.
+Those keys and the fixed `owner/v1/local-import/manifest-v1.json` (version,
+exact SHA-256, byte length and fixed key for each source) are **not** Worker
+routes and never serve raw import objects to browsers. Upload the owner-
+authorized ciphertexts first, read back and verify each byte/hash,
+then write and read back the manifest last. Do not write plaintext, keys,
+personal messages, credentials or arbitrary input locations.
+
+The protected CI job explicitly selects `OWNER_LOCAL_IMPORT_REQUIRED=1`
+only after real identity, real baseline chart data, encrypted source
+readback and the reviewed implementation have been validated. It uses
+the existing scoped KV token and protected GPG archive credential to
+authenticate/decrypt inside the runner. It verifies the complete import
+manifest, projects typed v2 tables and native chart context, recovers any
+unrepresented run from its existing encrypted per-run archive, then merges
+prior verified v2 reports and the new collection. Missing/corrupt source,
+unexpected data, invalid dimensions or capacity failures never replace the
+active generation with partial or fabricated statistics. Once a generation
+with `historyImportVersion:1` is active, the publisher refuses to downgrade
+or omit the imported history.
+
+Imported coverage includes all observed prior project snapshot/Fork/Star
+runs and existing complete roster-change observations, official committed
+main and metrics branch history, historical Cloudflare aggregate dimensions,
+owner-authorized Google Search Console and GA4 reports (per actual site,
+including the legacy study-room property), and the recorded local operation
+categories/timestamps but **not** log messages, local file paths, tokens,
+Keychain contents or unrelated temporary refs. Incomplete roster runs,
+Google suppressed query rows and absent provider dates remain explicitly
+unknown. The source-v1 exact event expansion never assigns clock times to
+old date-only data; optional interval Unknown is validated as a real aligned
+counter residual, not an additional measured source. Active attachment direct
+links are whitelisted using the current published manifest only.
+
+The existing 24 MiB compressed KV value and explicit row budgets are
+hard safety limits, never silently truncate measured historical records.
+Should later data exceed a budget, preserve the previous verified
+generation and implement a reviewed lossless partition rather than
+claiming partial data is complete. Keep the encrypted archival sources and
+backups unchanged. `chart-context` and `activity` are authenticated parsed
+reports, not credentials or raw private KV access.

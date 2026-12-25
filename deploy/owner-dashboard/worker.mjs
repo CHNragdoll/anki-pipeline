@@ -8,6 +8,7 @@ export const files = Object.freeze({
   "download-sources": "application/json", cloudflare: "application/json",
   "search-console": "application/json", ga4: "application/json",
   reconciliation: "application/json", forks: "application/json", git: "application/json",
+  "chart-context": "application/json", activity: "application/json",
 });
 const dataKeys = new Set(Object.keys(files).filter(k => files[k] === "application/json"));
 const route = new Map([["/","shell"],["/analystic/","shell"],["/analystic","shell"],

@@ -366,7 +366,7 @@ def source_tracking_flag():
 
 
 def analytics_disclosure(measurement_id):
-    channel = ('<p class="note" id="download-source-controls">下载按钮默认向本站匿名计数：仅保留时间、入口、文件和次数，不保存 IP、Cookie 或身份，不发送给 Google。'
+    channel = ('<p class="note" id="download-source-controls">下载按钮默认向本站匿名计数：仅保留时间、入口、公开页面路径、文件和次数，不保存 IP、Cookie 或身份，不发送给 Google。'
                '按请求计数，不表示传输完成。<label><input type="checkbox" id="download-source-allowed"> 允许匿名下载入口计数</label> '
                '<span id="download-source-state" role="status">未启用脚本时使用原始直链</span> · '
                '<a href="https://github.com/CHNragdoll/anki-pipeline/blob/main/docs/DIRECT_DOWNLOADS.md">所有文件的原始直链（不计入口）</a></p>'
@@ -416,7 +416,7 @@ def instrument_downloads(output, readme, measurement_id):
         return match[0] + (f' data-download-slot="{escape(slot)}"' if slot else "")
 
     flag = source_tracking_flag()
-    script = f'<script {flag}defer src="../download-analytics.js?v=5" data-measurement-id="{measurement_id}"></script>'
+    script = f'<script {flag}defer src="../download-analytics.js?v=6" data-measurement-id="{measurement_id}"></script>'
     disclosure = analytics_disclosure(measurement_id)
     for subject in (*PAGES, "answer-sheets", "workbooks"):
         page = output / subject / "index.html"
@@ -906,7 +906,7 @@ def render_library(output, readme, measurement_id):
     html = (source / "home.html").read_text().replace("__SITE__", SITE).replace("__REPO__", REPO)
     if measurement_id or source_tracking_flag():
         html = insert_analytics_notice(html.replace("</footer>", analytics_disclosure(measurement_id) + "</footer>"))
-        html = html.replace("</head>", f'<script {source_tracking_flag()}defer src="./download-analytics.js?v=5" data-measurement-id="{measurement_id}"></script></head>')
+        html = html.replace("</head>", f'<script {source_tracking_flag()}defer src="./download-analytics.js?v=6" data-measurement-id="{measurement_id}"></script></head>')
     title = "2028 考研资料合集｜历年真题与答案详解、PDF 和 Anki 卡包下载"
     description = ("2028 考研备考资料，含 2027 考研真题（考后回忆整理版）及数学、政治、英语、408、199、396 历年真题与答案详解。"
                    "在线预览 PDF，免费下载做题本、政治背诵笔记、英语手译本和 Anki 卡包。")
@@ -982,6 +982,13 @@ def render(output, measurement_id=""):
     instrument_downloads(output, readme, measurement_id)
     routes = render_library(output, readme, measurement_id)
     render_sitemaps(output, routes)
+    # The same validated, indexable public page set is our path allowlist. Never
+    # accept free-form browser URLs, private dashboard paths, or user query/hash.
+    catalog_path=output / "download-source-catalog.json"
+    catalog=json.loads(catalog_path.read_text())
+    catalog["pages"]=["/" if not route else f"/{route}/" for route in ("", *PAGES, "answer-sheets", "workbooks", *routes)]
+    if len(catalog["pages"])>1000:raise ValueError("download page manifest exceeds safe route bound")
+    catalog_path.write_text(json.dumps(catalog,ensure_ascii=False))
     for verification in (ROOT / "assets/pages-verification").glob("google*.html"):
         shutil.copyfile(verification, output / verification.name)
 
