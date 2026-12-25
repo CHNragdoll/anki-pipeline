@@ -31,7 +31,7 @@ class LibraryTest(unittest.TestCase):
             for route in ("index.html", "math/index.html", "catalog/annual2027/index.html",
                           "resources/redbook2027.anki/index.html"):
                 page = (output / route).read_text()
-                self.assertIn("download-analytics.js?v=3", page)
+                self.assertIn("download-analytics.js?v=4", page)
                 self.assertEqual(page.count('id="download-analytics-notice"'), 1)
                 self.assertEqual(page.count('id="download-analytics-controls"'), 1)
                 self.assertIn('id="download-analytics-limited"', page)

@@ -7,6 +7,7 @@ private enum MetricsModule: String, CaseIterable, Identifiable {
     case traffic = "流量"
     case websites = "官网访问"
     case acquisition = "搜索与下载"
+    case downloadSources = "下载来源"
     case downloads = "下载"
     case downloadSlots = "下载栏目"
     case calendar = "日历图"
@@ -25,6 +26,7 @@ private enum MetricsModule: String, CaseIterable, Identifiable {
         case .traffic: "person.2"
         case .websites: "globe"
         case .acquisition: "magnifyingglass.chart"
+        case .downloadSources: "arrow.triangle.branch"
         case .downloads: "arrow.down.to.line"
         case .downloadSlots: "tablecells"
         case .calendar: "calendar"
@@ -36,7 +38,7 @@ private enum MetricsModule: String, CaseIterable, Identifiable {
         }
     }
 
-    var isWeb: Bool { self != .reconciliation && self != .forks && self != .git && self != .acquisition && self != .websites }
+    var isWeb: Bool { self != .downloadSources && self != .reconciliation && self != .forks && self != .git && self != .acquisition && self != .websites }
 
     var sections: [String] {
         switch self {
@@ -48,7 +50,7 @@ private enum MetricsModule: String, CaseIterable, Identifiable {
         case .calendar: ["#maintenance"]
         case .stars: ["#stars", "#star-roster"]
         case .models: ["#star-impact", "#desktop-intraday-downloads", "#trend-models"]
-        case .reconciliation, .forks, .git, .acquisition, .websites: []
+        case .reconciliation, .forks, .git, .acquisition, .websites, .downloadSources: []
         }
     }
 }
@@ -79,7 +81,9 @@ struct ProjectDashboard: View {
                     .opacity(dashboard.module.isWeb ? 1 : 0)
                     .allowsHitTesting(dashboard.module.isWeb)
                     .accessibilityHidden(!dashboard.module.isWeb)
-                if dashboard.module == .websites {
+                if dashboard.module == .downloadSources {
+                    DownloadSourcesView(refreshID: refreshID)
+                } else if dashboard.module == .websites {
                     WebsiteView(refreshID: refreshID)
                 } else if dashboard.module == .acquisition {
                     AcquisitionView(refreshID: refreshID, timeZone: timeZone)
@@ -105,7 +109,7 @@ struct ProjectDashboard: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 moduleGroup("分析", [.summary, .atlas, .models])
-                moduleGroup("流量与下载", [.traffic, .websites, .acquisition, .downloads, .downloadSlots])
+                moduleGroup("流量与下载", [.traffic, .websites, .acquisition, .downloadSources, .downloads, .downloadSlots])
                 moduleGroup("Star 与仓库", [.stars, .reconciliation, .forks, .calendar, .git])
             }
             .padding(.horizontal, 10)
@@ -257,6 +261,73 @@ private struct MetricsPage: NSViewRepresentable {
         private var pendingNavigation: WKNavigation?
         private var pageRevision = 0
         private var reloadPosition: (module: MetricsModule, y: Double, atBottom: Bool)?
+        private var onlineTask: Task<Void, Never>?
+        private var nextOnline: (html: String, url: URL)?
+        private var onlineCandidate: String?
+        private var displayedStamp: String?
+        private var renderingModule = false
+
+        private static let cacheURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent(Bundle.main.bundleIdentifier ?? "local.anki-pipeline.star-roster", isDirectory: true)
+            .appendingPathComponent("ProjectMetricsDashboard.html")
+
+        private static func captureStamp(_ html: String) -> String? {
+            // The generated public JSON has this small, fixed prefix; do not decode its 13+ MB history on the UI thread.
+            guard let marker = html.range(of: "<script id=\"metrics-data\" type=\"application/json\">"),
+                  html[marker.upperBound...].hasPrefix("{\"schema\": \"project-metrics.v1\", \"repository\": \"CHNragdoll/anki-pipeline\","),
+                  let start = html[marker.upperBound...].range(of: "\"collected_at\": \"")?.upperBound,
+                  let end = html[start...].firstIndex(of: "\""),
+                  html.contains("window.setMetricsTimeZone"), html.contains("</html>") else { return nil }
+            let stamp = String(html[start..<end])
+            return ISO8601DateFormatter().date(from: stamp) == nil ? nil : stamp
+        }
+
+        private func dashboardBaseURL(_ html: String) -> URL {
+            // The archived root HTML and the Pages /analystic/ HTML have different relative paths.
+            html.contains("href=\"../\">资料首页</a>") ? ProjectMetrics.pageURL : ProjectMetrics.siteURL
+        }
+
+        private func localSnapshot() -> String? {
+            let candidates = [Self.cacheURL, Bundle.main.url(forResource: "ProjectMetricsPreview", withExtension: "html")]
+                .compactMap { $0 }
+                .compactMap { try? String(contentsOf: $0, encoding: .utf8) }
+                .compactMap { html in Self.captureStamp(html).map { (html, $0) } }
+            // Both snapshots use the generator's stable UTC ISO-8601 format.
+            return candidates.max { $0.1 < $1.1 }?.0
+        }
+
+        private static func onlineDashboard() async throws -> (String, URL) {
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.timeoutIntervalForRequest = 20
+            configuration.timeoutIntervalForResource = 90
+            let session = URLSession(configuration: configuration)
+            defer { session.finishTasksAndInvalidate() }
+            for url in [ProjectMetrics.pageURL, ProjectMetrics.siteURL] {
+                let (data, response) = try await session.data(for: URLRequest(url: url,
+                    cachePolicy: .reloadIgnoringLocalCacheData))
+                guard let http = response as? HTTPURLResponse,
+                      http.url?.scheme == "https", http.url?.host == ProjectMetrics.pageURL.host else {
+                    throw URLError(.badServerResponse)
+                }
+                if http.statusCode == 404 && url == ProjectMetrics.pageURL { continue }
+                guard http.statusCode == 200, data.count <= 64 * 1024 * 1024,
+                      let html = String(data: data, encoding: .utf8), captureStamp(html) != nil else {
+                    throw URLError(.cannotDecodeContentData)
+                }
+                return (html, url)
+            }
+            throw URLError(.badServerResponse)
+        }
+
+        private func cacheRenderedDashboard(_ html: String) {
+            let url = Self.cacheURL
+            Task.detached(priority: .utility) {
+                do {
+                    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try Data(html.utf8).write(to: url, options: .atomic)
+                } catch { /* A cache failure must never hide a successfully rendered dashboard. */ }
+            }
+        }
 
         func load(_ view: WKWebView) {
             pageRevision += 1
@@ -284,12 +355,49 @@ private struct MetricsPage: NSViewRepresentable {
         }
 
         private func startNavigation(in view: WKWebView) {
+            onlineTask?.cancel()
+            nextOnline = nil
+            // A large remote HTML download must never blank the currently usable dashboard.
+            // Open the last known real snapshot on cold start; refresh online separately.
+            if pendingNavigation == nil && (view.url == nil || view.alphaValue == 0 || source == .status) {
+                if let html = localSnapshot() {
+                    source = .preview
+                    displayedStamp = Self.captureStamp(html)
+                    let base = dashboardBaseURL(html)
+                    legacyDashboard = base == ProjectMetrics.siteURL
+                    pendingNavigation = view.loadHTMLString(html, baseURL: base)
+                } else {
+                    showStatus(in: view, title: "正在读取项目数据", detail: "在线统计正在下载；若暂时无法连接，可稍后点击「刷新」。")
+                }
+            }
+            let revision = pageRevision
+            onlineTask = Task { [weak self, weak view] in
+                do {
+                    let (html, url) = try await Self.onlineDashboard()
+                    guard let self, let view, !Task.isCancelled, self.pageRevision == revision else { return }
+                    self.nextOnline = (html, url)
+                    self.presentReadyOnline(in: view)
+                } catch {
+                    guard let self, let view, !Task.isCancelled, self.pageRevision == revision else { return }
+                    ActivityLog.shared.record("页面", "在线项目数据暂未下载完整；保留可用本机快照。")
+                    if self.source == .status {
+                        self.showStatus(in: view, title: "项目数据暂时无法加载",
+                                        detail: "检查网络后，点击窗口右上角的「刷新」。")
+                    }
+                }
+            }
+        }
+
+        private func presentReadyOnline(in view: WKWebView) {
+            guard pendingNavigation == nil, !renderingModule, let next = nextOnline else { return }
+            nextOnline = nil
+            if let displayedStamp, let fetchedStamp = Self.captureStamp(next.html), fetchedStamp < displayedStamp {
+                return // Never replace a newer verified snapshot with a stale edge response.
+            }
+            onlineCandidate = next.html
             source = .hosted
-            legacyDashboard = false
-            view.alphaValue = 0
-            pendingNavigation = view.load(URLRequest(url: ProjectMetrics.pageURL,
-                                                     cachePolicy: .reloadIgnoringLocalCacheData,
-                                                     timeoutInterval: 25))
+            legacyDashboard = next.url == ProjectMetrics.siteURL
+            pendingNavigation = view.loadHTMLString(next.html, baseURL: next.url)
         }
 
         func changeModule(in view: WKWebView) {
@@ -318,6 +426,7 @@ private struct MetricsPage: NSViewRepresentable {
             pendingNavigation = nil
             if source == .status {
                 webView.alphaValue = 1
+                presentReadyOnline(in: webView)
             } else {
                 showModule(in: webView)
             }
@@ -341,13 +450,15 @@ private struct MetricsPage: NSViewRepresentable {
         }
 
         private func showPreview(in view: WKWebView) {
-            if source == .hosted,
-               let url = Bundle.main.url(forResource: "ProjectMetricsPreview", withExtension: "html"),
-               let html = try? String(contentsOf: url, encoding: .utf8) {
-                ActivityLog.shared.record("页面", "改用 App 内置快照。")
+            onlineCandidate = nil
+            if source == .hosted, let html = localSnapshot() {
+                ActivityLog.shared.record("页面", "改用本机已有真实快照。")
                 source = .preview
+                displayedStamp = Self.captureStamp(html)
                 pageRevision += 1
-                pendingNavigation = view.loadHTMLString(html, baseURL: ProjectMetrics.pageURL)
+                let base = dashboardBaseURL(html)
+                legacyDashboard = base == ProjectMetrics.siteURL
+                pendingNavigation = view.loadHTMLString(html, baseURL: base)
             } else {
                 showStatus(in: view, title: "项目数据暂时无法加载",
                            detail: "检查网络后，点击窗口右上角的「刷新」。")
@@ -400,6 +511,7 @@ private struct MetricsPage: NSViewRepresentable {
             let selected = module
             let revision = pageRevision
             let position = reloadPosition?.module == selected ? reloadPosition : nil
+            renderingModule = true
             view.callAsyncJavaScript("""
                 const main = document.querySelector('main');
                 const chosen = sections.map(s => main?.querySelector(s)).filter(Boolean);
@@ -467,7 +579,7 @@ private struct MetricsPage: NSViewRepresentable {
                         note.className = 'hint';
                         const sampleTime = document.createElement('span');
                         sampleTime.id = 'star-app-preview-time';
-                        note.append('App 内置快照 · ', sampleTime, '。点击窗口右上角的「刷新」可重试在线数据。');
+                        note.append('本机真实快照 · ', sampleTime, '。在线更新不影响当前显示；可点击「刷新」重试。');
                     }
                     note.querySelector('#star-app-preview-time').textContent = document.getElementById('updated')?.textContent || '';
                     if (note.parentElement !== chosen[0]) chosen[0].prepend(note);
@@ -493,7 +605,12 @@ private struct MetricsPage: NSViewRepresentable {
                                   "atBottom": position?.atBottom ?? false],
                 in: nil, in: .page) {
                 [weak self, weak view] result in
-                guard let self, let view, self.module == selected, self.pageRevision == revision else { return }
+                guard let self, let view else { return }
+                self.renderingModule = false
+                guard self.module == selected, self.pageRevision == revision else {
+                    self.presentReadyOnline(in: view)
+                    return
+                }
                 if case .success(let shown) = result, shown as? Bool == true {
                     if view.alphaValue == 0 {
                         let message = (position?.y ?? 0) > 0 ? "已加载，保留刷新前的滚动位置。" : "已加载。"
@@ -501,6 +618,11 @@ private struct MetricsPage: NSViewRepresentable {
                     }
                     self.reloadPosition = nil
                     view.alphaValue = 1
+                    if self.source == .hosted, let html = self.onlineCandidate {
+                        self.onlineCandidate = nil
+                        self.displayedStamp = Self.captureStamp(html)
+                        self.cacheRenderedDashboard(html)
+                    }
                     if let position, position.y > 0 {
                         // WebKit can resize the document when the refreshed view becomes visible.
                         view.callAsyncJavaScript("""
@@ -512,6 +634,7 @@ private struct MetricsPage: NSViewRepresentable {
                             """, arguments: ["selected": selected.rawValue, "atBottom": position.atBottom,
                                               "scrollY": position.y], in: nil, in: .page, completionHandler: nil)
                     }
+                    self.presentReadyOnline(in: view)
                     return
                 }
                 ActivityLog.shared.record("页面", "\(selected.rawValue) · 页面内容无法显示。")

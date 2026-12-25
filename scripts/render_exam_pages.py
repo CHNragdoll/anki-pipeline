@@ -11,8 +11,10 @@ import sys
 import xml.etree.ElementTree as ET
 
 if __package__:
+    from . import download_sources
     from .project_download_slots import AUDITED_RELEASE, AUDITED_ZIP, asset_links, exam_download_table, readme_slots, slot_details
 else:
+    import download_sources
     from project_download_slots import AUDITED_RELEASE, AUDITED_ZIP, asset_links, exam_download_table, readme_slots, slot_details
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -359,10 +361,22 @@ def render_answer_sheets(output, readme, template):
     )
 
 
-def analytics_disclosure():
+def source_tracking_flag():
+    return 'data-source-tracking="1" ' if os.getenv("DOWNLOAD_ATTRIBUTION_ENABLED") == "1" else ""
+
+
+def analytics_disclosure(measurement_id):
+    if not measurement_id:
+        return ('<p class="note" id="download-analytics-controls">本站可匿名汇总下载入口与文件，'
+                '不读取分析 Cookie，不发送给 Google；关闭统计不影响下载。'
+                '<span id="download-analytics-state" role="status" aria-live="polite">当前：来源统计已关闭</span>。'
+                '<input type="checkbox" hidden id="download-analytics-enabled">'
+                '<button type="button" id="download-analytics-limited">允许匿名来源统计</button> '
+                '<button type="button" id="download-analytics-reject">关闭来源统计</button></p>')
     return (
         '<p class="note" id="download-analytics-controls">'
         '本站使用 Google Analytics 了解浏览、来源与资料下载点击。'
+        + ('启用统计时也向本站匿名汇总下载入口与文件，不记录身份。' if source_tracking_flag() else '') +
         '在允许的地区可默认向 Google 发送不读写分析 Cookie 的有限测量；'
         '其他地区及未知地区默认关闭。分析 Cookie 只在主动同意后使用，'
         '广告相关统计始终关闭。关闭统计不影响下载。'
@@ -388,9 +402,9 @@ def insert_analytics_notice(html):
 
 
 def instrument_downloads(output, readme, measurement_id):
-    if not measurement_id:
+    if not measurement_id and not source_tracking_flag():
         return
-    if not re.fullmatch(r"G-[A-Z0-9]+", measurement_id):
+    if measurement_id and not re.fullmatch(r"G-[A-Z0-9]+", measurement_id):
         raise ValueError("Invalid GA4 measurement ID")
     slots = readme_slots(readme)
     shutil.copyfile(ROOT / "scripts/exam_download_analytics.js", output / "download-analytics.js")
@@ -400,8 +414,9 @@ def instrument_downloads(output, readme, measurement_id):
         slot = slots.get(link)
         return match[0] + (f' data-download-slot="{escape(slot)}"' if slot else "")
 
-    script = f'<script defer src="../download-analytics.js?v=3" data-measurement-id="{measurement_id}"></script>'
-    disclosure = analytics_disclosure()
+    flag = source_tracking_flag()
+    script = f'<script {flag}defer src="../download-analytics.js?v=4" data-measurement-id="{measurement_id}"></script>'
+    disclosure = analytics_disclosure(measurement_id)
     for subject in (*PAGES, "answer-sheets", "workbooks"):
         page = output / subject / "index.html"
         html = re.sub(r"""<a href=(["'])([^"']+)\1""", tag_link, page.read_text())
@@ -862,14 +877,35 @@ def render_library(output, readme, measurement_id):
         if item["group"] not in LIBRARY_PAGES or not re.fullmatch(r"[\w.-]+", item["id"]):
             raise ValueError(f"Missing library route for {item['id']}")
     add_samples(output, items, files)
+    source_catalog = download_sources.manifest(readme, (item["url"] for item in items))
+    source_catalog["details"] = {}
+    subjects = {"math1":"数学一", "math2":"数学二", "math3":"数学三", "english1":"英语一",
+                "english2":"英语二", "politics":"思想政治理论", "cs408":"计算机 408",
+                "management199":"管理类综合 199", "economics396":"经济类综合 396",
+                "redbook2026":"英语词汇", "redbook2027":"英语词汇", "liuxiaoyan2027":"英语词汇"}
+    for item in items:
+        section, kind = item["id"].split(".", 1)
+        subject = subjects.get(section) or LIBRARY_PAGES.get(item["group"], "未标注")
+        if section == "annual2027":
+            subject = subjects.get(kind, {"core":"数学／政治／英语合编"}.get(kind, subject))
+        coverage = item.get("pdf", {}).get("years")
+        if not coverage and item.get("members"):
+            years = sorted({entry["pdf"]["years"] for entry in item["members"] if entry.get("pdf")})
+            coverage = "、".join(years) if years else None
+        if not coverage and section.startswith(("redbook", "liuxiaoyan")):
+            edition = re.search(r"20[0-9]{2}$", section)
+            coverage = edition[0] + " 版" if edition else None
+        source_catalog["details"][item["url"].removeprefix(download_sources.RELEASE)] = {
+            "subject":subject, "coverage":coverage or "未标注"}
+    (output / "download-source-catalog.json").write_text(json.dumps(source_catalog, ensure_ascii=False))
     (target / "news.json").write_text(json.dumps({k: public.get(k, []) for k in ("issues", "discussions")}, ensure_ascii=False))
     catalog = dict(items=items, previews=previews, updated=data.get("collected_at"), titles=LIBRARY_PAGES)
     counts = {item["id"]: item["count"] for item in items}
     (target / "downloads.json").write_text(json.dumps(dict(updated=catalog["updated"], counts=counts)))
     html = (source / "home.html").read_text().replace("__SITE__", SITE).replace("__REPO__", REPO)
-    if measurement_id:
-        html = insert_analytics_notice(html.replace("</footer>", analytics_disclosure() + "</footer>"))
-        html = html.replace("</head>", f'<script defer src="./download-analytics.js?v=3" data-measurement-id="{measurement_id}"></script></head>')
+    if measurement_id or source_tracking_flag():
+        html = insert_analytics_notice(html.replace("</footer>", analytics_disclosure(measurement_id) + "</footer>"))
+        html = html.replace("</head>", f'<script {source_tracking_flag()}defer src="./download-analytics.js?v=4" data-measurement-id="{measurement_id}"></script></head>')
     title = "2028 考研资料合集｜历年真题与答案详解、PDF 和 Anki 卡包下载"
     description = ("2028 考研备考资料，含 2027 考研真题（考后回忆整理版）及数学、政治、英语、408、199、396 历年真题与答案详解。"
                    "在线预览 PDF，免费下载做题本、政治背诵笔记、英语手译本和 Anki 卡包。")
@@ -886,7 +922,7 @@ def render_library(output, readme, measurement_id):
     return library_pages(output, html, catalog)
 
 def render(output, measurement_id=""):
-    readme = (ROOT / "README.md").read_text()
+    readme = download_sources.original((ROOT / "README.md").read_text())
     template = (ROOT / "scripts/exam_download_page.html").read_text().replace("__AUDITED_LINK__", audited_download_link())
     books = read_workbooks(readme)
     workbook_header = "做题本 PDF（动态留白）"

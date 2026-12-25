@@ -613,6 +613,8 @@ macOS「Star 记录」读取公开统计站、GitHub API、运行快照和本地
 
 [研习室独立仓库](https://github.com/CHNragdoll/yanxishi)提供部署说明与版本信息，应用源码在独立私有仓库维护。这里提供[产品介绍与截图](apps/kaoyan-platform/demo/README.md)、[研习室宣传片](apps/kaoyan-platform/demo/study.mp4)和[反馈入口](https://github.com/CHNragdoll/anki-pipeline/discussions/115)。
 
+[下载来源归因](docs/DOWNLOAD_SOURCE_ATTRIBUTION.md) 是可选的独立指标：新官网、旧 GitHub Pages、主 README 的可归因请求按日汇总，只在 Star 记录显示所有者报表。原 Release 下载量和直链不变；README 入口需另行启用。图基于 `06a7ea7` 及本次来源统计变更。
+
 点击图片查看完整高清原图；也可打开 [SVG 矢量版](assets/architecture/anki-pipeline-full-20261024.svg) 放大查看；[可编辑 Mermaid 图源](assets/architecture/anki-pipeline-full-20261024.mmd)随项目更新同步维护。
 
 [![Anki Pipeline 完整项目架构图：PostgreSQL 共享总库、书籍映射、词频审核、统一投影与 Anki/Web 交付](assets/architecture/anki-pipeline-full-20261024.png)](assets/architecture/anki-pipeline-full-20261024.png)

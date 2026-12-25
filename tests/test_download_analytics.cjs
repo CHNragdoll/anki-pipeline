@@ -8,7 +8,7 @@ const script = fs.readFileSync(path.join(__dirname, "../scripts/exam_download_an
 const key = "anki-pipeline-analytics-v2";
 
 function browser({ allowed = false, privacy = false, stored = null, gpc = false, dnt = false,
-  inaccessibleStorage = false } = {}) {
+  inaccessibleStorage = false, source = false, origin = "https://kaoyan.dad.ac.cn", path = "/catalog/math/", ga = true } = {}) {
   const hooks = {};
   const tail = {};
   const controls = {};
@@ -25,7 +25,7 @@ function browser({ allowed = false, privacy = false, stored = null, gpc = false,
   };
   const document = {
     currentScript: { dataset: {
-      measurementId: "G-TEST",
+      measurementId: ga ? "G-TEST" : "", sourceTracking: source ? "1" : "",
       limitedAnalytics: allowed ? "allowed" : "",
       analyticsPrivacyBlock: privacy ? "true" : ""
     }},
@@ -41,8 +41,10 @@ function browser({ allowed = false, privacy = false, stored = null, gpc = false,
     setItem: (key, value) => { if (inaccessibleStorage) throw Error("blocked"); storage.set(key, value); }
   };
   const navigator = { globalPrivacyControl: gpc, doNotTrack: dnt ? "1" : null };
-  vm.runInNewContext(script, { document, window, localStorage, navigator, URL,
-    location: { origin: "https://kaoyan.dad.ac.cn", pathname: "/catalog/math/" }});
+  const pings=[];
+  const fetch=(url,options)=>{pings.push([url,options]);return Promise.resolve()};
+  vm.runInNewContext(script, {fetch, document, window, localStorage, navigator, URL,
+    location: { origin, pathname: path }});
   const events = () => Array.from(window.dataLayer || [], a => Array.from(a));
   const downloads = () => events().filter(a => a[0] === "event").map(a => a[1]);
   const click = (event = "click", options = {}) => hooks[event]({
@@ -62,7 +64,7 @@ function browser({ allowed = false, privacy = false, stored = null, gpc = false,
     else storage.set(key, newValue);
     tail.storage({key, newValue});
   };
-  return {window, controls, navigator, loaded, storage, events, downloads, click, setFull,
+  return {pings, window, controls, navigator, loaded, storage, events, downloads, click, setFull,
     chooseLimited, reject, rejectTop, storageEvent, pageShow: (persisted = false) => tail.pageshow({persisted})};
 }
 function adsDenied(consent) {
@@ -166,4 +168,22 @@ test("GPC, DNT, server privacy signal override previous permission; unreadable p
   const c = browser({allowed:true}); c.navigator.globalPrivacyControl=true; c.click();
   assert.equal(c.window["ga-disable-G-TEST"], true);
   assert.equal(c.downloads().length,1);
+});
+
+test("source telemetry is optional, trusted, origin-scoped, consent-aware, and never replaces the actual href", () => {
+  const href="https://github.com/CHNragdoll/anki-pipeline/releases/download/math-exams/test.pdf";
+  const a={href,dataset:{downloadSlot:"math1.questions"},pathname:new URL(href).pathname};
+  const event={isTrusted:true,target:{closest:()=>a},preventDefault(){throw Error("intercepted navigation")}};
+  for(const options of [{}, {origin:"https://chnragdoll.github.io",path:"/anki-pipeline/math/"}]) {
+    const b=browser({source:true,stored:"yes",ga:false,...options});
+    b.click("click",event); b.click("click",event);
+    assert.equal(b.pings.length,1); assert.equal(a.href,href);
+    assert.equal(new URL(b.pings[0][0]).searchParams.get("asset"),href);
+    assert.equal(b.pings[0][1].credentials,"omit"); assert.equal(b.pings[0][1].keepalive,true);
+    assert.equal(b.loaded.length,0); // Source-only configuration does not load Google.
+  }
+  for (const options of [{dnt:true},{gpc:true},{source:false},{stored:"no"},{stored:null},
+    {origin:"https://chnragdoll.github.io",path:"/another-project/"}]) {
+    const b=browser({source:true,stored:"yes",...options});b.click("click",event);assert.equal(b.pings.length,0);
+  }
 });

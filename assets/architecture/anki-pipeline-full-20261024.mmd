@@ -153,6 +153,8 @@ flowchart LR
     MetricsDashboard["可交互统计与维护热力图<br/>project_metrics_dashboard.html"]
     MetricsSlots["跨版本下载栏目与日增<br/>按科目、资料类型、版式归档"]
     MetricsPages["GitHub Pages 官网与 /analystic/<br/>同批 artifact / OIDC 部署"]
+    MetricsSource["可选：官网／旧站／README 下载入口<br/>首方 Worker → D1 匿名日汇总"]
+    MetricsSourceArchive["授权读取／加密来源快照<br/>非传输完成量，与 Release 计数分开"]
     MetricsLocalGit["本地 Git 检出<br/>提交图、分支与差异"]
     MetricsMac["Star 记录 macOS App<br/>官网访问／项目数据／下载栏目／Star／Fork／Git 历史"]
     MetricsLocalScheduler["登录用户 launchd 后台任务<br/>北京时间 :00 或 :00／:30；退出 App 仍运行"]
@@ -184,11 +186,14 @@ flowchart LR
     MetricsAPI --> MetricsLists
     MetricsJob --> MetricsCollect --> MetricsHistory --> MetricsSVG --> MetricsHome
     MetricsCollect --> MetricsSVG
+    MetricsPages --> MetricsSource
+    MetricsHome --> MetricsSource
+    MetricsSource --> MetricsSourceArchive --> MetricsMac
   end
   Release --> MetricsCollect
   Maintainer --> MetricsJob
   class MetricsAPI,MetricsJob,MetricsSearch,MetricsAnalytics,MetricsLocalScheduler host;
-  class MetricsCollect,MetricsHistory,MetricsLists,MetricsLocalGit,MetricsSlots,MetricsSlotGate data;
+  class MetricsCollect,MetricsHistory,MetricsLists,MetricsLocalGit,MetricsSlots,MetricsSlotGate,MetricsSource,MetricsSourceArchive data;
   class MetricsSVG,MetricsHome,MetricsDashboard,MetricsPages,MetricsMac delivery;
   style metrics fill:#f2f7ff,stroke:#dde6f1,color:#48617c
   classDef source fill:#fef0d4,stroke:#d5a75e,color:#614217,stroke-width:1px;
