@@ -21,6 +21,10 @@ def overlay(root,out,url):
     dst.mkdir(parents=True,mode=0o700)
     replacement={"snapshot.json":{"schema":"catalog-fixture.v1","collected_at":old["collected_at"],"books":books},
                  "history.json":{},"star-beijing-seed.json":{},"traffic-seed.json":{"referrers":{},"paths":{}}}
+    # Keep only published Release attachment identities for the collector;
+    # the old seed also contained timestamped detailed download history.
+    download_seed=json.loads((src/"download-seed.json").read_bytes())
+    replacement["download-seed.json"]={"assets":download_seed.get("assets",{}),"legacy":{},"samples":{}}
     for name,data in replacement.items():(dst/name).write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n")
     for name in PRIVATE_SVG:
         if (src/name).is_file():(dst/name).write_text(BLANK_SVG)
@@ -37,6 +41,8 @@ def validate(root):
     try:
         snap=json.loads((src/"snapshot.json").read_bytes())
         if set(snap)!={"schema","collected_at","books"} or snap.get("schema")!="catalog-fixture.v1" or json.loads((src/"history.json").read_bytes()) or json.loads((src/"star-beijing-seed.json").read_bytes()) or json.loads((src/"traffic-seed.json").read_bytes())!={"referrers":{},"paths":{}}:return False
+        ds=json.loads((src/"download-seed.json").read_bytes())
+        if set(ds)!={"assets","legacy","samples"} or ds["legacy"] or ds["samples"]:return False
         if any((src/name).exists() and (src/name).read_text()!=BLANK_SVG for name in PRIVATE_SVG):return False
         if 'id="metrics-data"' in (src/"index.html").read_text() or 'project-metrics/snapshot.json' in (Path(root)/"README.md").read_text():return False
         return True

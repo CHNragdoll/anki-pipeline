@@ -176,7 +176,7 @@ cutover PR with the harmless replacement files from:
 Review the overlay: it replaces known static performance artifacts with inert
 stubs and public catalog fixture metadata, removes detailed graph/raw links in
 README, and keeps public download badges, published materials, metadata and
-existing download seeds intact. It does not edit the checkout or any server.
+public release identities intact. It removes the old timestamped download seed records only after the true complete private history has been verified. It does not edit the checkout or any server.
 Merge and confirm these reviewed replacements before switching to private.
 Full historical copies already published remain retrievable from past commits.
 
@@ -270,3 +270,5 @@ manual dispatch, an environment-only key isn't available, or a runner cannot
 verify the private gate, stop. Do not weaken branch protections, copy personal
 keys to a new environment or dispatch an ordinary production workflow as a
 substitute. A temporary local-only synthetic run is not a real hosted rehearsal.
+
+Use `python3 -m scripts.owner_dashboard.synthetic --output /private/new-fake-generation` for first sign-in. It only uses fixed year-2000 fictional counters, labels its HTML as a test, and does not accept real input files. Run the default publish validation; use the deliberate publisher apply mode on the separate private namespace only after the empty Access gate is in place.
