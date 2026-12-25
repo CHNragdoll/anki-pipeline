@@ -33,7 +33,7 @@ AUTH_DATA=("/ui/owner-dashboard.css","/ui/owner-dashboard.js","/report/",
            "/report/history.json","/report/snapshot.json","/api/v1/manifest",
            "/api/v1/snapshot","/api/v1/history","/api/v1/download-sources",
            "/api/v1/cloudflare","/api/v1/search-console","/api/v1/ga4",
-           "/api/v1/reconciliation","/api/v1/forks","/api/v1/git")
+           "/api/v1/reconciliation","/api/v1/forks","/api/v1/git","/api/v1/chart-context","/api/v1/activity")
 
 # Only this exact data-free checked-in login HTML may be anonymous 200.
 GITHUB_LOGIN_SHA256="fe2e0feac29971f041de043c7c0543dc1f8527ee6f12ff8ede015bc644d71b4a"

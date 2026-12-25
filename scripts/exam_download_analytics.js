@@ -174,7 +174,11 @@
     const direct=link.dataset.channelOriginal || link.href;
     if(!direct?.startsWith(releasePrefix) || link.dataset.channelBypass!==undefined ||
        !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\/[A-Za-z0-9][A-Za-z0-9._+-]{0,200}\.(?:pdf|zip|apkg|txt)$/i.test(direct.slice(releasePrefix.length))) return;
-    const c=channel();const target=c?gateway+c+"?asset="+encodeURIComponent(direct):direct;
+    const c=channel();
+    let pagePath=c==="legacy"?location.pathname.slice("/anki-pipeline".length):location.pathname;
+    pagePath=pagePath.replace(/\/index\.html$/,"/");
+    const safe=/^\/(?:$|(?:math|politics|english|cs408|management199|economics396|answer-sheets|workbooks)\/$|(?:catalog|resources)\/[A-Za-z0-9][A-Za-z0-9._-]{0,120}\/$)/.test(pagePath);
+    const target=c?gateway+c+"?asset="+encodeURIComponent(direct)+(safe?"&page="+encodeURIComponent(pagePath):""):direct;
     if(link.href!==target){link.dataset.channelOriginal=direct;link.href=target;}
   }
   function refreshLinks() {

@@ -20,6 +20,7 @@ def validated(bundle):
     rows=json.loads((bundle/"objects.bulk.json").read_bytes())
     if index.get("version")!=1 or not re.fullmatch(r"[0-9a-f]{32}",index["release"]): raise ValueError("invalid release")
     timestamp(index["generatedAt"])
+    if "historyImportVersion" in index and index["historyImportVersion"]!=1:raise ValueError("unknown owner history import version")
     keys=set(index["available"])
     if not CORE<=keys<=CORE|EXTRAS or len(index["available"])!=len(keys): raise ValueError("invalid key set")
     if not isinstance(rows,list) or len(rows)!=len(keys): raise ValueError("wrong entry count")
@@ -70,6 +71,8 @@ def publish(store,index,mapped):
     old=json.loads(old_bytes) if old_bytes is not None else None
     if old is not None and (old.get("slot") not in {"a","b"} or old.get("version")!=1):
         raise ValueError("unexpected existing namespace data; do not write")
+    if old is not None and old.get("historyImportVersion")==1 and index.get("historyImportVersion")!=1:
+        raise ValueError("owner imported history is active; refuse to publish a partial/downgraded bundle")
     if old is not None and index["release"]==old.get("release"):
         return old
     if old is not None:

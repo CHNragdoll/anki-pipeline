@@ -20,6 +20,16 @@ class SourceReportV1Tests(unittest.TestCase):
         env,timed,unknown=fixture()
         for r in (env,{**env,**timed},{**env,**timed,"reconciliation":unknown}):
             self.assertEqual(clean_extra("download-sources",r),r)
+    def test_page_attribution_is_a_subdimension_and_rejects_arbitrary_urls(self):
+        env,timed,_=fixture();r={**env,**timed};e=r["events"][0]
+        e["pages"]=[dict(url="https://kaoyan.dad.ac.cn/math/",evidence="tagged",requests=1)]
+        self.assertEqual(clean_extra("download-sources",r),r)
+        row=e["pages"][0]
+        for invalid in ({"url":"https://kaoyan.dad.ac.cn/math/?account=secret"},{"url":"https://kaoyan.dad.ac.cn/analystic/"},{"url":"https://chnragdoll.github.io/anki-pipeline/math/"},{"url":"https://kaoyan.dad.ac.cn.evil.example/math/"},{"requests":3},{"evidence":"readme-entry"},{"cookie":"test"}):
+            broken=deepcopy(r);broken["events"][0]["pages"][0].update(invalid)
+            with self.assertRaises(ValueError):clean_extra("download-sources",broken)
+        e["pages"].append(dict(row))
+        with self.assertRaises(ValueError):clean_extra("download-sources",r)
     def test_denies_identity_false_timestamps_overcount_and_wrong_fourth_source(self):
         env,timed,unknown=fixture()
         for field,val in (("ip","synthetic"),("requests",6),("occurredAt","2026-12-26"),("source","Unknown")):
