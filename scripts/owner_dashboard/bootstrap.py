@@ -8,7 +8,7 @@ never erases the originals. Plain JSON and tar payloads stay in memory.
 from __future__ import annotations
 import argparse,gzip,hashlib,io,json,os,re,shutil,subprocess,tarfile,tempfile,time
 from pathlib import Path
-from .archive import compact,sha
+from .archive import compact,sha,secure_gpg_home
 from .bundle import ROOT,packed_json
 OID=r"(?:[0-9a-f]{40}|[0-9a-f]{64})"
 RUN=re.compile(r"runs/([1-9][0-9]*)/([1-9][0-9]*)/snapshot\.json\Z")
@@ -50,14 +50,8 @@ def crypt(data,decrypt=False):
         return invoke(["--passphrase-file",str(key)])
     secret=os.getenv("STAR_ROSTER_PASSPHRASE","")
     if not secret or len(secret)>1000 or "\n" in secret:raise ValueError("existing owner archive credential required")
-    # --no-options deliberately does not initialize the default GnuPG home.
-    # The private-mode proof is the first GPG call in a fresh CI runner. Even
-    # valid ciphertext can produce status 2 if the directory is absent. Never
-    # accept a nonzero return; initialize a strictly owner-only home first.
-    home=Path(os.environ.get("GNUPGHOME") or Path.home()/".gnupg")
-    home.mkdir(mode=0o700,exist_ok=True)
-    if home.is_symlink() or not home.is_dir() or home.stat().st_uid!=os.getuid() or home.stat().st_mode&0o077:
-        raise ValueError("owner-only GnuPG home required")
+    # Use the same strict first-invocation setup as App archive restoration.
+    home=secure_gpg_home()
     args.extend(["--homedir",str(home)])
     if decrypt:
         # Match the existing production archive decryption convention: fd 0

@@ -21,10 +21,22 @@ def check_ptr(p,allow_validation=False):
         if not allow_validation or p["validationOnly"] is not True or "dashboardURL" in p or "previousArtifactId" in p:raise ValueError("validation artifact cannot activate production")
     return p
 
+def secure_gpg_home():
+    # --no-options does not initialize GnuPG's default directory. Either the
+    # historical proof or the previous encrypted App artifact can be the first
+    # invocation on a fresh runner, depending on the sticky private marker.
+    home=Path(os.environ.get("GNUPGHOME") or Path.home()/".gnupg")
+    if home.is_symlink():raise ValueError("owner-only GnuPG home required")
+    home.mkdir(mode=0o700,exist_ok=True)
+    if home.is_symlink() or not home.is_dir() or home.stat().st_uid!=os.getuid() or home.stat().st_mode&0o077:
+        raise ValueError("owner-only GnuPG home required")
+    return home
+
 def gpg(source,destination,decrypt=False):
     secret=os.environ.get("STAR_ROSTER_PASSPHRASE","")
     if not secret or "\n" in secret: raise ValueError("archive credential unavailable")
-    args=["gpg","--no-options","--quiet","--batch","--no-tty","--pinentry-mode","loopback","--no-symkey-cache","--passphrase-fd","0","--output",str(destination)]
+    home=secure_gpg_home()
+    args=["gpg","--no-options","--homedir",str(home),"--quiet","--batch","--no-tty","--pinentry-mode","loopback","--no-symkey-cache","--passphrase-fd","0","--output",str(destination)]
     if decrypt:args+=["--decrypt"]
     else:args+=["--compress-algo","ZLIB","--compress-level","6","--cipher-algo","AES256","--symmetric"]
     r=subprocess.run(args+[str(source)],input=(secret+"\n").encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
