@@ -11,6 +11,24 @@ from scripts.render_exam_pages import FEATURED, ROOT, RELEASES, SITE, readme_slo
 
 
 class LibraryTest(unittest.TestCase):
+    def test_anonymous_download_settings_live_in_footer_without_top_banner(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict("os.environ", {"DOWNLOAD_ATTRIBUTION_ENABLED":"1"}):
+            output=Path(directory)
+            for measurement in ("", "G-TEST"):
+                render(output,measurement)
+                for route in ("index.html", "math/index.html", "catalog/annual2027/index.html", "resources/politics.anki/index.html"):
+                    html=(output/route).read_text()
+                    self.assertNotIn('id="download-channel-notice"',html)
+                    self.assertNotIn('下载按钮按入口匿名计数。设置或使用原始直链',html)
+                    self.assertIn('data-source-tracking="1"',html)
+                    self.assertEqual(html.count('id="download-analytics-notice"'),1)
+                    footer=html[html.index('<footer'):html.index('</footer>')]
+                    self.assertEqual(footer.count('id="download-source-controls"'),1)
+                    self.assertIn('id="download-source-allowed"',footer)
+                    self.assertIn('docs/DIRECT_DOWNLOADS.md',footer)
+                    self.assertIn('不保存 IP、Cookie 或身份',footer)
+                    self.assertEqual('id="download-analytics-controls"' in footer,bool(measurement))
+
     def test_downloads_and_statistics(self):
         extra = ("resources/politics.anki/", "政治", "政治原卡", "多选题", None)
         with tempfile.TemporaryDirectory() as directory:
