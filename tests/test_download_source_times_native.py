@@ -32,6 +32,9 @@ class DownloadSourceTimesNativeTests(unittest.TestCase):
         self.assertIn("catalog?.contains(key) == true", text)
         self.assertIn("Link(destination:entry)", text)
         self.assertIn("未记录具体来访页面路径", text)
+        self.assertIn('var official: Int { website + legacy }', text)
+        self.assertIn('measuredChannel(label: "官网", count: channels.official, total: total)', text)
+        self.assertIn('占官网 %.1f%%', text)
 
     @unittest.skipUnless(platform.system() == "Darwin" and shutil.which("swiftc"), "macOS native fixture")
     def test_real_swift_projection_old_and_new_reports(self):
@@ -41,7 +44,7 @@ class DownloadSourceTimesNativeTests(unittest.TestCase):
             self.assertEqual(result.returncode,0,result.stderr)
             test=subprocess.run([str(binary)],capture_output=True,text=True,timeout=90)
             self.assertEqual(test.returncode,0,test.stderr)
-            self.assertEqual(test.stdout.count("PASS "),11,test.stdout)
+            self.assertEqual(test.stdout.count("PASS "),12,test.stdout)
 
 if __name__ == "__main__":
     unittest.main()

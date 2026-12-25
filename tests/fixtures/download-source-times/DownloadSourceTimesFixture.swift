@@ -141,5 +141,17 @@ enum MetricsTimeZone {
             precondition(!DownloadSourceReport.DirectCatalog.safeAssetKey(invalidKey))
         }
         print("PASS actual entry roots, canonical direct file only when allowlisted, no unknown/fabricated historical links")
+
+        let combined=DownloadSourceReport.channelCounts([
+            try decode([row("2026-12-26","new.pdf",3,"website")]).rows[0],
+            try decode([row("2026-12-26","old.pdf",1,"legacy")]).rows[0],
+            try decode([row("2026-12-26","readme.pdf",2,"readme")]).rows[0]
+        ])
+        precondition(combined.official==4 && combined.website==3 && combined.legacy==1 &&
+                     combined.readme==2 && combined.measured==6)
+        precondition(combined.withinOfficial(combined.website)==0.75 &&
+                     combined.withinOfficial(combined.legacy)==0.25)
+        precondition(DownloadSourceReport.channelCounts([]).withinOfficial(0)==nil)
+        print("PASS official parent equals new+legacy; child percentages within website, no duplicate measured totals")
     }
 }

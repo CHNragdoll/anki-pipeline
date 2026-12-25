@@ -108,7 +108,23 @@ struct DownloadSourceReport: Decodable {
         reconciliation = try? c.decode(Reconciliation.self, forKey: .reconciliation)
     }
 
+    // Both actual website hosts are one owner-facing official-website
+    // channel; their original recorded source keys always remain separate.
     static let sources = [("website", "官网"), ("legacy", "旧 .github.io"), ("readme", "主 README")]
+    struct ChannelCounts {
+        let website, legacy, readme: Int
+        var official: Int { website + legacy }
+        var measured: Int { official + readme }
+        func withinOfficial(_ channel: Int) -> Double? {
+            official > 0 ? Double(channel) / Double(official) : nil
+        }
+    }
+    static func channelCounts(_ rows: [Row]) -> ChannelCounts {
+        let website = rows.filter { $0.source == "website" }.reduce(0) { $0 + $1.requests }
+        let legacy = rows.filter { $0.source == "legacy" }.reduce(0) { $0 + $1.requests }
+        let readme = rows.filter { $0.source == "readme" }.reduce(0) { $0 + $1.requests }
+        return .init(website:website,legacy:legacy,readme:readme)
+    }
     /// These are the actual entry-point roots; we never recorded the
     /// individual web page where a download took place.
     static func entryURL(_ source: String) -> URL? {
@@ -388,7 +404,9 @@ struct DownloadSourcesView: View {
                 let (updated, details) = try await Task.detached(priority: .utility) {
                     let decoded = try JSONDecoder().decode(DownloadSourceReport.self, from: data)
                     guard decoded.version == 1, decoded.zone == "Asia/Shanghai",
-                          decoded.rows.allSatisfy({ $0.requests >= 0 }) else { throw CocoaError(.coderInvalidValue) }
+                          decoded.rows.allSatisfy({ row in
+                              row.requests >= 0 && DownloadSourceReport.sources.contains { $0.0 == row.source }
+                          }) else { throw CocoaError(.coderInvalidValue) }
                     return (decoded, decoded.requestDetails())
                 }.value
                 if !Task.isCancelled { report = updated; projection = details; detailPage = 0 }
@@ -448,22 +466,54 @@ struct DownloadSourcesView: View {
                 ForEach(Set(report.rows.map(\.coverage)).union(reconciliationAssets.map(\.coverage)).sorted(), id: \.self) { Text($0).tag($0) }
             }
         }
+        let channels = DownloadSourceReport.channelCounts(rows)
         Text("已归因 \(total) 次").font(.headline)
-        ForEach(DownloadSourceReport.sources, id: \.0) { source, label in
-            let count = rows.filter { $0.source == source }.reduce(0) { $0 + $1.requests }
-            let share = total > 0 ? Double(count) / Double(total) : 0
-            HStack {
-                if let entry = DownloadSourceReport.entryURL(source) {
-                    Link(label,destination:entry).help(entry.absoluteString).frame(width:110,alignment:.leading)
-                } else { Text(label).frame(width:110,alignment:.leading) }
-                ProgressView(value: share)
-                Text(total > 0 ? String(format:"%d 次 · %.1f%%", count, share*100) : "0 次 · —")
-                    .monospacedDigit().frame(minWidth: 105, alignment: .trailing)
-            }
+        measuredChannel(label: "官网", count: channels.official, total: total)
+        VStack(alignment: .leading, spacing: 6) {
+            officialHost(source: "website", label: "新官网", count: channels.website,
+                         fraction: channels.withinOfficial(channels.website))
+            officialHost(source: "legacy", label: "旧 .io", count: channels.legacy,
+                         fraction: channels.withinOfficial(channels.legacy))
         }
+        .padding(.leading, 20)
+        measuredChannel(label: "主 README", count: channels.readme, total: total,
+                        destination: DownloadSourceReport.entryURL("readme"))
         unknownChannel(summary: unknownSummary)
         Divider()
         requestHistory(rows: rows, truncated: report.eventsTruncated == true)
+    }
+
+    @ViewBuilder private func measuredChannel(label: String, count: Int, total: Int,
+                                               destination: URL? = nil) -> some View {
+        let share = total > 0 ? Double(count) / Double(total) : 0
+        HStack {
+            if let destination {
+                Link(label,destination:destination).help(destination.absoluteString)
+                    .frame(width:110,alignment:.leading)
+            } else { Text(label).frame(width:110,alignment:.leading) }
+            ProgressView(value:share)
+            Text(total > 0 ? String(format:"%d 次 · %.1f%%",count,share*100) : "0 次 · —")
+                .monospacedDigit().frame(minWidth:105,alignment:.trailing)
+        }
+        if let destination {
+            Link(destination.absoluteString,destination:destination).font(.caption)
+                .padding(.leading,20)
+        }
+    }
+
+    @ViewBuilder private func officialHost(source: String, label: String, count: Int,
+                                            fraction: Double?) -> some View {
+        HStack {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+                .frame(minWidth:60,alignment:.leading)
+            if let entry = DownloadSourceReport.entryURL(source) {
+                Link(entry.absoluteString,destination:entry).font(.caption)
+            }
+            Spacer()
+            Text(fraction.map { String(format:"%d 次 · 占官网 %.1f%%",count,$0*100) }
+                 ?? "\(count) 次 · 占官网 —")
+                .font(.caption.monospacedDigit())
+        }
     }
 
     private func sampleTime(_ date: Date) -> String {
