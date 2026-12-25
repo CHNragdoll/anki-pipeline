@@ -306,30 +306,44 @@ from the Mac Keychain automatically.
    from its artifact/KV, restore the **exact** bytes from the confirmed owner
    backup, verify against its manifest, then resume; never fill a gap with zeros.
 
-### Optional real encrypted App rehearsal **before** merging
+### Real encrypted App rehearsal **before staged publication**
 
-The existing `project-metrics.yml` is registered on default main and has
-`workflow_dispatch`. From a reviewed same-repository draft branch, inspect the
-workflow and head SHA first. With the actual owner login policy verified, set
-the exact approved draft SHA only for this rehearsal (`OWNER_REHEARSAL_APPROVED_SHA`).
-After checking the requested ref and inputs, dispatch only:
+The existing `project-metrics.yml` is registered on main and has
+`workflow_dispatch`. The existing `STAR_ROSTER_PASSPHRASE` is restricted to the
+`github-pages` environment whose branch policy permits **main only**. Do not
+copy/move the secret or widen that branch policy. After passing the approved
+fictional-data identity gate and exact code CI, merge the implementation with
+**legacy publishing still selected** (no stage/private flags, no public retirement).
+The read-only rehearsal intentionally reuses the protected environment on
+main. The rehearsal job allows only `workflow_dispatch` on exact main; its
+individual permissions override the workflow's normal write grants with
+only `contents: read` and `actions: read`. The environment is used only to
+obtain the existing archive credential. No Pages action, publishing permission,
+ID token, KV writer token or git push is present in this rehearsal job.
 
-    gh workflow run project-metrics.yml --repo CHNragdoll/anki-pipeline --ref REVIEWED_BRANCH -f owner_validation_only=true
+After the ordinary main collection finishes, set the exact reviewed merged
+main commit as `OWNER_REHEARSAL_APPROVED_SHA` and confirm the verified auth
+provider variables. Dispatch only:
 
-The ordinary update job must display **skipped**. The rehearsal job has only
-GitHub contents/actions read permissions, no Pages environment or deployment
-token, no KV publisher secret and no push step. It reads a single pinned
-already-public legacy snapshot/history/HTML by SHA (refuses a private-latched
-branch), seals/round-trips three exact members and uploads two 1-day artifacts:
-the encrypted App bundle and its tiny validation pointer. It never writes
-`project-metrics`, merges code, calls the website's download endpoint or uploads
-plaintext. The native integration test consumes the pointer from the second
-artifact without using production UI state. Validate owner ZIP checksum, raw
-history digest, native data/tabs, deny login and offline fallback; remove the
-temporary approval SHA afterwards. If repository settings reject a non-main
-manual dispatch, an environment-only key isn't available, or a runner cannot
-verify the private gate, stop. Do not weaken branch protections, copy personal
-keys to a new environment or dispatch an ordinary production workflow as a
-substitute. A temporary local-only synthetic run is not a real hosted rehearsal.
+    gh workflow run project-metrics.yml --repo CHNragdoll/anki-pipeline --ref main -f owner_validation_only=true
+
+The ordinary update job must display **skipped**. The rehearsal reads only a
+single pinned already-public legacy snapshot/history/HTML by SHA (refuses a
+private-latched branch), seals/round-trips three exact members and uploads
+two 1-day artifacts: the encrypted App bundle and its tiny `validationOnly`
+pointer. That pointer deliberately omits `dashboardURL` and
+`previousArtifactId`: it must not activate the live native app or restore a
+production history checkpoint. It never writes `project-metrics`, calls the
+website download endpoint, deploys Pages, or uploads plaintext. Native QA
+consumes the pointer only in an isolated audit, never production UI state.
+Validate owner ZIP checksum, raw history digest, actual native chart data,
+login denial and offline fallback; remove the temporary approval SHA afterwards.
+
+If the protected environment lacks the existing key or rejects the approved
+main run, or a runner cannot verify the private gate, stop. Do not broaden
+branch policy, create new environments with the secret or substitute an
+ordinary production workflow. Local-only real or synthetic fixtures do not
+prove the hosted rehearsal. Only after the actual native artifact works may
+the owner explicitly enable the separately gated stage dual-write.
 
 Use `python3 -m scripts.owner_dashboard.synthetic --output /private/new-fake-generation` for first sign-in. It only uses fixed year-2000 fictional counters, labels its HTML as a test, and does not accept real input files. Run the default publish validation; use the deliberate publisher apply mode on the separate private namespace only after the empty verified-auth gate is in place.

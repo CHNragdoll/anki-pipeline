@@ -11,12 +11,14 @@ def sha(data): return hashlib.sha256(data).hexdigest()
 def write(path,data):
     with open(path,"xb") as fp:fp.write(data)
 def load(path):return json.loads(Path(path).read_bytes())
-def check_ptr(p):
+def check_ptr(p,allow_validation=False):
     if not isinstance(p,dict) or type(p.get("version"))!=int or p["version"]!=1 or any(type(p.get(k))!=int or p[k]<=0 for k in ["artifactId","runId"]):raise ValueError("invalid retained artifact pointer")
     for k in ("sha256","historySha256"):
         if not isinstance(p.get(k),str) or not re.fullmatch(r'[0-9a-f]{64}',p[k]):raise ValueError("missing artifact checksum")
     if "historyFileSha256" in p and not re.fullmatch(r"[0-9a-f]{64}",str(p["historyFileSha256"])):raise ValueError("invalid history file digest")
     timestamp(p["collectedAt"])
+    if "validationOnly" in p:
+        if not allow_validation or p["validationOnly"] is not True or "dashboardURL" in p or "previousArtifactId" in p:raise ValueError("validation artifact cannot activate production")
     return p
 
 def gpg(source,destination,decrypt=False):
@@ -52,14 +54,19 @@ def build(source,out,compact_out):
         check=Path(t)/"sample-check.json";gpg(compact_out,check,True)
         if small.read_bytes()!=check.read_bytes():raise RuntimeError("per-run sample did not round-trip")
 
-def pointer(render,artifact,artifact_sha,run,previous=None):
+def pointer(render,artifact,artifact_sha,run,previous=None,validation_only=False):
     i={"version":1,"artifactId":int(artifact),"runId":int(run),"sha256":artifact_sha.removeprefix("sha256:"),
        "collectedAt":timestamp(load(render/"snapshot.json")["collected_at"]),"historySha256":sha(packed_json(load(render/"history.json")))}
     i["historyFileSha256"]=sha((render/"history.json").read_bytes())
-    from .cutover import host_url
-    i["dashboardURL"]=host_url(os.environ["OWNER_DASHBOARD_URL"])+"/"
-    check_ptr(i)
-    if previous:i["previousArtifactId"]=check_ptr(previous)["artifactId"]
+    if validation_only:
+        if previous is not None:raise ValueError("rehearsal cannot link a production pointer")
+        i["validationOnly"]=True
+        check_ptr(i,allow_validation=True)
+    else:
+        from .cutover import host_url
+        i["dashboardURL"]=host_url(os.environ["OWNER_DASHBOARD_URL"])+"/"
+        check_ptr(i)
+        if previous:i["previousArtifactId"]=check_ptr(previous)["artifactId"]
     return i
 
 def extract_history(zip_path,expected,destination):
@@ -102,10 +109,10 @@ def restore(expected,dest):
 def main():
     os.umask(0o077);p=argparse.ArgumentParser();sub=p.add_subparsers(dest="command",required=True)
     s=sub.add_parser("build");s.add_argument("render",type=Path);s.add_argument("out",type=Path);s.add_argument("sample",type=Path)
-    s=sub.add_parser("pointer");s.add_argument("render",type=Path);s.add_argument("output",type=Path);s.add_argument("artifact");s.add_argument("digest");s.add_argument("run");s.add_argument("--previous",type=Path)
+    s=sub.add_parser("pointer");s.add_argument("render",type=Path);s.add_argument("output",type=Path);s.add_argument("artifact");s.add_argument("digest");s.add_argument("run");s.add_argument("--previous",type=Path);s.add_argument("--validation-only",action="store_true")
     s=sub.add_parser("restore");s.add_argument("pointer",type=Path);s.add_argument("destination",type=Path)
     a=p.parse_args()
     if a.command=="build":build(a.render,a.out,a.sample)
-    elif a.command=="pointer":write(a.output,packed_json(pointer(a.render,a.artifact,a.digest,a.run,load(a.previous) if a.previous and a.previous.is_file() else None)))
+    elif a.command=="pointer":write(a.output,packed_json(pointer(a.render,a.artifact,a.digest,a.run,load(a.previous) if a.previous and a.previous.is_file() else None,a.validation_only)))
     else:print("Restored:",restore(load(a.pointer),a.destination))
 if __name__=="__main__":main()

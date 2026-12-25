@@ -412,11 +412,12 @@ jobs:
             rm -f "$RUNNER_TEMP/$list.json" "$RUNNER_TEMP/previous-$list.json"
           done
   owner_rehearsal:
-    # This registered workflow may be dispatched on an explicitly approved
-    # same-repository draft branch. Never dispatch on fork or unreviewed refs.
-    if: github.event_name == 'workflow_dispatch' && inputs.owner_validation_only
+    # Reuse the existing main-only protected environment credential. No
+    # repository secret copy, branch-policy change, Pages deploy or write token.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.owner_validation_only
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    environment: github-pages
     permissions:
       contents: read
       actions: read
@@ -432,8 +433,12 @@ jobs:
         env:
           ACCEPTED: ${{ vars.OWNER_WEB_AUTH_VERIFIED }}
           APPROVED_SHA: ${{ vars.OWNER_REHEARSAL_APPROVED_SHA }}
+          REHEARSAL_CURRENT_MODE: ${{ vars.OWNER_DASHBOARD_MODE }}
         run: |
           test "$GITHUB_REPOSITORY" = CHNragdoll/anki-pipeline
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch && test "$GITHUB_REF" = refs/heads/main
+          case "$REHEARSAL_CURRENT_MODE" in ""|legacy) ;; *) echo "Rehearsal is before stage only"; exit 1;; esac
+          [[ "$APPROVED_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$ACCEPTED" = 1 && test "$GITHUB_SHA" = "$APPROVED_SHA"
           python3 -m scripts.owner_dashboard.cutover probe "$OWNER_DASHBOARD_URL"
       - name: Read only the already published artifacts from one pinned revision
@@ -479,7 +484,7 @@ jobs:
           APP_SHA: ${{ steps.sealed.outputs.artifact-digest }}
         run: |
           umask 077
-          python3 -m scripts.owner_dashboard.archive pointer "$RUNNER_TEMP/owner-rehearsal-input" "$RUNNER_TEMP/owner-validation-pointer.json" "$APP_ID" "$APP_SHA" "$GITHUB_RUN_ID"
+          python3 -m scripts.owner_dashboard.archive pointer "$RUNNER_TEMP/owner-rehearsal-input" "$RUNNER_TEMP/owner-validation-pointer.json" "$APP_ID" "$APP_SHA" "$GITHUB_RUN_ID" --validation-only
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: owner-app-rehearsal-pointer-${{ github.run_id }}-${{ github.run_attempt }}

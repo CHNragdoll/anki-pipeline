@@ -42,6 +42,20 @@ class Tests(unittest.TestCase):
         with response,self.assertRaises(ValueError):cutover.checked_denial(provider,path,method,response)
     with patch.dict(os.environ,{"OWNER_ALLOWED_DASHBOARD_HOST":"stats.dad.ac.cn","OWNER_WEB_AUTH_PROVIDER":""}):
         with self.assertRaises(ValueError):cutover.deny_check(url)
+ def test_rehearsal_main_environment_no_write(self):
+    yaml=(Path(__file__).resolve().parents[2]/".github/workflows/project-metrics.yml").read_text()
+    ordinary,job=yaml.split("\n  owner_rehearsal:",1)
+    self.assertIn("!inputs.owner_validation_only",ordinary)
+    self.assertIn("github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.owner_validation_only",job)
+    self.assertIn("environment: github-pages",job)
+    perms=job.split("    permissions:\n",1)[1].split("    env:",1)[0]
+    self.assertEqual([r.strip() for r in perms.splitlines() if r.strip()],["contents: read","actions: read"])
+    for disabled in ("actions/deploy-pages","git push","OWNER_KV_WRITE_TOKEN","id-token: write","pages: write"):
+        self.assertNotIn(disabled,job)
+    self.assertIn('test "$GITHUB_REF" = refs/heads/main',job)
+    self.assertIn('test "$GITHUB_SHA" = "$APPROVED_SHA"',job)
+    self.assertIn('case "$REHEARSAL_CURRENT_MODE" in ""|legacy)',job)
+    self.assertIn("--validation-only",job)
  def test_plain_retirement_requires_migration(self):
     with tempfile.TemporaryDirectory() as t,patch.dict(os.environ,{"RUNNER_TEMP":"","OWNER_ALLOWED_DASHBOARD_HOST":"stats.dad.ac.cn"}):
         os.environ["RUNNER_TEMP"]=t;p=Path(t)/"project-metrics-publish";p.mkdir();subprocess.run(["git","init","-q",str(p)],check=True)
@@ -68,6 +82,12 @@ class Tests(unittest.TestCase):
             with zipfile.ZipFile(z,"w",compression=zipfile.ZIP_STORED) as f:
                 for p in out.iterdir():f.write(p,p.name)
             ptr=archive.pointer(d,"15",archive.sha(z.read_bytes()),"12")
+            trial=archive.pointer(d,"15",archive.sha(z.read_bytes()),"12",validation_only=True)
+            self.assertTrue(trial["validationOnly"]);self.assertNotIn("dashboardURL",trial);self.assertNotIn("previousArtifactId",trial)
+            archive.check_ptr(trial,allow_validation=True)
+            with self.assertRaises(ValueError):archive.check_ptr(trial)
+            with self.assertRaises(ValueError):archive.pointer(d,"15",archive.sha(z.read_bytes()),"12",ptr,validation_only=True)
+
             self.assertEqual(ptr["historyFileSha256"],archive.sha((d/"history.json").read_bytes()))
             self.assertEqual(ptr["dashboardURL"],"https://stats.dad.ac.cn/")
             archive.extract_history(z,ptr,tmp/"restored.json");self.assertEqual(json.loads((tmp/"restored.json").read_text()),s["history"])
