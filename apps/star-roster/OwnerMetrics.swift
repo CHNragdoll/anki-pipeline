@@ -73,6 +73,16 @@ actor OwnerMetricsArchive {
     private var lastAttempt = Date.distantPast
     private var inflight: Task<OwnerMetricsPayload?, Error>?
 
+    #if OWNER_METRICS_REHEARSAL
+    // Compiled only into the separately identified, non-collection QA application.
+    private var rehearsalOnly = false
+    func beginRehearsal(pointer: URL, zip: URL) async throws {
+        let verified = try await Self.audit(pointer: pointer, zip: zip)
+        rehearsalOnly = true
+        last = verified
+    }
+    #endif
+
     nonisolated static func date(_ text: String) -> Date? {
         let format = ISO8601DateFormatter()
         if let date = format.date(from: text) { return date }
@@ -93,6 +103,9 @@ actor OwnerMetricsArchive {
     // All simultaneous native modules share one download/decryption. Re-use the newest
     // verified in-memory payload briefly, but refresh again on the next collection.
     func latest() async throws -> OwnerMetricsPayload? {
+        #if OWNER_METRICS_REHEARSAL
+        if rehearsalOnly { return last }
+        #endif
         if let inflight { return try await inflight.value }
         if Date.now.timeIntervalSince(lastAttempt) < 45 {
             if let last { return last }
@@ -186,6 +199,19 @@ actor OwnerMetricsArchive {
         // Existing authenticated local GitHub CLI. Fixed repository and artifact endpoint, no new credential.
         return try await command(gh, ["api", "--hostname", "github.com",
                             "repos/CHNragdoll/anki-pipeline/actions/artifacts/\(artifact)/zip"], seconds: 70)
+    }
+
+    /// Audit the official workflow rehearsal without installing the new mode or
+    /// updating the real cache, settings, network, or collection state.
+    nonisolated static func audit(pointer: URL, zip: URL) async throws -> OwnerMetricsPayload {
+        guard let pointerSize = try pointer.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              let zipSize = try zip.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              pointerSize > 0, pointerSize <= 32 * 1024, zipSize > 0, zipSize <= limit
+        else { throw OwnerMetricsError.invalidArtifact }
+        let pointerData = try Data(contentsOf: pointer)
+        let descriptor = try JSONDecoder().decode(OwnerMetricsPointer.self, from: pointerData)
+        let boxed = try Data(contentsOf: zip)
+        return try await decode(descriptor, zip: boxed, decrypt: { try await Archive().decryptOwnerBytes($0) })
     }
 
     // Injectable decryption permits an isolated fixture to exercise the identical digest,

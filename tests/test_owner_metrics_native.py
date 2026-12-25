@@ -30,6 +30,10 @@ class OwnerMetricsNativeTests(unittest.TestCase):
         self.assertIn("!OwnerMetricsArchive.required, let html = self.onlineCandidate", files["ProjectDashboard.swift"])
         self.assertIn("URLComponents(string: value)", files["OwnerMetrics.swift"])
         self.assertIn("guard let base = await ProjectMetrics.dashboardURL()", files["ProjectMetrics.swift"])
+        audit = files["OwnerMetrics.swift"].split("nonisolated static func audit(",1)[1].split("nonisolated static func decode(",1)[0]
+        self.assertNotIn("UserDefaults", audit)
+        self.assertNotIn("store(", audit)
+        self.assertIn("no_mode_or_cache_change", files["main.swift"])
 
     @unittest.skipUnless(platform.system() == "Darwin" and shutil.which("swiftc") and shutil.which("gpg"),
                          "macOS native GPG/Swift fixture")
