@@ -130,6 +130,8 @@ test("mocked GitHub OAuth: PKCE, state/issuer, scoped identity, safe return, no 
       jwtCode=opts.body.get("code");
       assert.equal(opts.body.get("redirect_uri"),origin+"/api/interactions/auth/callback");
       assert.match(opts.body.get("code_verifier"),/^[a-zA-Z0-9_-]{43}$/);
+      const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(opts.body.get("code_verifier")));
+      assert.equal(Buffer.from(digest).toString("base64url"),target.searchParams.get("code_challenge"));
       return Response.json({access_token:"test_token_OnlyMockedValue",token_type:"bearer",scope});
     }
     assert.equal(url,"https://api.github.com/user");
@@ -150,9 +152,28 @@ test("mocked GitHub OAuth: PKCE, state/issuer, scoped identity, safe return, no 
   const callback=(state)=>"auth/callback?state="+state+"&code=mockCode1234";
   assert.equal((await route(callback("A".repeat(43)),cookie)).status,403);
   assert.equal(githubCalls,0);
-  let response=await route(callback(state)+"&iss=https%3A%2F%2Fevil.example",cookie);
-  assert.equal(response.status,403);assert.equal(githubCalls,0);
-  response=await route(callback(state)+"&iss=https%3A%2F%2Fgithub.com",cookie);
+  const realIssuer=encodeURIComponent("https://github.com/login/oauth");
+  // The current provider includes the full issuer path. Reject lookalike,
+  // previously guessed base origin, suffix/prefix variants, and duplicates.
+  for(const invalid of [
+    "https://evil.example","https://github.com","https://github.com/login/oauth/",
+    "https://github.com/login/oauth/evil","https://github.com.evil.example/login/oauth"
+  ]) {
+    const response=await route(callback(state)+"&iss="+encodeURIComponent(invalid),cookie);
+    assert.equal(response.status,403);assert.equal(githubCalls,0);
+  }
+  for(const suffix of [
+    "&iss="+realIssuer+"&iss="+realIssuer,
+    "&iss="+realIssuer+"&code=mockDuplicate",
+    "&iss="+realIssuer+"&state="+state
+  ]) {
+    assert.equal((await route(callback(state)+suffix,cookie)).status,403);
+    assert.equal(githubCalls,0);
+  }
+  assert.equal((await route(callback(state)+"&iss="+realIssuer,"")).status,403);
+  assert.equal(githubCalls,0);
+  // Exact observed callback shape must be accepted with a valid state cookie.
+  let response=await route(callback(state)+"&iss="+realIssuer,cookie);
   assert.equal(response.status,303);assert.equal(response.headers.get("Location"),"/resources/math1.questions/#comments");
   assert.equal(jwtCode,"mockCode1234");assert.equal(githubCalls,2);
   const sessionCookie=response.headers.getSetCookie().find(c=>c.startsWith("__Host-anki_interactions=")).split(";")[0];
