@@ -94,7 +94,7 @@ test('test identity only when explicitly enabled on loopback; authenticated comm
   assert.ok(calls.every(c=>c[0].hostname==='127.0.0.1'))
 })
 
-test('confirmed successful like bursts only on the clicked heart; subsequent operations cancel old motion',async t=>{
+test('instant optimistic like burst only animates the clicked heart; acknowledgements never replay it and failure rolls back',async t=>{
   const animations=[],state={n:9,liked:false}
   let complete,mode='normal'
   const {d,calls}=setup(t,toolbar()+toolbar(),(u,o,b)=>{
@@ -110,11 +110,16 @@ test('confirmed successful like bursts only on the clicked heart; subsequent ope
   await flush()
   const buttons=Array.from(d.querySelectorAll('[data-ri-like]')),button=buttons[0]
   assert.equal(animations.length,0)
-  button.click();button.click();await flush()
+  button.click();button.click();buttons[1].click();await flush()
   assert.equal(calls.filter(c=>c[1].method==='PUT').length,1)
-  assert.equal(animations.length,0,'No optimistic animation while awaiting the server')
-  assert.equal(d.querySelector('.ri-burst'),null)
+  assert.equal(animations.length,10,'Feedback begins before acknowledgement')
+  assert.equal(button.textContent,'♥ 9')
+  assert.equal(buttons[1].textContent,'♥ 9')
+  assert.equal(button.getAttribute('aria-busy'),'true')
+  assert.ok(button.disabled)
+  assert.ok(button.querySelector('.ri-burst'))
   complete();await flush()
+  assert.equal(animations.length,10,'Acknowledgement does not replay the burst')
   assert.equal(button.textContent,'♥ 10')
   assert.equal(buttons[1].textContent,'♥ 10')
   const burst=button.querySelector('.ri-burst'),particles=Array.from(burst.querySelectorAll('.ri-particle'))
@@ -140,21 +145,28 @@ test('confirmed successful like bursts only on the clicked heart; subsequent ope
   // Clicking a different toolbar for the same slot stops the first burst immediately.
   buttons[1].click();assert.equal(button.querySelector('.ri-burst'),null)
   assert.ok(animations.slice(0,10).every(a=>a.cancelled))
+  assert.equal(animations.length,12);assert.equal(buttons[1].textContent,'♡ 10')
   await flush();complete();await flush()
   assert.equal(animations.length,12)
   assert.equal(animations[10].element,buttons[1].querySelector('.ri-like-heart'))
   assert.equal(animations[10].timing.duration,190)
   assert.equal(d.querySelector('.ri-burst'),null)
   assert.equal(button.textContent,'♡ 9')
-  // An idempotent/unchanged acknowledgement never replays a successful animation.
-  mode='unchanged';button.click();await flush();complete();await flush()
-  assert.equal(animations.length,12);assert.equal(button.textContent,'♡ 9')
-  mode='fail';button.click();await flush();complete();await flush()
-  assert.equal(animations.length,12);assert.equal(button.textContent,'♡ 9')
+  // A contradictory acknowledgement restores confirmed state and stops the initial animation.
+  mode='unchanged';button.click();assert.equal(animations.length,22);assert.equal(button.textContent,'♥ 9')
+  await flush();complete();await flush()
+  assert.equal(animations.length,22);assert.equal(button.textContent,'♡ 9')
+  assert.equal(button.querySelector('.ri-burst'),null);assert.ok(animations.slice(12,22).every(a=>a.cancelled))
+  mode='fail';button.click();assert.equal(animations.length,32);assert.equal(button.textContent,'♥ 9')
+  await flush();complete();await flush()
+  assert.equal(animations.length,32);assert.equal(button.textContent,'♡ 9')
+  assert.equal(button.querySelector('.ri-burst'),null);assert.ok(animations.slice(22).every(a=>a.cancelled))
   assert.ok(button.disabled);assert.match(button.parentElement.textContent,/暂不可用/)
+  button.parentElement.querySelector('.ri-error').click();await flush()
+  assert.equal(button.disabled,false);assert.equal(button.textContent,'♡ 9');assert.equal(animations.length,32)
 })
 
-test('burst cleans itself and navigation while awaiting the server never creates a success effect',async t=>{
+test('burst cleans itself and navigation while awaiting the server cancels it without any replay',async t=>{
   const animations=[],state={liked:false,n:0}
   let complete
   const {d,w}=setup(t,toolbar(),(u,o,b)=>{
@@ -168,19 +180,22 @@ test('burst cleans itself and navigation while awaiting the server never creates
   assert.equal(button.querySelector('.ri-burst'),null)
   button.click();await flush();complete();await flush()
   const before=animations.length
-  button.click();await flush()
+  button.click();await flush();assert.equal(animations.length,before+10)
   w.dispatchEvent(new w.Event('pagehide'));complete();await flush()
-  assert.equal(animations.length,before)
+  assert.equal(animations.length,before+10)
+  assert.ok(animations.slice(before).every(a=>a.cancelled))
   assert.equal(button.querySelector('.ri-burst'),null)
 })
 
-test('reduced motion updates confirmed state and count without animating either',async t=>{
+test('reduced motion updates the intent immediately, keeps the confirmed count, and never animates',async t=>{
   const animations=[]
   const {d}=setup(t,toolbar(),(u,o,b)=>o.method==='PUT'?result(b.liked?1:0,b.liked):{items:{[slot]:result()}},
     'http://127.0.0.1:8731/resources/math1.questions/',{animations,reduced:true})
   await flush();const b=d.querySelector('[data-ri-like]')
-  b.click();await flush();assert.equal(b.textContent,'♥ 1');assert.equal(b.getAttribute('aria-pressed'),'true')
-  b.click();await flush();assert.equal(b.textContent,'♡ 0');assert.deepEqual(animations,[])
+  b.click();assert.equal(b.textContent,'♥ 0');assert.equal(b.getAttribute('aria-busy'),'true')
+  await flush();assert.equal(b.textContent,'♥ 1');assert.equal(b.getAttribute('aria-pressed'),'true')
+  b.click();assert.equal(b.textContent,'♡ 1')
+  await flush();assert.equal(b.textContent,'♡ 0');assert.deepEqual(animations,[])
 })
 
 test('only verified numeric GitHub identity supplies remote avatar; link and avatar host are fixed, error falls back without losing the comment',async t=>{
@@ -256,4 +271,65 @@ test('comment count uses a dash, not a false zero, during an unavailable summary
   await flush();const thread=d.querySelector('[data-ri-thread]')
   assert.equal(thread.querySelector('.ri-thread-count').textContent,'—')
   assert.match(thread.getAttribute('aria-label'),/数量暂不可用/)
+})
+
+test('slow network: click animates instantly while the confirmed count waits for a one-second response',async t=>{
+  const animations=[];let complete
+  const {d,calls}=setup(t,toolbar(),(u,o,b)=>{
+    if(o.method==='PUT')return new Promise(resolve=>{complete=()=>resolve(result(10,b.liked))})
+    return {items:{[slot]:result(9)}}
+  },'http://127.0.0.1:8731/resources/math1.questions/',{animations})
+  await flush();const b=d.querySelector('[data-ri-like]')
+  const start=performance.now()
+  b.click()
+  const immediate={ms:performance.now()-start,heart:b.querySelector('.ri-like-heart').textContent,count:b.querySelector('.ri-like-count').textContent,animations:animations.length,busy:b.getAttribute('aria-busy')}
+  b.click()
+  await new Promise(r=>setTimeout(r,1000))
+  const pending={count:b.querySelector('.ri-like-count').textContent,animations:animations.length,disabled:b.disabled}
+  complete();await flush()
+  const confirmed={count:b.querySelector('.ri-like-count').textContent,heart:b.querySelector('.ri-like-heart').textContent,animations:animations.length,busy:b.getAttribute('aria-busy')}
+  assert.ok(immediate.ms<100,'Local feedback should not wait for the HTTP response')
+  assert.equal(immediate.heart,'♥');assert.equal(immediate.count,'9')
+  assert.ok(immediate.animations>=9,'Heart and particle animations must begin synchronously')
+  assert.equal(immediate.busy,'true')
+  assert.equal(pending.count,'9');assert.ok(pending.disabled)
+  assert.equal(calls.filter(c=>c[1].method==='PUT').length,1)
+  assert.equal(confirmed.count,'10');assert.equal(confirmed.heart,'♥')
+  assert.equal(confirmed.animations,immediate.animations,'Server acknowledgement must not replay the effect')
+  assert.notEqual(confirmed.busy,'true')
+})
+
+
+test('a stale summary started mid-mutation cannot undo the later confirmed like',async t=>{
+  let read=0,resolveOld,resolvePut
+  const animations=[]
+  const {w,d}=setup(t,toolbar(),(u,o,b)=>{
+    if(o.method==='PUT')return new Promise(r=>{resolvePut=()=>r(result(10,b.liked))})
+    if(++read===1)return {items:{[slot]:result(9)}}
+    return new Promise(r=>{resolveOld=()=>r({items:{[slot]:result(9)}})})
+  },'http://127.0.0.1:8731/resources/math1.questions/',{animations})
+  await flush();const b=d.querySelector('[data-ri-like]')
+  b.click();await flush()
+  const refresh=w.ResourceInteractions.refresh(slot);await flush()
+  resolvePut();await flush();assert.equal(b.textContent,'♥ 10')
+  resolveOld();await refresh;assert.equal(b.textContent,'♥ 10')
+  assert.equal(animations.length,10);assert.equal(b.disabled,false)
+})
+
+test('voter-cookie renewal retries the same intent without replaying the visual feedback',async t=>{
+  let writes=0,reads=0,complete
+  const animations=[]
+  const {d}=setup(t,toolbar(),(u,o,b)=>{
+    if(o.method==='PUT'){
+      if(++writes===1)return {error:'voter_required'}
+      return new Promise(r=>{complete=()=>r(result(10,b.liked))})
+    }
+    reads++;return {items:{[slot]:result(9)}}
+  },'http://127.0.0.1:8731/resources/math1.questions/',{animations})
+  await flush();const b=d.querySelector('[data-ri-like]')
+  b.click();assert.equal(b.textContent,'♥ 9');assert.equal(animations.length,10)
+  await flush()
+  assert.equal(reads,2);assert.equal(writes,2);assert.equal(b.textContent,'♥ 9')
+  complete();await flush()
+  assert.equal(b.textContent,'♥ 10');assert.equal(animations.length,10)
 })
