@@ -358,6 +358,9 @@ function refresh() {
     if (row.parent) count.prepend('整包 · ')
     library.metadata(row,title)
     title.append(count)
+    const interactions = document.createElement('span')
+    interactions.dataset.interactionSlot = row.parent || row.id
+    title.append(interactions)
     title.append(library.favorite(row,()=>{if(filters.shelf.value==='saved')refresh()}))
     const a = link(row.parent ? '下载整包 ZIP' : '下载 '+row.url.split('.').pop().toUpperCase(),row.url)
     a.dataset.downloadSlot = row.parent || row.id
@@ -403,6 +406,7 @@ function refresh() {
       list.append(section)
     }
   }
+  document.dispatchEvent(new Event('library:interactions'))
 }
 filter.oninput = refresh
 return () => {
