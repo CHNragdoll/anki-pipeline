@@ -518,9 +518,6 @@ def featured_cards(prefix, cards):
         action = '查看下载' if cover else '试学与下载'
         links.append(f'<a href="{prefix}{escape(route)}"{css}><span><small>{escape(category)}</small>'
                      f'<b>{escape(title)}</b>{escape(caption)}<i>{action} →</i></span>{image}</a>')
-        if route.startswith("resources/"):
-            slot = escape(route.strip("/").split("/")[1])
-            links[-1] = f'<article class="ri-feature">{links[-1]}<span data-interaction-slot="{slot}"></span></article>'
     return '<div class="features">' + "".join(links) + '</div>'
 
 

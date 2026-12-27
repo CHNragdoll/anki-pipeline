@@ -8,7 +8,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
 (async()=>{
   const temp=await fs.mkdtemp(path.join(os.tmpdir(),'anki-interaction-e2e-'));
   const evidence=process.env.INTERACTION_EVIDENCE_DIR?path.resolve(process.env.INTERACTION_EVIDENCE_DIR):null;
-  const checks=[],screens=[],external=[],errors=[],mutations=[],tracked=[],buttonContrast=[],likeMotion={};
+  const checks=[],screens=[],external=[],errors=[],mutations=[],tracked=[],buttonContrast=[],likeMotion={},featuredLayouts=[];
   const math='math1.questions',zip='annual2027.core',member=zip+'-01';
   let browser,preview;
   const pass=name=>{checks.push(name);console.log('PASS '+name)};
@@ -121,8 +121,35 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
     await phone.reload();await phone.locator('.ri-list-note').filter({hasText:'还没有留言'}).waitFor();assert.equal(await phone.locator('[data-ri-comment-id]').count(),0);
     await page.getByRole('button',{name:'恢复显示',exact:true}).click();await waitText(page,'.ri-comment-text',sample);
     await phone.reload();await waitText(phone,'.ri-comment-text',sample);pass('维护者可隐藏及恢复，另一读者真实刷新后同步');
-    const featured='redbook2027.anki';await page.goto(origin+'/');await waitLike(page,featured,'♡ 0');await like(page,featured).click();await waitLike(page,featured,'♥ 1');
-    await page.goto(detail(featured));await waitLike(page,featured,'♥ 1');pass('首页真实精选卡与该资料详情共享同一累计点赞');
+    // Featured recommendations are navigation cards, not individual download controls.
+    const featured='redbook2027.anki', featuredDestinations=['/catalog/annual2027/','/catalog/notes/','/catalog/translation/','/resources/'+featured+'/'];
+    async function verifyFeatured(p){
+      const cards=p.locator('.features > a');
+      assert.equal(await cards.count(),4,'Four direct-link cards, no extra wrapper');
+      assert.equal(await p.locator('.features > *').count(),4);
+      assert.equal(await p.locator('.features :is([data-interaction-slot],[data-ri-like],[data-ri-thread],.ri-toolbar,.ri-feature)').count(),0);
+      const metrics=await cards.evaluateAll(links=>links.map(a=>{
+        const r=a.getBoundingClientRect();return {href:new URL(a.href).pathname,width:r.width,height:r.height,top:r.top};
+      }));
+      assert.deepEqual(metrics.map(x=>x.href),featuredDestinations,'Original four featured destinations, in original order');
+      assert.ok(metrics.every(x=>x.width>100&&x.height>80&&Math.abs(x.width-metrics[0].width)<=1));
+      if(p.viewportSize().width>1190){
+        assert.ok(metrics.every(x=>Math.abs(x.top-metrics[0].top)<=1 && Math.abs(x.height-metrics[0].height)<=1),'Four desktop cards in one row at equal height');
+      }else assert.ok(metrics.every((x,i)=>!i || x.top>metrics[i-1].top),'Phone shows four stacked cards');
+      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      featuredLayouts.push({path:new URL(p.url()).pathname,viewport:p.viewportSize(),cards:metrics});
+    }
+    await page.goto(origin+'/');await verifyFeatured(page);
+    await shot(page,'desktop-home-featured.png',page.locator('#picks'));
+    await phone.goto(origin+'/');await verifyFeatured(phone);
+    await shot(phone,'mobile-home-featured.png',phone.locator('#picks'),true);
+    await page.goto(origin+'/catalog/featured/');await verifyFeatured(page);
+    await shot(page,'desktop-featured-page.png',page.locator('.features'));
+    // Follow the original fourth card by actual button click; verify interactions remain on the resource block.
+    await Promise.all([page.waitForURL(detail(featured)),page.locator('.features > a').last().click()]);
+    await waitLike(page,featured,'♡ 0');await like(page,featured).click();await waitLike(page,featured,'♥ 1');await page.reload();await waitLike(page,featured,'♥ 1');
+    await page.goto(origin+'/');await verifyFeatured(page);
+    pass('首页与精选专页四卡原样等高、移动端纵排、无互动且链接正常；红宝书实际资料块点赞仍有效');
     const offline=await context(),fall=await offline.newPage();await fall.route('**/api/interactions/**',r=>r.abort());
     await fall.goto(detail(math));await fall.getByRole('button',{name:/互动暂不可用/}).first().waitFor();assert.equal(await fall.locator('a[href*="/releases/download/"]').first().getAttribute('href'),direct);
     const noop=await context({javaScriptEnabled:false}),raw=await noop.newPage();await raw.goto(detail(math));assert.equal(await raw.locator('a[href*="/releases/download/"]').first().getAttribute('href'),direct);
@@ -133,7 +160,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
     assert.equal(preview.origin,origin);pass('重新启动同一本地 D1 后点赞和讨论保留');
     assert.deepEqual(oldBlocked.concat(preview.blocked),[]);assert.deepEqual(tracked,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
     pass('真实浏览器零外链请求、零线上下载计数请求、Worker 零外部 fetch、零未捕获页面异常');
-    const summary={time:new Date().toISOString(),checks,screens,buttonContrast,likeMotion,mutations,remoteRequests:external,trackingRequests:tracked,pageErrors:errors,
+    const summary={time:new Date().toISOString(),checks,screens,buttonContrast,likeMotion,featuredLayouts,mutations,remoteRequests:external,trackingRequests:tracked,pageErrors:errors,
       environment:'loopback + generated official pages + actual Worker + Miniflare D1 + isolated synthetic test roles; no real GitHub OAuth or production deployment'};
     if(evidence)await fs.writeFile(path.join(evidence,'e2e.json'),JSON.stringify(summary,null,2)+'\n');
     console.log(JSON.stringify(summary));

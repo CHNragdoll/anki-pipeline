@@ -10,9 +10,6 @@
 .ri-toolbar .ri-error{font-size:.78rem;text-decoration:underline}
 .ri-toolbar .ri-error[hidden]{display:none!important}
 .ri-toolbar :focus-visible,.ri-panel :focus-visible{outline:2px solid var(--blue,#245bd7);outline-offset:2px}
-.ri-feature{min-width:0;display:flex;flex-direction:column}
-.ri-feature>a:first-child{flex:1}
-.ri-feature>.ri-toolbar{align-self:flex-start}
 .ri-panel,.ri-panel *{box-sizing:border-box}
 .ri-panel{border:1px solid var(--line,#d8e1ea);border-radius:12px;margin:18px 0;min-width:0;padding:12px 16px;background:var(--paper,transparent);scroll-margin-block-start:85px;color:var(--ink,#19283b)}
 .ri-panel>summary{font-weight:700;cursor:pointer;padding:4px 0}

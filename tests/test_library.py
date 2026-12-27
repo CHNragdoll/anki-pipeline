@@ -45,6 +45,13 @@ class LibraryTest(unittest.TestCase):
                 cards = (output / page).read_text().split('<div class="features">')[1].split("</div>")[0]
                 self.assertEqual(cards.count("<a href="), limit)
                 self.assertEqual("政治原卡" in cards, limit == 5)
+                # Featured recommendations are navigational cards, not resource rows.
+                # Preserve the original direct grid children and leave the download/interaction controls on the destination.
+                self.assertNotIn("data-interaction-slot", cards)
+                self.assertNotIn("data-ri-like", cards)
+                self.assertNotIn("data-ri-thread", cards)
+                self.assertNotIn("<article", cards)
+                self.assertIn(f'href="{ "./" if limit == 4 else "../../" }resources/redbook2027.anki/"', cards)
 
             for route in ("index.html", "math/index.html", "catalog/annual2027/index.html",
                           "resources/redbook2027.anki/index.html"):
