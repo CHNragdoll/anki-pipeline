@@ -60,7 +60,7 @@
       like.setAttribute('aria-label',(legacy?'前往新官网点赞':item?.liked?'撤销点赞':'点赞')+'，'+(item?n+' 个赞':'数量暂不可用'))
       like.setAttribute('aria-pressed', String(!!item?.liked))
       if (!legacy) like.disabled=!item || waiting || state==='failed'
-      thread.textContent='评论 '+nc
+      thread.querySelector('.ri-thread-count').textContent=nc
       thread.setAttribute('aria-label','查看这份资料的评论，'+(item?nc+' 条':'数量暂不可用'))
       error.textContent=state==='failed'?'互动暂不可用 · 重试':''
       error.hidden=state!=='failed'
@@ -213,14 +213,19 @@
     else {like.type='button';like.onclick=()=>toggle(id,like);like.title='喜欢这份资料；再次点击可撤销'}
     const thread=el('a',null,'ri-thread')
     thread.dataset.riThread=''
+    thread.title='查看这份资料的评论'
+    const ns='http://www.w3.org/2000/svg',bubble=document.createElementNS(ns,'svg'),outline=document.createElementNS(ns,'path')
+    bubble.setAttribute('viewBox','0 0 24 24');bubble.setAttribute('class','ri-thread-icon');bubble.setAttribute('aria-hidden','true');bubble.setAttribute('focusable','false')
+    outline.setAttribute('d','M21 11.5a8.5 8.5 0 0 1-8.5 8.5H5l1.8-4.2A8.5 8.5 0 1 1 21 11.5Z')
+    bubble.append(outline)
+    const total=el('span','—','ri-thread-count');total.setAttribute('aria-hidden','true')
+    thread.append(bubble,' ',total)
     const panel=document.getElementById('resource-comments')
     const onThread=panel?.dataset.slot===id
     thread.href=onThread?'#resource-comments':(legacy?(local?location.origin:'https://chnragdoll.github.io')+'/anki-pipeline/resources/'+encodeURIComponent(id)+'/#resource-comments':detailUrl(id))
-    if(onThread) thread.onclick=()=>{panel.open=true}
     const retry=el('button',null,'ri-error')
     retry.type='button';retry.onclick=()=>refresh(id)
-    const dot=el('span','·','ri-sep');dot.setAttribute('aria-hidden','true')
-    box.replaceChildren(like,dot,thread,retry)
+    box.replaceChildren(like,thread,retry)
     paint(id)
   }
   let queued=false

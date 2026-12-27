@@ -8,7 +8,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
 (async()=>{
   const temp=await fs.mkdtemp(path.join(os.tmpdir(),'anki-interaction-e2e-'));
   const evidence=process.env.INTERACTION_EVIDENCE_DIR?path.resolve(process.env.INTERACTION_EVIDENCE_DIR):null;
-  const checks=[],screens=[],external=[],errors=[],mutations=[],tracked=[],buttonContrast=[],likeMotion={},featuredLayouts=[],commentLayout=[];
+  const checks=[],screens=[],external=[],errors=[],mutations=[],tracked=[],buttonContrast=[],likeMotion={},featuredLayouts=[],commentLayout=[],toolbarLayout=[];
   const math='math1.questions',zip='annual2027.core',member=zip+'-01';
   let browser,preview;
   const pass=name=>{checks.push(name);console.log('PASS '+name)};
@@ -54,9 +54,37 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
     for(const p of [page,phone])p.setDefaultTimeout(7500);
     const box=(p,id)=>p.locator('[data-interaction-slot="'+id+'"]').first();
     const like=(p,id)=>box(p,id).locator('[data-ri-like]');
+    const thread=(p,id)=>box(p,id).locator('[data-ri-thread]');
+    async function verifyToolbar(p,id,expected,theme='light'){
+      await waitText(p,'[data-interaction-slot="'+id+'"] .ri-thread-count',expected);
+      const bar=box(p,id);
+      const metrics=await bar.evaluate(el=>{
+        const like=el.querySelector('[data-ri-like]'),thread=el.querySelector('[data-ri-thread]'),icon=thread.querySelector('.ri-thread-icon'),count=thread.querySelector('.ri-thread-count');
+        const rect=x=>{const r=x.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,cy:r.y+r.height/2}};
+        return {dots:el.querySelectorAll('.ri-sep').length,text:thread.textContent.trim(),label:thread.getAttribute('aria-label'),
+          iconTag:icon.tagName.toLowerCase(),iconHidden:icon.getAttribute('aria-hidden'),fill:getComputedStyle(icon).fill,stroke:getComputedStyle(icon).stroke,
+          heart:rect(like.querySelector('.ri-like-heart')),likeCount:rect(like.querySelector('.ri-like-count')),
+          bubble:rect(icon),bubbleCount:rect(count),like:rect(like),thread:rect(thread)};
+      });
+      assert.equal(metrics.dots,0);assert.equal(metrics.text,expected);
+      assert.match(metrics.label,new RegExp(expected==='—'?'数量暂不可用':'查看这份资料的评论，'+expected+' 条'));
+      assert.equal(metrics.iconTag,'svg');assert.equal(metrics.iconHidden,'true');assert.equal(metrics.fill,'none');assert.notEqual(metrics.stroke,'none');
+      assert.ok(metrics.bubble.w>=12&&metrics.bubble.h>=12&&metrics.thread.h>=30&&metrics.like.h>=30);
+      assert.ok(Math.abs(metrics.bubble.cy-metrics.bubbleCount.cy)<=3 && Math.abs(metrics.heart.cy-metrics.bubble.cy)<=3,'Consistent alignment across compact toolbar');
+      toolbarLayout.push({id,theme,viewport:p.viewportSize(),metrics});
+    }
+
     const waitText=(p,selector,expected)=>p.waitForFunction(([sel,str])=>Array.from(document.querySelectorAll(sel)).some(e=>e.textContent.trim()===str),[selector,expected]);
     async function waitLike(p,id,n){try{await waitText(p,'[data-interaction-slot="'+id+'"] [data-ri-like]',n)}catch(e){console.error('Expected',id,n,'in',p.url(),'control:',await like(p,id).allTextContents(),'requests blocked',external,'JS errors',errors,'body:',(await p.locator('body').innerText()).slice(0,1200));throw e}}
     const detail=(id,legacy=false)=>origin+(legacy?'/anki-pipeline':'')+'/resources/'+id+'/';
+    async function verifyDiscussionVisible(p){
+      const panel=p.locator('#resource-comments');
+      assert.equal(await panel.evaluate(el=>el.tagName),'SECTION');
+      assert.equal(await panel.locator(':scope > summary,.ri-chevron').count(),0,'Discussion itself must not offer folding');
+      assert.ok(await panel.evaluate(e=>getComputedStyle(e).display!=='none' && !e.hidden));
+      return panel;
+    }
+
     const submit=async(p,body)=>{await p.locator('.ri-compose [name="body"]').first().fill(body);await p.locator('.ri-compose [data-ri-submit]').first().click();await waitText(p,'.ri-comment-text',body)};
     async function identify(p,id){await p.locator('.ri-local > summary').click();await p.locator('[data-ri-local-identity="'+id+'"]').click();await p.waitForFunction(id=>document.querySelector('.ri-identity')?.textContent.includes('local-'+id),id)}
     async function shot(p,file,focus,crop=false){
@@ -84,6 +112,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
     if(process.env.PREVIEW_DEBUG)page.on('response',async r=>{if(r.url().includes('/api/interactions/')||r.status()>=400)console.log(r.status(),r.url(),(await r.text().catch(()=>'' )).slice(0,200))});
     await page.bringToFront();await page.goto(detail(math));await waitLike(page,math,'♡ 0');
     assert.equal(await page.evaluate(()=>document.visibilityState),'visible');
+    await verifyToolbar(page,math,'0');
     const direct=await page.locator('a[href*="/releases/download/"]').first().getAttribute('href');assert.match(direct,/^https:\/\/github\.com\/CHNragdoll\/anki-pipeline\/releases\/download\/math-exams\/.*\.pdf$/i);
     const oldCount=await page.locator('[data-download-count]').first().textContent();
     assert.deepEqual(await page.evaluate(()=>window.__observedInteractionMotion),[],'No motion for first paint');
@@ -148,13 +177,17 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
     assert.equal(likeMotion.off.filter(x=>x.part.includes('ri-particle')).length,0,'Undo has no celebratory particles');
     assert.ok(likeMotion.off.some(x=>x.part.includes('ri-like-heart') && x.pressed==='false'));
     assert.ok(likeMotion.off.every(x=>x.durationMs<=Math.max(...likeMotion.on.map(y=>y.durationMs))),'Undo should remain subtle');
+    await thread(page,math).click();await page.waitForURL(detail(math)+'#resource-comments');
+    await verifyDiscussionVisible(page);
     await phone.bringToFront();await phone.emulateMedia({reducedMotion:'reduce'});await phone.goto(detail(math));await waitLike(phone,math,'♡ 0');
     await like(phone,math).click();await waitLike(phone,math,'♥ 1');await like(phone,math).click();await waitLike(phone,math,'♡ 0');
     likeMotion.reduced=await phone.evaluate(()=>window.__observedInteractionMotion);assert.deepEqual(likeMotion.reduced,[]);assert.equal(await phone.locator('.ri-burst').count(),0);
     await phone.emulateMedia({reducedMotion:'no-preference'});
     await page.bringToFront();await page.goto(origin+'/math/');await waitLike(page,math,'♡ 0');
     await page.goto(detail(math));await waitLike(page,math,'♡ 0');pass('数学一详情、科目资料目录和传统下载表共享点赞，可撤销；刷新和下载指标不受影响');
-    await page.goto(detail(member)+'#resource-comments');await waitLike(page,zip,'♡ 0');
+    await page.goto(detail(member));await waitLike(page,zip,'♡ 0');await verifyToolbar(page,zip,'0');
+    await verifyDiscussionVisible(page);
+    await thread(page,zip).click();await page.waitForURL(detail(member)+'#resource-comments');await verifyDiscussionVisible(page);
     assert.equal(await page.locator('#resource-comments').getAttribute('data-slot'),zip);
     await like(page,zip).click();await waitLike(page,zip,'♥ 1');
     await identify(page,'reader1');assert.match(await page.locator('.ri-identity').textContent(),/本地测试身份/);assert.match(await page.locator('.ri-identity').textContent(),/local-reader1/);
@@ -163,7 +196,13 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
     await page.locator('.ri-compose [name="year"]').first().fill('2027');
     await page.locator('.ri-compose [name="question"]').first().fill('数学一第 17 题');
     await submit(page,sample);
-    await page.goto(detail(zip)+'#resource-comments');await waitLike(page,zip,'♥ 1');await waitText(page,'.ri-comment-text',sample);
+    await page.goto(detail(zip));await waitLike(page,zip,'♥ 1');const defaultDiscussion=await verifyDiscussionVisible(page);
+    await defaultDiscussion.scrollIntoViewIfNeeded();await waitText(page,'.ri-comment-text',sample);
+    assert.equal(new URL(page.url()).hash,'','Reading default-open comments needs no click or hash');await verifyToolbar(page,zip,'1');
+    await shot(page,'desktop-toolbar-comment.png',box(page,zip),true);
+    await page.evaluate(()=>{document.documentElement.dataset.theme='dark'});
+    await verifyToolbar(page,zip,'1','dark');await shot(page,'desktop-toolbar-comment-dark.png',box(page,zip),true);
+    await page.evaluate(()=>{document.documentElement.dataset.theme='light'});
     const commentId=await page.locator('[data-ri-comment-id]').first().getAttribute('data-ri-comment-id');assert.ok(commentId);
     const commentCard=page.locator('[data-ri-comment-id]').first();
     assert.match(await commentCard.textContent(),/留言时版本：.*\.zip/i);
@@ -202,7 +241,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
     await page.evaluate(()=>{document.documentElement.dataset.theme='light'});
     await shot(page,'desktop-zip-thread.png',page.locator('#resource-comments'),true);pass('ZIP 成员与父包共用点赞及留言；留言保存真实 ZIP 版本');
     await phone.goto(detail(math));await waitLike(phone,math,'♡ 0');await shot(phone,'mobile-math-controls.png',box(phone,math));
-    await phone.goto(detail(zip)+'#resource-comments');await waitLike(phone,zip,'♡ 1');await waitText(phone,'.ri-comment-text',sample);
+    await phone.goto(detail(zip)+'#resource-comments');await waitLike(phone,zip,'♡ 1');await waitText(phone,'.ri-comment-text',sample);await verifyToolbar(phone,zip,'1');await shot(phone,'mobile-toolbar-comment.png',box(phone,zip),true);
     assert.equal(await phone.getByRole('button',{name:'编辑',exact:true}).count(),0);
     await identify(phone,'reader2');assert.equal(await phone.getByRole('button',{name:'编辑',exact:true}).count(),0);
     await phone.getByRole('button',{name:'回复',exact:true}).click();
@@ -216,7 +255,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
     await shot(phone,'mobile-zip-reply-dark.png',phone.locator('.ri-comment-text').filter({hasText:reply}));
     await phone.evaluate(()=>{document.documentElement.dataset.theme='light'});
     assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));pass('手机访客可读、模拟其他读者可回复但不能编辑原文，390px 无横向溢出');
-    await page.goto(detail(zip,true)+'#resource-comments');await waitText(page,'.ri-comment-text',sample);
+    await page.goto(detail(zip,true)+'#resource-comments');await waitText(page,'.ri-comment-text',sample);await verifyToolbar(page,zip,'2');
     const legacyLike=like(page,zip);assert.equal(await legacyLike.evaluate(n=>n.tagName),'A');
     assert.equal(await legacyLike.getAttribute('href'),detail(zip)+'#resource-comments');assert.equal(await page.locator('.ri-compose').count(),0);pass('旧官网路径可读共享留言；点赞和写入指向新官网对应资源');
     await page.goto(detail(zip)+'#resource-comments');await identify(page,'owner');assert.match(await page.locator('.ri-identity').textContent(),/本地测试身份/);assert.match(await page.locator('.ri-identity').textContent(),/local-owner/);assert.match(await page.locator('.ri-identity').textContent(),/维护者|管理员/);
@@ -269,6 +308,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
     pass('首页与精选专页四卡原样等高、移动端纵排、无互动且链接正常；红宝书实际资料块点赞仍有效');
     const offline=await context(),fall=await offline.newPage();await fall.route('**/api/interactions/**',r=>r.abort());
     await fall.goto(detail(math));await fall.getByRole('button',{name:/互动暂不可用/}).first().waitFor();assert.equal(await fall.locator('a[href*="/releases/download/"]').first().getAttribute('href'),direct);
+    await verifyToolbar(fall,math,'—');
     const noop=await context({javaScriptEnabled:false}),raw=await noop.newPage();await raw.goto(detail(math));assert.equal(await raw.locator('a[href*="/releases/download/"]').first().getAttribute('href'),direct);
     pass('互动 API 故障和禁用 JavaScript 时真实 Release 直链仍保留，没有实际发起下载');
     const oldBlocked=preview.blocked.slice();await preview.close();preview=null;
@@ -277,7 +317,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
     assert.equal(preview.origin,origin);pass('重新启动同一本地 D1 后点赞和讨论保留');
     assert.deepEqual(oldBlocked.concat(preview.blocked),[]);assert.deepEqual(tracked,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
     pass('真实浏览器零外链请求、零线上下载计数请求、Worker 零外部 fetch、零未捕获页面异常');
-    const summary={time:new Date().toISOString(),checks,screens,buttonContrast,likeMotion,featuredLayouts,commentLayout,mutations,remoteRequests:external,trackingRequests:tracked,pageErrors:errors,
+    const summary={time:new Date().toISOString(),checks,screens,buttonContrast,likeMotion,featuredLayouts,commentLayout,toolbarLayout,mutations,remoteRequests:external,trackingRequests:tracked,pageErrors:errors,
       environment:'loopback + generated official pages + actual Worker + Miniflare D1 + isolated synthetic test roles; no real GitHub OAuth or production deployment'};
     if(evidence)await fs.writeFile(path.join(evidence,'e2e.json'),JSON.stringify(summary,null,2)+'\n');
     console.log(JSON.stringify(summary));

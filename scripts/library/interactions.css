@@ -2,9 +2,13 @@
 .ri-toolbar{display:inline-flex!important;vertical-align:middle;align-items:center;gap:.28em;flex-wrap:wrap;margin:.18em .45em;font:500 .84rem/1.4 system-ui,sans-serif;color:var(--muted,#526378)}
 .ri-toolbar .ri-like,.ri-toolbar a.ri-thread,.ri-toolbar a.ri-like,.ri-toolbar .ri-error{display:inline-flex!important;align-items:center;min-height:32px;min-width:24px;padding:1px 5px;margin:0;box-shadow:none;border:0;border-radius:5px;background:transparent;color:inherit;font:inherit;white-space:nowrap;text-decoration:none;cursor:pointer}
 .ri-toolbar .ri-like:hover,.ri-toolbar .ri-thread:hover{background:color-mix(in srgb,currentColor 8%,transparent)}
-.ri-toolbar .ri-like{gap:.23em;position:relative;overflow:visible}
-.ri-toolbar .ri-like-heart{display:inline-block;flex:none;inline-size:1.05em;font-size:1.12em;line-height:1;text-align:center;transform-origin:center}
-.ri-toolbar .ri-like-count{display:inline-block;font-variant-numeric:tabular-nums;align-self:center;transform-origin:center}
+.ri-toolbar .ri-like,.ri-toolbar .ri-thread{gap:.23em}
+.ri-toolbar .ri-like{position:relative;overflow:visible}
+/* The whole-card title uses an overlay; keep both social controls independently clickable. */
+.resource-row .ri-toolbar>a{position:relative;z-index:2}
+.ri-toolbar .ri-like-heart,.ri-toolbar .ri-thread-icon{display:inline-block;flex:none;inline-size:1.05em;font-size:1.12em;line-height:1;text-align:center;transform-origin:center}
+.ri-toolbar .ri-thread-icon{block-size:1em;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ri-toolbar .ri-like-count,.ri-toolbar .ri-thread-count{display:inline-block;font-variant-numeric:tabular-nums;align-self:center;transform-origin:center}
 .ri-toolbar .ri-like[aria-pressed=true]{color:#ad304a}
 .ri-burst{position:absolute;inline-size:0;block-size:0;pointer-events:none;z-index:2;overflow:visible;color:#ad304a}
 .ri-particle{position:absolute;display:block;left:0;top:0;pointer-events:none;background:currentColor;border-radius:999px;inline-size:4px;block-size:4px;transform-origin:center}
@@ -28,25 +32,18 @@ html[data-theme=dark] :is(.ri-toolbar .ri-like[aria-pressed=true],.ri-burst){col
   border:1px solid var(--ri-border);border-radius:16px;
   background:var(--ri-paper);color:var(--ri-text);margin:28px 0;
   padding:24px clamp(18px,3vw,30px);min-width:0;
-  scroll-margin-block-start:100px;
+  scroll-margin-block-start:14px;
 }
-.ri-panel:not([open]){padding-block:18px}
 .ri-panel .ri-icon{display:block;inline-size:20px;block-size:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.ri-panel>summary{
-  display:flex;align-items:center;gap:11px;padding:0;
+.ri-panel>.ri-panel-heading{
+  display:flex;align-items:center;gap:11px;padding:0;margin:0;
   font-size:clamp(21px,2.2vw,26px);font-weight:730;
-  letter-spacing:-.022em;line-height:1.35;list-style:none;
-  color:var(--ri-text);cursor:pointer;background:transparent
+  letter-spacing:-.022em;line-height:1.35;color:var(--ri-text)
 }
-.ri-panel>summary::-webkit-details-marker{display:none}
-.ri-panel>summary::marker{content:""}
-.ri-panel>summary:hover{background:transparent;color:var(--ri-accent)}
 .ri-panel .ri-heading-icon{inline-size:29px;block-size:29px;color:var(--ri-accent)}
 .ri-heading-text{flex:1;min-width:0}
 .ri-topic-count{font-size:.83rem;font-weight:600;line-height:1.3;letter-spacing:0;color:var(--ri-accent);white-space:nowrap}
 .ri-topic-count[hidden]{display:none}
-.ri-panel .ri-chevron{color:var(--ri-muted);transition:transform .2s ease}
-.ri-panel:not([open]) .ri-chevron{transform:rotate(-90deg)}
 .ri-panel .ri-intro{margin:9px 0 23px;font-size:.9rem;line-height:1.65;color:var(--ri-muted)}
 .ri-panel ::selection{background:color-mix(in srgb,var(--ri-accent) 20%,var(--ri-paper));color:var(--ri-text)}
 .ri-panel p,.ri-panel h3{overflow-wrap:anywhere}
@@ -159,7 +156,7 @@ html[data-theme=dark] .ri-panel .ri-status.ri-status-error{color:#ff98ae}
 @media(max-width:760px){
   .ri-panel{padding:20px 15px;margin:22px 0}
   .ri-panel .ri-intro{font-size:.86rem;margin-bottom:19px}
-  .ri-panel>summary{gap:8px;font-size:22px}
+  .ri-panel>.ri-panel-heading{gap:8px;font-size:22px}
   .ri-panel .ri-heading-icon{inline-size:25px;block-size:25px}
   .ri-panel .ri-identity-row{column-gap:9px;row-gap:10px}
   .ri-panel .ri-identity-guest .ri-identity-row{padding:15px}

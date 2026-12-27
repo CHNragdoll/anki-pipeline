@@ -4,12 +4,17 @@ const {readFileSync}=require('node:fs'),path=require('node:path'),{JSDOM}=requir
 const js=name=>readFileSync(path.join(__dirname,'../scripts/library',name+'.js'),'utf8')
 const flush=()=>new Promise(r=>setTimeout(r,0))
 const slot='math1.questions'
-const panel='<details id="resource-comments" data-slot="'+slot+'"><summary>资料评论</summary><div data-ri-comments></div></details>'
+const panel='<section id="resource-comments" data-slot="'+slot+'" aria-labelledby="resource-comments-heading"><h2 class="ri-panel-heading" id="resource-comments-heading">资料评论</h2><div data-ri-comments></div></section>'
 const toolbar=(id=slot)=>'<span data-interaction-slot="'+id+'"></span>'
 const result=(n=0,liked=false,comments=0)=>({likes:n,comments,liked})
 function setup(t,html,handler,url='http://127.0.0.1:8731/resources/math1.questions/',options={}) {
   const dom=new JSDOM(html,{url,runScripts:'outside-only',pretendToBeVisual:!!options.animations});t.after(()=>dom.window.close())
   const {window:w}=dom,calls=[]
+  if(options.deferComments)w.IntersectionObserver=class {
+    constructor(callback){this.callback=callback}
+    observe(node){w.revealComments=()=>this.callback([{target:node,isIntersecting:true}])}
+    disconnect(){w.revealComments=()=>{}}
+  }
   if(options.animations) {
     w.matchMedia=()=>({matches:!!options.reduced})
     w.Element.prototype.animate=function(frames,timing){
@@ -59,15 +64,16 @@ test('Pages mirror reads canonical without credentials and writes link to matchi
   assert.equal(d.querySelector('[data-ri-like]').href,'https://kaoyan.dad.ac.cn/catalog/all/?q=301')
   assert.equal(d.querySelector('[data-ri-thread]').href,'https://chnragdoll.github.io/anki-pipeline/resources/math1.questions/#resource-comments')
 })
-test('collapsed threads are lazy; signed-out visitors can read text, paginate and see version without login',async t=>{
+test('always-visible threads lazily load near the viewport; visitors read and paginate without login',async t=>{
   const comment={id:'a',body:'<img onerror="bad()">',author:{login:'reader'},category:'correction',year:2026,version:{file:'annual.zip',digest:'a'.repeat(64)},createdAt:'2026-12-27T00:00:00Z',status:'published'}
-  const {d,calls}=setup(t,toolbar()+panel,(u)=>{
+  const {d,calls,w}=setup(t,toolbar()+panel,(u)=>{
     if(u.pathname.endsWith('/session'))return {authenticated:false,loginAvailable:true}
     if(u.pathname.includes('/comments/'))return {comments:[{...comment,id:u.searchParams.has('cursor')?'b':'a'}],nextCursor:u.searchParams.has('cursor')?null:'x'}
     return {items:{[slot]:result(0,false,2)}}
-  })
+  },'http://127.0.0.1:8731/resources/math1.questions/',{deferComments:true})
   await flush();assert.equal(calls.length,1)
-  d.querySelector('details').open=true;await flush();await flush()
+  assert.equal(d.getElementById('resource-comments').tagName,'SECTION');assert.equal(d.querySelector('#resource-comments>summary'),null)
+  w.revealComments();await flush();await flush()
   assert.equal(d.querySelector('article img'),null);assert.match(d.querySelector('article').textContent,/SHA-256 aaaaaaaaaaaa/);assert.match(d.querySelector('article').textContent,/<img onerror=/)
   assert.match(d.querySelector('.ri-login').href,/auth\/login/);assert.equal(d.querySelector('[name=body]'),null)
   d.querySelector('[data-ri-next]').click();await flush();assert.equal(d.querySelectorAll('article').length,2)
@@ -214,4 +220,31 @@ test('loopback synthetic identities use distinct initials and no avatar fetch or
   assert.deepEqual([...d.querySelectorAll('.ri-comment .ri-avatar')].map(e=>e.textContent),['R1','R2'])
   assert.equal(d.querySelectorAll('.ri-comment img,.ri-comment a.ri-author-name').length,0)
   assert.equal(d.querySelectorAll('.ri-test-badge').length,2);assert.ok(calls.every(c=>c[0].hostname==='127.0.0.1'))
+})
+
+test('comment control matches the heart with an outline icon and count, no visual separator, and a keyboard-operable detail link',async t=>{
+  const {d,w}=setup(t,toolbar()+panel,u=>{
+    if(u.pathname.endsWith('/session'))return {authenticated:false}
+    if(u.pathname.includes('/comments/'))return {comments:[],total:0}
+    return {items:{[slot]:result(7,false,12)}}
+  },'http://127.0.0.1:8731/resources/math1.questions/',{deferComments:true})
+  await flush()
+  const container=d.querySelector('[data-interaction-slot]'),thread=container.querySelector('[data-ri-thread]')
+  assert.equal(container.querySelector('.ri-sep'),null);assert.equal(thread.tagName,'A')
+  assert.ok(thread.querySelector('svg.ri-thread-icon > path'));assert.equal(thread.querySelector('svg').getAttribute('aria-hidden'),'true')
+  assert.equal(thread.querySelector('.ri-thread-count').textContent,'12');assert.equal(thread.textContent.trim(),'12')
+  assert.equal(thread.getAttribute('aria-label'),'查看这份资料的评论，12 条');assert.ok(thread.title.includes('评论'))
+  assert.equal(thread.getAttribute('href'),'#resource-comments')
+  thread.focus();assert.equal(d.activeElement,thread);thread.click()
+  await flush();await flush();await flush()
+  assert.equal(w.location.hash,'#resource-comments')
+  assert.equal(d.getElementById('resource-comments').tagName,'SECTION')
+  assert.equal(d.querySelector('#resource-comments>summary'),null)
+  assert.ok(d.querySelector('.ri-list .ri-empty'))
+})
+test('comment count uses a dash, not a false zero, during an unavailable summary', async t=>{
+  const {d}=setup(t,toolbar(),()=>({error:'unavailable'}))
+  await flush();const thread=d.querySelector('[data-ri-thread]')
+  assert.equal(thread.querySelector('.ri-thread-count').textContent,'—')
+  assert.match(thread.getAttribute('aria-label'),/数量暂不可用/)
 })

@@ -424,7 +424,7 @@ def instrument_downloads(output, readme, measurement_id):
     for subject in (*PAGES, "answer-sheets", "workbooks"):
         page = output / subject / "index.html"
         html = re.sub(r"""<a href=(["'])([^"']+)\1""", tag_link, page.read_text())
-        interaction_ui = '<link rel="stylesheet" href="../library/interactions.css?v=3"><script defer src="../library/interactions.js?v=4"></script>'
+        interaction_ui = '<link rel="stylesheet" href="../library/interactions.css?v=5"><script defer src="../library/interactions.js?v=5"></script>'
         html = html.replace("</head>", interaction_ui + "\n</head>", 1)
         if tracking:
             html = html.replace("</head>", script + "\n</head>", 1)
@@ -710,9 +710,9 @@ def library_pages(output, html, catalog):
         if detail:
             slot = escape(items[0].get("parent") or items[0]["id"])
             shared = "整包共用评论区，各版本的留言都会保留。" if items[0].get("parent") or items[0].get("members") else "资料换版后，之前的留言也会保留。"
-            panel = (f'<details class="ri-panel" id="resource-comments" data-slot="{slot}">'
-                     f'<summary>资料评论</summary><p class="ri-intro">{shared}</p>'
-                     '<div data-ri-comments></div><noscript>请启用 JavaScript 以加载留言。</noscript></details>')
+            panel = (f'<section class="ri-panel" id="resource-comments" data-slot="{slot}" aria-labelledby="resource-comments-heading">'
+                     f'<h2 class="ri-panel-heading" id="resource-comments-heading">资料评论</h2><p class="ri-intro">{shared}</p>'
+                     '<div data-ri-comments></div><noscript>请启用 JavaScript 以加载留言。</noscript></section>')
         content = content.replace("__INTERACTION_PANEL__", panel)
         content = content.replace("__CONTINUE_STUDY__", guidance)
         if pdf and not items[0].get("parent") and pdf["years"] not in title:

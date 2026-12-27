@@ -12,12 +12,13 @@
     svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('class','ri-icon '+(cls||''));svg.setAttribute('aria-hidden','true')
     drawing.setAttribute('d',path);svg.append(drawing);return svg
   }
-  const heading=panel.querySelector(':scope > summary'), headingText=el('span','资料评论','ri-heading-text')
+  const heading=panel.querySelector(':scope > .ri-panel-heading'), headingText=el('span','资料评论','ri-heading-text')
   const count=el('span',null,'ri-topic-count');count.hidden=true
   const bubble=icon('M20 11.5a7.5 7.5 0 0 1-7.5 7.5H8l-4.5 3v-5.5A7.5 7.5 0 0 1 9 4h3.5a7.5 7.5 0 0 1 7.5 7.5zM8.25 10h7.5M8.25 14h4.5','ri-heading-icon')
-  if(heading)heading.replaceChildren(bubble,headingText,count,icon('m6 9 6 6 6-6','ri-chevron'))
+  if(heading)heading.replaceChildren(bubble,headingText,count)
   const listHeader=el('div',null,'ri-list-heading'), listTitle=el('h3','全部留言'), order=el('span','置顶优先 · 最新发布','ri-order')
   listHeader.append(listTitle,order)
+  list.append(el('p','正在读取留言…','ri-list-note ri-loading'))
   host.append(identity,compose,status,listHeader,list)
   function tell(message,error=false){status.textContent=message;status.classList.toggle('ri-status-error',error)}
   const githubId=user => {
@@ -272,12 +273,20 @@
       block.replaceChildren(el('p','留言暂不可用，不影响下载。','ri-list-note'),button('重新加载留言',loadRoots))
     }
   }
+  let observer=null
   async function start(){
-    if(started||!panel.open)return;started=true
+    if(started)return
+    started=true;observer?.disconnect()
     // Session failure never hides public comments.
     await loadIdentity();await loadRoots()
   }
-  panel.addEventListener('toggle',start)
-  const checkHash=()=>{if(location.hash==='#resource-comments'){panel.open=true;start()}}
-  window.addEventListener('hashchange',checkHash);checkHash();start()
+  const checkHash=()=>{if(location.hash==='#resource-comments')start()}
+  window.addEventListener('hashchange',checkHash)
+  if(typeof IntersectionObserver==='function') {
+    observer=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting))start()
+    },{rootMargin:'180px 0px'})
+    observer.observe(panel)
+  } else start()
+  checkHash()
 })()
