@@ -1,6 +1,6 @@
 // Resource-scoped comments backed only by INTERACTIONS_DB. Treat every body as
 // plain text; the browser must insert it via textContent, never innerHTML.
-import {authRoute,currentInteractionSession,validInteractionCSRF,boundedJSON} from "./interaction-auth.mjs";
+import {authRoute,currentInteractionSession,validInteractionCSRF,boundedJSON,interactionOwnerCheck} from "./interaction-auth.mjs";
 const prefix="/api/interactions/comments/";
 const cleanBody = value => typeof value==="string"&&value.trim().length>0&&[...value.trim()].length<=2000&&
   !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)?value.trim():null;
@@ -19,10 +19,10 @@ function serializeVersion(v) {
   if(Number.isSafeInteger(v.assetId)&&v.assetId>0)result.assetId=v.assetId;
   return Object.keys(result).length?JSON.stringify(result):"null";
 }
-function format(row,session) {
+function format(row,session,authorOwner) {
   let version=null;try{version=JSON.parse(row.version_json);}catch{}
   const deleted=row.status==="deleted";
-  const author=deleted?null:{id:row.user_id,login:row.user_login};
+  const author=deleted?null:{id:row.user_id,login:row.user_login,isOwner:authorOwner(row.user_id)};
   return {id:row.id,parentId:row.parent_id,author,body:deleted?"":row.body,version,
     category:row.category,year:row.exam_year,question:row.question,status:row.status,
     createdAt:row.created_at,updatedAt:row.updated_at,pinned:Boolean(row.pinned),resolved:Boolean(row.resolved),
@@ -56,7 +56,7 @@ async function consumeRate(db,session) {
     .bind(actor,window,Math.floor(epoch/window)-2).run();
   return true;
 }
-async function listComments(request,slot,session,db,json) {
+async function listComments(request,slot,session,db,json,authorOwner) {
   const q=new URL(request.url).searchParams;
   const error=(code,status)=>json({error:code},status);
   const owner=Boolean(session?.isOwner);
@@ -87,9 +87,9 @@ async function listComments(request,slot,session,db,json) {
   query+=" ORDER BY c.pinned DESC,c.created_at DESC,c.id DESC LIMIT ?";
   const {results}=await db.prepare(query).bind(...args,limit+1).all();
   const page=results.slice(0,limit);
-  return json({comments:page.map(r=>format(r,session)),nextCursor:results.length>limit?cursorOf(page[page.length-1]):null,total:Number(rowCount?.n||0)});
+  return json({comments:page.map(r=>format(r,session,authorOwner)),nextCursor:results.length>limit?cursorOf(page[page.length-1]):null,total:Number(rowCount?.n||0)});
 }
-async function createComment(request,slot,session,helpers) {
+async function createComment(request,slot,session,helpers,authorOwner) {
   const {db,json}=helpers;
   const error=(code,status)=>json({error:code},status);
   let data;try{data=await boundedJSON(request);}catch{return error("invalid_json",400);}
@@ -112,9 +112,9 @@ async function createComment(request,slot,session,helpers) {
   const changed=await db.prepare("INSERT INTO comments(id,resource_id,parent_id,user_id,user_login,body,version_json,category,exam_year,question,created_at,updated_at) SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE ? IS NULL OR EXISTS(SELECT 1 FROM comments p WHERE p.id=? AND p.resource_id=? AND p.parent_id IS NULL AND p.status='published')")
     .bind(id,slot,parentId,session.id,session.login,body,version,category,year,question,timestamp,timestamp,parentId,parentId,slot).run();
   if(!Number(changed?.meta?.changes))return error("not_found",404);
-  return json({comment:format(await readRow(db,slot,id),session)},201);
+  return json({comment:format(await readRow(db,slot,id),session,authorOwner)},201);
 }
-async function updateComment(request,slot,id,action,session,helpers) {
+async function updateComment(request,slot,id,action,session,helpers,authorOwner) {
   const {db,json}=helpers,method=request.method;
   const error=(code,status)=>json({error:code},status);
   const row=await readRow(db,slot,id);
@@ -131,7 +131,7 @@ async function updateComment(request,slot,id,action,session,helpers) {
     const changed=await db.prepare("UPDATE comments SET body=?,updated_at=? WHERE resource_id=? AND id=? AND user_id=? AND status='published'")
       .bind(body,now(),slot,id,session.id).run();
     if(!Number(changed?.meta?.changes))return error("conflict",409);
-    return json({comment:format(await readRow(db,slot,id),session)});
+    return json({comment:format(await readRow(db,slot,id),session,authorOwner)});
   }
   if(!action&&method==="DELETE") {
     if(row.user_id!==session.id)return error("forbidden",403);
@@ -154,7 +154,7 @@ async function updateComment(request,slot,id,action,session,helpers) {
     const changed=await db.prepare("UPDATE comments SET "+changes[data.action]+",updated_at=? WHERE resource_id=? AND id=? AND status<>'deleted'")
       .bind(now(),slot,id).run();
     if(!Number(changed?.meta?.changes))return error("conflict",409);
-    return json({comment:format(await readRow(db,slot,id),session)});
+    return json({comment:format(await readRow(db,slot,id),session,authorOwner)});
   }
   if(action==="report"&&method==="POST") {
     if(row.status!=="published")return error("not_found",404);
@@ -181,13 +181,14 @@ export async function commentRoute(request,env,ctx,helpers) {
     if(id!==undefined&&!idRE.test(id))return error("not_found",404);
     if(action!==undefined&&!["moderate","report"].includes(action))return error("not_found",404);
     const session=await currentInteractionSession(request,env,db);
-    if(request.method==="GET"&&!id)return await listComments(request,slot,session,db,json);
+    const authorOwner=interactionOwnerCheck(request,env);
+    if(request.method==="GET"&&!id)return await listComments(request,slot,session,db,json,authorOwner);
     if(!["POST","PATCH","DELETE"].includes(request.method))return error("method_not_allowed",405);
     if(!helpers.isWriteOrigin)return error("canonical_origin_required",403);
     if(!session)return error("authentication_required",401);
     if(!validInteractionCSRF(request,session))return error("forbidden",403);
-    if(!id&&request.method==="POST")return await createComment(request,slot,session,helpers);
-    if(id)return await updateComment(request,slot,id,action,session,helpers);
+    if(!id&&request.method==="POST")return await createComment(request,slot,session,helpers,authorOwner);
+    if(id)return await updateComment(request,slot,id,action,session,helpers,authorOwner);
     return error("method_not_allowed",405);
   } catch {
     // SQL, OAuth and validation details are never returned to a visitor.

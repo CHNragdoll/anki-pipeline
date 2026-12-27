@@ -67,6 +67,12 @@ export async function boundedJSON(request,max=16384) {
 function owner(c,id) {
   return c.dev?id==="test-owner":/^\d+$/.test(id)&&/^\d+$/.test(c.ownerId)&&id===c.ownerId;
 }
+// Public author labels are computed from the same verified identity boundary
+// as the session; the viewer's login and request payload cannot assign a badge.
+export function interactionOwnerCheck(request,env) {
+  const c=config(request,env);
+  return id=>Boolean(c&&owner(c,id));
+}
 export async function currentInteractionSession(request,env,db) {
   const c=config(request,env);
   if(!sameOrigin(request,c) || !db)return null;

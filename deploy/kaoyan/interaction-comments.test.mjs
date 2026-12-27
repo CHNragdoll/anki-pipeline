@@ -186,3 +186,30 @@ test("owner can expand and restore a hidden last reply without exposing it to re
   await request(owner,"POST","comments/math1.questions/"+child.id+"/moderate",{action:"restore"});
   assert.equal((await request(guest,"GET","comments/math1.questions?parentId="+root.id)).total,1);
 });
+test("public author metadata labels verified owner only, never trusts client identity",async()=>{
+  const {request,sign,guest,a,owner}=fixture();
+  await sign(a,"reader1");await sign(owner,"owner");
+  const impostor=(await request(a,"POST","comments/math1.questions",{body:"visitor",user_id:"test-owner",author:{id:"test-owner",login:"local-owner",isOwner:true}})).comment;
+  assert.deepEqual(impostor.author,{id:"test-reader1",login:"local-reader1",isOwner:false});
+  const maintainer=(await request(owner,"POST","comments/math1.questions",{body:"maintainer"})).comment;
+  assert.deepEqual(maintainer.author,{id:"test-owner",login:"local-owner",isOwner:true});
+  const publicRows=(await request(guest,"GET","comments/math1.questions")).comments;
+  assert.equal(publicRows.find(row=>row.id===maintainer.id).author.isOwner,true);
+  assert.equal(publicRows.find(row=>row.id===impostor.id).author.isOwner,false);
+  assert.ok(publicRows.every(row=>!/^\d+$/.test(row.author.id)));
+  const p=fixture(true);
+  p.env.INTERACTIONS_GITHUB_OWNER_ID="114509813";
+  const timestamp="2026-12-27T08:00:00.000Z";
+  for(const [id,userId,login] of [
+    ["11111111-1111-1111-1111-111111111111","114509813","CHNragdoll"],
+    ["22222222-2222-2222-2222-222222222222","123456789","lookalike"],
+    ["33333333-3333-3333-3333-333333333333","test-owner","local-owner"]
+  ]) {
+    p.sqlite.prepare("INSERT INTO comments(id,resource_id,user_id,user_login,body,version_json,category,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)")
+     .run(id,"math1.questions",userId,login,"fixture","null","other",timestamp,timestamp);
+  }
+  const realRows=(await p.request(p.guest,"GET","comments/math1.questions")).comments;
+  assert.equal(realRows.find(row=>row.author.id==="114509813").author.isOwner,true);
+  assert.equal(realRows.find(row=>row.author.id==="123456789").author.isOwner,false);
+  assert.equal(realRows.find(row=>row.author.id==="test-owner").author.isOwner,false);
+});

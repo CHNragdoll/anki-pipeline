@@ -8,6 +8,9 @@
   const allowed = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/
   const data = new Map(), states = new Map(), busy = new Set(), pending = new Set(), mounted = new Set()
   const base = '/api/interactions/'
+  const feedbacks=new Map()
+  const reducedMotion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null
+  let activePage=true
   let channel=null
   try {if(!legacy && typeof BroadcastChannel==='function') channel=new BroadcastChannel('library-interactions-v1')} catch {}
   const broadcast=id=>{try{channel?.postMessage(id)}catch{}}
@@ -47,7 +50,7 @@
   function paint(id) {
     const item=data.get(id), state=states.get(id), waiting=busy.has(id)
     for (const box of mounted) {
-      if (!box.isConnected) {mounted.delete(box);continue}
+      if (!box.isConnected) {stopFeedback(box.querySelector('[data-ri-like]'));mounted.delete(box);continue}
       if (box.dataset.interactionSlot!==id) continue
       const like=box.querySelector('[data-ri-like]'), thread=box.querySelector('[data-ri-thread]')
       const error=box.querySelector('.ri-error')
@@ -69,7 +72,10 @@
       const payload=await request('summary?ids='+encodeURIComponent(ids.join(',')))
       for (const id of ids) {
         const item=payload?.items?.[id]
-        if (valid(item)) {data.set(id,item); states.set(id,'ready')}
+        if (valid(item)) {
+          if(data.has(id)&&data.get(id).liked!==item.liked)stopSlotFeedback(id)
+          data.set(id,item); states.set(id,'ready')
+        }
         else states.set(id,'failed')
       }
     } catch {ids.forEach(id=>states.set(id,'failed'))}
@@ -81,29 +87,87 @@
     if(notify)broadcast(id)
   }
   if(channel) channel.onmessage=e=>{if(typeof e.data==='string'&&data.has(e.data))refresh(e.data)}
-  window.addEventListener('pageshow',e=>{if(e.persisted){states.clear();scan()}})
-  // Only a successful mutation animates the clicked instance. A summary fetch,
-  // failed request, or another copy of the same slot never pretends to be a tap.
+  function stopFeedback(button) {
+    const record=feedbacks.get(button)
+    if(!record)return
+    feedbacks.delete(button)
+    clearTimeout(record.timer)
+    for(const animation of record.animations)try{animation.cancel()}catch{}
+    record.burst?.remove()
+  }
+  function stopSlotFeedback(id) {
+    for(const box of mounted)if(box.dataset.interactionSlot===id)stopFeedback(box.querySelector('[data-ri-like]'))
+  }
+  const stopAllFeedback=()=>{for(const button of feedbacks.keys())stopFeedback(button)}
+  window.addEventListener('pagehide',()=>{activePage=false;stopAllFeedback()})
+  window.addEventListener('pageshow',e=>{activePage=true;if(e.persisted){states.clear();scan()}})
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')stopAllFeedback()})
+  reducedMotion?.addEventListener?.('change',e=>{if(e.matches)stopAllFeedback()})
+
+  // A server-confirmed change animates only the instance clicked by the reader.
+  // Other rows, refreshes, rejected/unchanged responses and a departed page
+  // never replay the celebration. The decorative particles are layout-free.
   function animateFeedback(button,liked,countChanged) {
-    if(!button?.isConnected || (typeof matchMedia==='function' && matchMedia('(prefers-reduced-motion: reduce)').matches))return
+    if(!button?.isConnected || !activePage || document.visibilityState==='hidden' || reducedMotion?.matches)return
     const heart=button.querySelector('.ri-like-heart'), count=button.querySelector('.ri-like-count')
+    if(typeof heart?.animate!=='function')return
+    stopFeedback(button)
+    const record={animations:[],burst:null,timer:0}
+    feedbacks.set(button,record)
+    const animate=(node,frames,timing)=>{
+      if(typeof node?.animate==='function')record.animations.push(node.animate(frames,timing))
+    }
     const ease='cubic-bezier(.22,.8,.3,1)'
     try {
-      for(const node of [heart,count])for(const a of node.getAnimations?.()||[])a.cancel()
-      heart.animate?.(liked?[
-        {transform:'scale(.90)'},{transform:'scale(1.25)',offset:.42},{transform:'scale(1)'}
+      animate(heart,liked?[
+        {transform:'scale(.73) rotate(-10deg)'},
+        {transform:'scale(1.38) rotate(7deg)',offset:.34},
+        {transform:'scale(.93) rotate(-3deg)',offset:.61},
+        {transform:'scale(1.07)',offset:.80},
+        {transform:'scale(1)'}
       ]:[
-        {transform:'scale(1.05)'},{transform:'scale(.92)',offset:.45},{transform:'scale(1)'}
-      ],{duration:liked?300:190,easing:ease})
-      if(countChanged) count.animate?.([
-        {transform:'translateY('+(liked?'2px':'-2px')+')',opacity:.8},
-        {transform:'translateY('+(liked?'-1px':'1px')+')',opacity:1,offset:.55},
-        {transform:'translateY(0)',opacity:1}
-      ],{duration:liked?240:190,easing:ease})
-    } catch {} // Animation support must never affect the count or the download.
+        {transform:'scale(1.08)'},{transform:'scale(.79)',offset:.43},{transform:'scale(1)'}
+      ],{duration:liked?430:190,easing:ease})
+      if(countChanged)animate(count,liked?[
+        {transform:'translateY(7px) scale(.86)',opacity:.26},
+        {transform:'translateY(-2px) scale(1.06)',opacity:1,offset:.57},
+        {transform:'translateY(0) scale(1)',opacity:1}
+      ]:[
+        {transform:'translateY(-4px) scale(.94)',opacity:.6},
+        {transform:'translateY(0) scale(1)',opacity:1}
+      ],{duration:liked?320:190,easing:ease})
+      if(liked) {
+        const burst=el('span',null,'ri-burst')
+        // Offset geometry is measured in CSS pixels instead of viewport
+        // coordinates so scrolling, zoom and the flex layout stay attached.
+        burst.style.left=heart.offsetLeft+heart.offsetWidth/2+'px'
+        burst.style.top=heart.offsetTop+heart.offsetHeight/2+'px'
+        burst.setAttribute('aria-hidden','true')
+        record.burst=burst;button.append(burst)
+        for(let i=0;i<8;i++) {
+          const particle=el('span',null,'ri-particle')
+          particle.dataset.shape=i%2?'dot':'ray'
+          burst.append(particle)
+          const angle=i*45-90, radians=angle*Math.PI/180, far=i%2?27:23
+          const transform=(radius,scale)=>'translate(-50%, -50%) translate('+
+            (Math.cos(radians)*radius).toFixed(2)+'px, '+(Math.sin(radians)*radius).toFixed(2)+
+            'px) rotate('+angle+'deg) scale('+scale+')'
+          animate(particle,[
+            {transform:transform(4,.45),opacity:0},
+            {transform:transform(11,1.12),opacity:1,offset:.22},
+            {transform:transform(far,1),opacity:.76,offset:.68},
+            {transform:transform(far+5,.32),opacity:0}
+          ],{duration:440+(i%3)*24,easing:'cubic-bezier(.15,.65,.3,1)'})
+        }
+      }
+      // Clear the layer and owned WAAPI handles even when a browser throttles
+      // animation events or the page rerenders before an animation finishes.
+      record.timer=setTimeout(()=>{if(feedbacks.get(button)===record)stopFeedback(button)},liked?570:240)
+    } catch {stopFeedback(button)} // Animation must never affect the download/count.
   }
   async function toggle(id,button) {
     if (!data.has(id)||busy.has(id)) return
+    stopSlotFeedback(id)
     busy.add(id); paint(id)
     const liked=!data.get(id).liked
     let feedback=null

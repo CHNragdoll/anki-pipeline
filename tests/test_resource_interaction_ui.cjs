@@ -8,13 +8,14 @@ const panel='<details id="resource-comments" data-slot="'+slot+'"><summary>资�
 const toolbar=(id=slot)=>'<span data-interaction-slot="'+id+'"></span>'
 const result=(n=0,liked=false,comments=0)=>({likes:n,comments,liked})
 function setup(t,html,handler,url='http://127.0.0.1:8731/resources/math1.questions/',options={}) {
-  const dom=new JSDOM(html,{url,runScripts:'outside-only'});t.after(()=>dom.window.close())
+  const dom=new JSDOM(html,{url,runScripts:'outside-only',pretendToBeVisual:!!options.animations});t.after(()=>dom.window.close())
   const {window:w}=dom,calls=[]
   if(options.animations) {
     w.matchMedia=()=>({matches:!!options.reduced})
     w.Element.prototype.animate=function(frames,timing){
-      options.animations.push({element:this,frames,timing})
-      return {cancel(){}}
+      const animation={element:this,frames,timing,cancelled:false}
+      options.animations.push(animation)
+      return {cancel(){animation.cancelled=true}}
     }
   }
   w.fetch=async function(url,options) {
@@ -87,7 +88,7 @@ test('test identity only when explicitly enabled on loopback; authenticated comm
   assert.ok(calls.every(c=>c[0].hostname==='127.0.0.1'))
 })
 
-test('only confirmed local state changes animate the clicked heart and count; failure, a busy click and unchanged reply do not',async t=>{
+test('confirmed successful like bursts only on the clicked heart; subsequent operations cancel old motion',async t=>{
   const animations=[],state={n:9,liked:false}
   let complete,mode='normal'
   const {d,calls}=setup(t,toolbar()+toolbar(),(u,o,b)=>{
@@ -106,24 +107,58 @@ test('only confirmed local state changes animate the clicked heart and count; fa
   button.click();button.click();await flush()
   assert.equal(calls.filter(c=>c[1].method==='PUT').length,1)
   assert.equal(animations.length,0,'No optimistic animation while awaiting the server')
-  complete();await flush();assert.equal(animations.length,2)
+  assert.equal(d.querySelector('.ri-burst'),null)
+  complete();await flush()
   assert.equal(button.textContent,'♥ 10')
   assert.equal(buttons[1].textContent,'♥ 10')
+  const burst=button.querySelector('.ri-burst'),particles=Array.from(burst.querySelectorAll('.ri-particle'))
+  assert.equal(particles.length,8);assert.equal(burst.getAttribute('aria-hidden'),'true')
+  assert.equal(buttons[1].querySelector('.ri-burst'),null)
+  assert.equal(animations.length,10)
   assert.equal(animations[0].element,button.querySelector('.ri-like-heart'))
   assert.equal(animations[1].element,button.querySelector('.ri-like-count'))
-  assert.equal(animations[0].timing.duration,300)
-  assert.equal(animations[1].timing.duration,240)
-  button.click();await flush();complete();await flush()
-  assert.equal(animations.length,4)
-  assert.equal(animations[2].timing.duration,190)
+  assert.ok(animations[0].frames.some(f=>/scale\(1\.3[5-9]/.test(f.transform)))
+  assert.equal(animations[0].timing.duration,430)
+  assert.equal(animations[1].timing.duration,320)
+  assert.ok(animations.slice(2).every(a=>particles.includes(a.element)))
+  assert.deepEqual(new Set(particles.map(x=>x.dataset.shape)),new Set(['ray','dot']))
+  // Clicking a different toolbar for the same slot stops the first burst immediately.
+  buttons[1].click();assert.equal(button.querySelector('.ri-burst'),null)
+  assert.ok(animations.slice(0,10).every(a=>a.cancelled))
+  await flush();complete();await flush()
+  assert.equal(animations.length,12)
+  assert.equal(animations[10].element,buttons[1].querySelector('.ri-like-heart'))
+  assert.equal(animations[10].timing.duration,190)
+  assert.equal(d.querySelector('.ri-burst'),null)
   assert.equal(button.textContent,'♡ 9')
   // An idempotent/unchanged acknowledgement never replays a successful animation.
   mode='unchanged';button.click();await flush();complete();await flush()
-  assert.equal(animations.length,4);assert.equal(button.textContent,'♡ 9')
+  assert.equal(animations.length,12);assert.equal(button.textContent,'♡ 9')
   mode='fail';button.click();await flush();complete();await flush()
-  assert.equal(animations.length,4);assert.equal(button.textContent,'♡ 9')
+  assert.equal(animations.length,12);assert.equal(button.textContent,'♡ 9')
   assert.ok(button.disabled);assert.match(button.parentElement.textContent,/暂不可用/)
 })
+
+test('burst cleans itself and navigation while awaiting the server never creates a success effect',async t=>{
+  const animations=[],state={liked:false,n:0}
+  let complete
+  const {d,w}=setup(t,toolbar(),(u,o,b)=>{
+    if(o.method==='PUT')return new Promise(resolve=>{complete=()=>{state.liked=b.liked;state.n=b.liked?1:0;resolve(result(state.n,state.liked))}})
+    return {items:{[slot]:result(state.n,state.liked)}}
+  },'http://127.0.0.1:8731/resources/math1.questions/',{animations})
+  await flush();const button=d.querySelector('[data-ri-like]')
+  button.click();await flush();complete();await flush()
+  assert.equal(button.querySelectorAll('.ri-particle').length,8)
+  await new Promise(r=>setTimeout(r,650))
+  assert.equal(button.querySelector('.ri-burst'),null)
+  button.click();await flush();complete();await flush()
+  const before=animations.length
+  button.click();await flush()
+  w.dispatchEvent(new w.Event('pagehide'));complete();await flush()
+  assert.equal(animations.length,before)
+  assert.equal(button.querySelector('.ri-burst'),null)
+})
+
 test('reduced motion updates confirmed state and count without animating either',async t=>{
   const animations=[]
   const {d}=setup(t,toolbar(),(u,o,b)=>o.method==='PUT'?result(b.liked?1:0,b.liked):{items:{[slot]:result()}},
@@ -131,4 +166,43 @@ test('reduced motion updates confirmed state and count without animating either'
   await flush();const b=d.querySelector('[data-ri-like]')
   b.click();await flush();assert.equal(b.textContent,'♥ 1');assert.equal(b.getAttribute('aria-pressed'),'true')
   b.click();await flush();assert.equal(b.textContent,'♡ 0');assert.deepEqual(animations,[])
+})
+
+test('only verified numeric GitHub identity supplies remote avatar; link and avatar host are fixed, error falls back without losing the comment',async t=>{
+  const rows=[
+    {id:'a',author:{id:'114509813',login:'CHNragdoll',isOwner:true,avatar_url:'https://other.test/evil.svg'}},
+    {id:'b',author:{id:'../../malicious',login:'http://other.test'}},
+    {id:'c',author:{id:'555',login:'another/other'}},
+  ].map(c=>({...c,status:'published',body:'可读',createdAt:'2026-12-27T00:00:00Z'}))
+  const {w,d}=setup(t,toolbar()+panel,u=>{
+    if(u.pathname.endsWith('/session'))return {authenticated:false,loginAvailable:true}
+    if(u.pathname.includes('/comments/'))return {comments:rows,total:rows.length}
+    return {items:{[slot]:result(0,false,rows.length)}}
+  },'https://kaoyan.dad.ac.cn/resources/math1.questions/#resource-comments')
+  await flush()
+  const first=d.querySelector('[data-ri-comment-id="a"]'),bad=d.querySelector('[data-ri-comment-id="b"]'),invalidLogin=d.querySelector('[data-ri-comment-id="c"]')
+  const image=first.querySelector('.ri-avatar img'),profile=first.querySelector('a.ri-author-name')
+  assert.equal(image.src,'https://avatars.githubusercontent.com/u/114509813?s=80')
+  assert.equal(image.referrerPolicy,'no-referrer')
+  assert.equal(profile.href,'https://github.com/CHNragdoll')
+  assert.equal(profile.rel,'noopener noreferrer')
+  assert.match(first.textContent,/维护者/)
+  assert.ok(!bad.querySelector('img'));assert.ok(!bad.querySelector('a.ri-author-name'))
+  assert.ok(!invalidLogin.querySelector('a.ri-author-name'))
+  assert.ok(!d.body.innerHTML.includes('evil.svg'))
+  image.dispatchEvent(new w.Event('error'));assert.ok(!first.querySelector('img'));assert.equal(first.querySelector('.ri-avatar').textContent,'C')
+  assert.equal(first.querySelector('.ri-comment-text').textContent,'可读')
+})
+test('loopback synthetic identities use distinct initials and no avatar fetch or profile link',async t=>{
+  const rows=[{id:'a',author:{id:'test-reader1',login:'local-reader1'}},{id:'b',author:{id:'test-reader2',login:'local-reader2'}}]
+    .map(c=>({...c,status:'published',body:'本机测试',createdAt:'2026-12-27T00:00:00Z'}))
+  const {d,calls}=setup(t,toolbar()+panel,u=>{
+    if(u.pathname.endsWith('/session'))return {authenticated:false,loginAvailable:false,testAuthEnabled:true}
+    if(u.pathname.includes('/comments/'))return {comments:rows,total:rows.length}
+    return {items:{[slot]:result(0,false,rows.length)}}
+  },'http://127.0.0.1:8731/resources/math1.questions/#resource-comments')
+  await flush()
+  assert.deepEqual([...d.querySelectorAll('.ri-comment .ri-avatar')].map(e=>e.textContent),['R1','R2'])
+  assert.equal(d.querySelectorAll('.ri-comment img,.ri-comment a.ri-author-name').length,0)
+  assert.equal(d.querySelectorAll('.ri-test-badge').length,2);assert.ok(calls.every(c=>c[0].hostname==='127.0.0.1'))
 })

@@ -8,7 +8,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
 (async()=>{
   const temp=await fs.mkdtemp(path.join(os.tmpdir(),'anki-interaction-e2e-'));
   const evidence=process.env.INTERACTION_EVIDENCE_DIR?path.resolve(process.env.INTERACTION_EVIDENCE_DIR):null;
-  const checks=[],screens=[],external=[],errors=[],mutations=[],tracked=[],buttonContrast=[],likeMotion={},featuredLayouts=[];
+  const checks=[],screens=[],external=[],errors=[],mutations=[],tracked=[],buttonContrast=[],likeMotion={},featuredLayouts=[],commentLayout=[];
   const math='math1.questions',zip='annual2027.core',member=zip+'-01';
   let browser,preview;
   const pass=name=>{checks.push(name);console.log('PASS '+name)};
@@ -32,7 +32,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
         const original=Element.prototype.animate;window.__observedInteractionMotion=[];
         Element.prototype.animate=function(...args){
           const result=Reflect.apply(original,this,args);
-          if(this.matches('.ri-like-heart,.ri-like-count')){
+          if(this.matches('.ri-like-heart,.ri-like-count,.ri-burst .ri-particle')){
             window.__observedInteractionMotion.push({part:this.className,keyframes:result.effect.getKeyframes().map(k=>k.transform).filter(Boolean),
               durationMs:result.effect.getTiming().duration,pressed:this.closest('[data-ri-like]')?.getAttribute('aria-pressed')});
           }
@@ -53,47 +53,95 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
     async function shot(p,file,focus,crop=false){
       if(!evidence)return;
       await focus.waitFor({state:'visible'});
+      const original=p.viewportSize();let resized=false;
       await focus.evaluate(e=>{document.documentElement.style.scrollBehavior='auto';e.scrollIntoView({block:'center',behavior:'instant'})});
-      const rect=await focus.boundingBox(),vp=p.viewportSize();assert.ok(rect&&rect.width>20&&rect.height>10);
-      if(!crop)assert.ok(rect.y>=0&&rect.y+rect.height<=vp.height+1,'Screenshot target must be within viewport: '+file);
+      let rect=await focus.boundingBox();assert.ok(rect&&rect.width>20&&rect.height>10);
       const opts={path:path.join(evidence,file),animations:'disabled'};
-      if(crop)await focus.screenshot(opts);else await p.screenshot(opts);
+      if(crop){
+        // A sticky site header must never obscure the photographed panel.
+        // Use a taller real desktop viewport, without altering page DOM or CSS, then crop its real pixels.
+        if(rect.height+220>original.height){await p.setViewportSize({width:original.width,height:Math.ceil(rect.height+240)});resized=true}
+        await focus.evaluate(e=>{const r=e.getBoundingClientRect();window.scrollBy(0,r.top-120)});
+        rect=await focus.boundingBox();
+        const vp=p.viewportSize();assert.ok(rect&&rect.y>=0&&rect.y+rect.height<=vp.height+1,'Complete crop in real viewport: '+file);
+        await p.screenshot({...opts,clip:{x:Math.max(0,rect.x),y:Math.max(0,rect.y),width:rect.width,height:rect.height}});
+      }else {
+        assert.ok(rect.y>=0&&rect.y+rect.height<=original.height+1,'Screenshot target must be within viewport: '+file);
+        await p.screenshot(opts);
+      }
+      if(resized)await p.setViewportSize(original);
       screens.push(file);
     }
     if(process.env.PREVIEW_DEBUG)page.on('response',async r=>{if(r.url().includes('/api/interactions/')||r.status()>=400)console.log(r.status(),r.url(),(await r.text().catch(()=>'' )).slice(0,200))});
-    await page.goto(detail(math));await waitLike(page,math,'♡ 0');
+    await page.bringToFront();await page.goto(detail(math));await waitLike(page,math,'♡ 0');
+    assert.equal(await page.evaluate(()=>document.visibilityState),'visible');
     const direct=await page.locator('a[href*="/releases/download/"]').first().getAttribute('href');assert.match(direct,/^https:\/\/github\.com\/CHNragdoll\/anki-pipeline\/releases\/download\/math-exams\/.*\.pdf$/i);
     const oldCount=await page.locator('[data-download-count]').first().textContent();
     assert.deepEqual(await page.evaluate(()=>window.__observedInteractionMotion),[],'No motion for first paint');
     await like(page,math).click();await waitLike(page,math,'♥ 1');
     likeMotion.on=await page.evaluate(()=>window.__observedInteractionMotion);
-    assert.equal(likeMotion.on.length,2,'One heart and one number, only for the confirmed click');
+    assert.equal(likeMotion.on.filter(x=>x.part.includes('ri-like-heart')).length,1,'One heart, only for the confirmed click');
+    assert.equal(likeMotion.on.filter(x=>x.part.includes('ri-like-count')).length,1,'One number, only for the confirmed click');
+    assert.equal(likeMotion.on.filter(x=>x.part.includes('ri-particle')).length,8,'Eight particles on the tapped resource');
+    assert.ok(likeMotion.on.every(x=>x.pressed==='true' && Number.isFinite(x.durationMs)&&x.durationMs<=600));
+    assert.equal(await like(page,math).locator('.ri-burst .ri-particle').count(),8);
+    assert.equal(await page.locator('.ri-burst').count(),1,'Only clicked item gets a particle layer');
+    assert.equal(await like(page,math).locator('.ri-burst').getAttribute('aria-hidden'),'true');
+    if(evidence){
+      // Capture the live effect without advancing/pausing browser animations or adding visual elements.
+      await page.screenshot({path:path.join(evidence,'desktop-like-burst.png'),animations:'allow'});screens.push('desktop-like-burst.png');
+    }
+    await page.locator('.ri-burst').waitFor({state:'detached',timeout:2500});likeMotion.cleaned=true;
     assert.ok(likeMotion.on.some(x=>x.part.includes('ri-like-heart') && x.pressed==='true' && x.keyframes.length>0));
     assert.ok(likeMotion.on.some(x=>x.part.includes('ri-like-count') && x.pressed==='true' && x.keyframes.length>0));
     await page.reload();await waitLike(page,math,'♥ 1');await shot(page,'desktop-math-like.png',box(page,math));assert.equal(await page.locator('[data-download-count]').first().textContent(),oldCount);
     await page.goto(origin+'/catalog/math/');await waitLike(page,math,'♥ 1');await like(page,math).click();await waitLike(page,math,'♡ 0');
     likeMotion.off=await page.evaluate(()=>window.__observedInteractionMotion);
+    assert.equal(likeMotion.off.filter(x=>x.part.includes('ri-particle')).length,0,'Undo has no celebratory particles');
     assert.ok(likeMotion.off.some(x=>x.part.includes('ri-like-heart') && x.pressed==='false'));
     assert.ok(likeMotion.off.every(x=>x.durationMs<=Math.max(...likeMotion.on.map(y=>y.durationMs))),'Undo should remain subtle');
-    await phone.emulateMedia({reducedMotion:'reduce'});await phone.goto(detail(math));await waitLike(phone,math,'♡ 0');
+    await phone.bringToFront();await phone.emulateMedia({reducedMotion:'reduce'});await phone.goto(detail(math));await waitLike(phone,math,'♡ 0');
     await like(phone,math).click();await waitLike(phone,math,'♥ 1');await like(phone,math).click();await waitLike(phone,math,'♡ 0');
-    likeMotion.reduced=await phone.evaluate(()=>window.__observedInteractionMotion);assert.deepEqual(likeMotion.reduced,[]);
+    likeMotion.reduced=await phone.evaluate(()=>window.__observedInteractionMotion);assert.deepEqual(likeMotion.reduced,[]);assert.equal(await phone.locator('.ri-burst').count(),0);
     await phone.emulateMedia({reducedMotion:'no-preference'});
-    await page.goto(origin+'/math/');await waitLike(page,math,'♡ 0');
+    await page.bringToFront();await page.goto(origin+'/math/');await waitLike(page,math,'♡ 0');
     await page.goto(detail(math));await waitLike(page,math,'♡ 0');pass('数学一详情、科目资料目录和传统下载表共享点赞，可撤销；刷新和下载指标不受影响');
     await page.goto(detail(member)+'#resource-comments');await waitLike(page,zip,'♡ 0');
     assert.equal(await page.locator('#resource-comments').getAttribute('data-slot'),zip);
     await like(page,zip).click();await waitLike(page,zip,'♥ 1');
-    await identify(page,'reader1');
-    const sample='本机验收：整包更新后，请保留此条资料反馈。';await submit(page,sample);
+    await identify(page,'reader1');assert.match(await page.locator('.ri-identity').textContent(),/本地测试身份/);assert.match(await page.locator('.ri-identity').textContent(),/local-reader1/);
+    const sample='本机验收：整包更新后，请保留此条资料反馈。\n如果校对时发现数学一第 17 题的解答存在差异，建议附上对应的年份、页码和资料版次，以便维护者复核。';
+    await page.locator('.ri-compose [name="category"]').first().selectOption('correction');
+    await page.locator('.ri-compose [name="year"]').first().fill('2027');
+    await page.locator('.ri-compose [name="question"]').first().fill('数学一第 17 题');
+    await submit(page,sample);
     await page.goto(detail(zip)+'#resource-comments');await waitLike(page,zip,'♥ 1');await waitText(page,'.ri-comment-text',sample);
     const commentId=await page.locator('[data-ri-comment-id]').first().getAttribute('data-ri-comment-id');assert.ok(commentId);
-    assert.match(await page.locator('[data-ri-comment-id]').first().textContent(),/留言时版本：.*\.zip/i);
+    const commentCard=page.locator('[data-ri-comment-id]').first();
+    assert.match(await commentCard.textContent(),/留言时版本：.*\.zip/i);
+    assert.match(await commentCard.textContent(),/勘误/);assert.match(await commentCard.textContent(),/2027/);
+    assert.match(await commentCard.textContent(),/数学一第 17 题/);
+    async function verifyCommentLayout(p,theme){
+      const panel=p.locator('#resource-comments'),card=panel.locator('[data-ri-comment-id]').first();
+      await card.waitFor({state:'visible'});
+      const dims=await card.evaluate(c=>{
+        const root=c.closest('#resource-comments'),avatar=c.querySelector('.ri-avatar'),body=c.querySelector('.ri-comment-text'),version=c.querySelector('.ri-version');
+        const box=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height,clientWidth:e.clientWidth,scrollWidth:e.scrollWidth}};
+        return {panel:box(root),card:box(c),avatar:box(avatar),body:box(body),version:box(version)};
+      });
+      assert.equal(await p.locator('#resource-comments .ri-avatar img').count(),0,'Local fixture identities use local avatar fallback; no GitHub avatar request');
+      assert.ok(dims.avatar.width>=24&&dims.avatar.height>=24&&Math.abs(dims.avatar.width-dims.avatar.height)<=1,'Square visual avatar');
+      for(const k of ['body','version'])assert.ok(dims[k].left>=dims.card.left-1&&dims[k].right<=dims.card.right+1&&dims[k].scrollWidth<=dims[k].clientWidth+2,'Visible comment '+k+' without horizontal overflow');
+      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      commentLayout.push({viewport:p.viewportSize(),theme,measurements:dims});
+    }
+    await page.locator('.ri-compose textarea').first().focus();await page.keyboard.press('Tab');
+    assert.ok(await page.evaluate(()=>document.activeElement.closest('.ri-compose')!==null && document.activeElement.matches(':focus-visible')),'Keyboard advances to visible comment form focus');
     // Preserve the real hover state that previously made the primary button white-on-white.
     const primary=page.locator('.ri-compose [data-ri-submit]').first();
     for(const theme of ['light','dark']){
       await page.evaluate(v=>{document.documentElement.dataset.theme=v},theme);
-      await primary.hover();
+      await verifyCommentLayout(page,theme);await primary.hover();
       const ratio=await primary.evaluate(b=>{
         const c=getComputedStyle(b),rgb=v=>v.match(/[.0-9]+/g).map(Number);
         const lum=c=>{const a=c.slice(0,3).map(v=>{v/=255;return v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4});return a[0]*0.2126+a[1]*0.7152+a[2]*0.0722};
@@ -101,6 +149,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
         const a=lum(fg),d=lum(bg);return (Math.max(a,d)+0.05)/(Math.min(a,d)+0.05);
       });
       assert.ok(ratio>=4.5,'Readable submit on '+theme+' hover; ratio='+ratio);buttonContrast.push({theme,hover:ratio});
+      if(theme==='dark')await shot(page,'desktop-zip-thread-dark.png',page.locator('#resource-comments'),true);
     }
     await page.evaluate(()=>{document.documentElement.dataset.theme='light'});
     await shot(page,'desktop-zip-thread.png',page.locator('#resource-comments'),true);pass('ZIP 成员与父包共用点赞及留言；留言保存真实 ZIP 版本');
@@ -111,16 +160,36 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
     await phone.getByRole('button',{name:'回复',exact:true}).click();
     const reply='本机验收回复。';const replyForm=phone.locator('[data-ri-comment-id] .ri-compose');
     await replyForm.locator('textarea').fill(reply);await replyForm.locator('[data-ri-submit]').click();await waitText(phone,'.ri-comment-text',reply);
+    await verifyCommentLayout(phone,'light');
+    await shot(phone,'mobile-zip-composer.png',phone.locator('#resource-comments .ri-composer'),true);
     await shot(phone,'mobile-zip-reply.png',phone.locator('.ri-comment-text').filter({hasText:reply}));
+    await phone.evaluate(()=>{document.documentElement.dataset.theme='dark'});
+    await verifyCommentLayout(phone,'dark');
+    await shot(phone,'mobile-zip-reply-dark.png',phone.locator('.ri-comment-text').filter({hasText:reply}));
+    await phone.evaluate(()=>{document.documentElement.dataset.theme='light'});
     assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));pass('手机访客可读、模拟其他读者可回复但不能编辑原文，390px 无横向溢出');
     await page.goto(detail(zip,true)+'#resource-comments');await waitText(page,'.ri-comment-text',sample);
     const legacyLike=like(page,zip);assert.equal(await legacyLike.evaluate(n=>n.tagName),'A');
     assert.equal(await legacyLike.getAttribute('href'),detail(zip)+'#resource-comments');assert.equal(await page.locator('.ri-compose').count(),0);pass('旧官网路径可读共享留言；点赞和写入指向新官网对应资源');
-    await page.goto(detail(zip)+'#resource-comments');await identify(page,'owner');
+    await page.goto(detail(zip)+'#resource-comments');await identify(page,'owner');assert.match(await page.locator('.ri-identity').textContent(),/本地测试身份/);assert.match(await page.locator('.ri-identity').textContent(),/local-owner/);assert.match(await page.locator('.ri-identity').textContent(),/维护者|管理员/);
     await page.getByRole('button',{name:'隐藏',exact:true}).first().click();await waitText(page,'.ri-badges','已隐藏');
     await phone.reload();await phone.locator('.ri-list-note').filter({hasText:'还没有留言'}).waitFor();assert.equal(await phone.locator('[data-ri-comment-id]').count(),0);
     await page.getByRole('button',{name:'恢复显示',exact:true}).click();await waitText(page,'.ri-comment-text',sample);
-    await phone.reload();await waitText(phone,'.ri-comment-text',sample);pass('维护者可隐藏及恢复，另一读者真实刷新后同步');
+    await phone.reload();await waitText(phone,'.ri-comment-text',sample);
+    // Use the actual simulated owner session to verify the public attribution badge; ordinary text cannot create it.
+    await page.getByRole('button',{name:'置顶',exact:true}).first().click();await page.getByRole('button',{name:'取消置顶',exact:true}).waitFor();
+    await page.getByRole('button',{name:'标为已修正',exact:true}).first().click();await page.getByRole('button',{name:'撤销已修正',exact:true}).waitFor();
+    const ownerResponse='本机验收：维护者已收到勘误，谢谢反馈。';await submit(page,ownerResponse);
+    const ownerCard=page.locator('[data-ri-comment-id]').filter({has:page.locator('.ri-comment-text').filter({hasText:ownerResponse})}).first();
+    assert.match(await ownerCard.locator('.ri-author').textContent(),/local-owner/);
+    assert.equal(await ownerCard.locator('.ri-author .ri-badge').filter({hasText:'维护者'}).count(),1);
+    await phone.reload();await waitText(phone,'.ri-comment-text',ownerResponse);
+    const publicOwner=phone.locator('[data-ri-comment-id]').filter({has:phone.locator('.ri-comment-text').filter({hasText:ownerResponse})}).first();
+    assert.equal(await publicOwner.locator('.ri-author .ri-badge').filter({hasText:'维护者'}).count(),1);
+    assert.equal(await phone.locator('.ri-author').filter({hasText:'local-reader1'}).locator('.ri-badge').filter({hasText:'维护者'}).count(),0);
+    assert.equal(await phone.locator('.ri-avatar img').count(),0);
+    await shot(page,'desktop-owner-discussion.png',page.locator('#resource-comments'),true);
+    pass('维护者隐藏/恢复、置顶/标修正、真实维护者标识公开同步；普通读者不具维护者标识');
     // Featured recommendations are navigation cards, not individual download controls.
     const featured='redbook2027.anki', featuredDestinations=['/catalog/annual2027/','/catalog/notes/','/catalog/translation/','/resources/'+featured+'/'];
     async function verifyFeatured(p){
@@ -160,7 +229,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
     assert.equal(preview.origin,origin);pass('重新启动同一本地 D1 后点赞和讨论保留');
     assert.deepEqual(oldBlocked.concat(preview.blocked),[]);assert.deepEqual(tracked,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
     pass('真实浏览器零外链请求、零线上下载计数请求、Worker 零外部 fetch、零未捕获页面异常');
-    const summary={time:new Date().toISOString(),checks,screens,buttonContrast,likeMotion,featuredLayouts,mutations,remoteRequests:external,trackingRequests:tracked,pageErrors:errors,
+    const summary={time:new Date().toISOString(),checks,screens,buttonContrast,likeMotion,featuredLayouts,commentLayout,mutations,remoteRequests:external,trackingRequests:tracked,pageErrors:errors,
       environment:'loopback + generated official pages + actual Worker + Miniflare D1 + isolated synthetic test roles; no real GitHub OAuth or production deployment'};
     if(evidence)await fs.writeFile(path.join(evidence,'e2e.json'),JSON.stringify(summary,null,2)+'\n');
     console.log(JSON.stringify(summary));
