@@ -107,7 +107,11 @@ async function revoke(request,c,db) {
 }
 function authRedirect(path){return new Response(null,{status:303,headers:{Location:path,"Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff"}});}
 async function githubRequest(url,options) {
-  const response=await fetch(url,{...options,redirect:"error",signal:AbortSignal.timeout(12000)});
+  // Workers before compatibility date 2026-12-22 reject redirect:"error"
+  // before I/O without the fetch_redirect_error flag. Manual mode does not
+  // follow redirects; explicitly reject every 3xx without inspecting Location.
+  const response=await fetch(url,{...options,redirect:"manual",signal:AbortSignal.timeout(12000)});
+  if(response.status>=300&&response.status<400)throw Error("github_request_redirect");
   if(!response.ok)throw Error("github_request_failed");
   const data=await boundedJSON(response,65536);
   return {data,headers:response.headers};

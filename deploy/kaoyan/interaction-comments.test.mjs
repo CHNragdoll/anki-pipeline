@@ -120,13 +120,17 @@ test("deleting hidden top-level comment cannot resurrect replies", async()=>{
 test("mocked GitHub OAuth: PKCE, state/issuer, scoped identity, safe return, no replay",async t=>{
   const f=fixture(true),origin="https://kaoyan.dad.ac.cn";
   Object.assign(f.env,{INTERACTIONS_GITHUB_CLIENT_ID:"mockclient_123",INTERACTIONS_GITHUB_CLIENT_SECRET:"mock-secret-not-a-real-credential",INTERACTIONS_GITHUB_OWNER_ID:"114509813"});
-  let githubCalls=0, scope="", jwtCode;
+  let githubCalls=0, scope="", jwtCode, redirectAt=null, redirectStatus=302;
   const original=globalThis.fetch;
   t.after(()=>{globalThis.fetch=original;});
   globalThis.fetch=async (url,opts)=>{
+    // Cloudflare compatibility dates before 2026-12-22 reject redirect:error
+    // before network access. Emulate exactly that behavior.
+    if(opts.redirect==="error")throw new TypeError("Unsupported redirect mode in legacy Worker");
     githubCalls++;
-    assert.equal(opts.redirect,"error");
+    assert.equal(opts.redirect,"manual");
     if(url==="https://github.com/login/oauth/access_token"){
+      if(redirectAt==="exchange")return new Response(null,{status:redirectStatus,headers:{Location:"https://redirect.example.invalid/"}});
       jwtCode=opts.body.get("code");
       assert.equal(opts.body.get("redirect_uri"),origin+"/api/interactions/auth/callback");
       assert.match(opts.body.get("code_verifier"),/^[a-zA-Z0-9_-]{43}$/);
@@ -136,6 +140,7 @@ test("mocked GitHub OAuth: PKCE, state/issuer, scoped identity, safe return, no 
     }
     assert.equal(url,"https://api.github.com/user");
     assert.equal(opts.headers.Authorization,"Bearer test_token_OnlyMockedValue");
+    if(redirectAt==="identity")return new Response(null,{status:redirectStatus,headers:{Location:"https://redirect.example.invalid/"}});
     return Response.json({id:114509813,type:"User",login:"CHNragdoll",email:"DO_NOT_PERSIST@example.test"},{headers:{"X-OAuth-Scopes":scope}});
   };
   async function route(path,cookie="") {
@@ -190,6 +195,24 @@ test("mocked GitHub OAuth: PKCE, state/issuer, scoped identity, safe return, no 
   target=new URL(start.headers.get("Location"));state=target.searchParams.get("state");cookie=start.headers.get("Set-Cookie").split(";")[0];
   response=await route(callback(state),cookie);assert.equal(response.status,303);assert.equal(response.headers.get("Location"),"/");
   assert.equal(githubCalls,5);
+  // A response redirect from either fixed GitHub endpoint must never be
+  // followed, including 3xx statuses that standard redirect:error may allow.
+  const priorSessions=f.sqlite.prepare("SELECT COUNT(*) AS n FROM interaction_sessions").get().n;
+  for(const stage of ["exchange","identity"]){
+    for(const status of [300,301,302,303,304,307,308]){
+      redirectAt=stage;redirectStatus=status;
+      start=await route("auth/login");target=new URL(start.headers.get("Location"));
+      state=target.searchParams.get("state");cookie=start.headers.get("Set-Cookie").split(";")[0];
+      const before=githubCalls;
+      response=await route(callback(state)+"&iss="+realIssuer,cookie);
+      assert.equal(response.status,403);
+      assert.deepEqual(await response.json(),{error:"github_login_failed"});
+      assert.equal(githubCalls-before,stage==="exchange"?1:2);
+      assert.ok(!response.headers.getSetCookie().some(c=>c.startsWith("__Host-anki_interactions=")));
+      assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM interaction_sessions").get().n,priorSessions);
+    }
+  }
+  redirectAt=null;
   const rows=f.sqlite.prepare("SELECT * FROM interaction_sessions").all();
   assert.ok(rows.length>=1);
   for(const row of rows)assert.ok(!JSON.stringify(row).includes("test_token_")&&!JSON.stringify(row).includes("DO_NOT_PERSIST"));
