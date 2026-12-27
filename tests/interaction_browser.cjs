@@ -217,6 +217,9 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
         return {panel:box(root),card:box(c),avatar:box(avatar),body:box(body),version:box(version)};
       });
       assert.equal(await p.locator('#resource-comments .ri-avatar img').count(),0,'Local fixture identities use local avatar fallback; no GitHub avatar request');
+      assert.equal(await p.locator('#resource-comments :is(a.ri-avatar,a.ri-author-name)').count(),0,'Local simulated author identities cannot link to real GitHub profiles');
+      assert.ok(await p.locator('#resource-comments .ri-author .ri-author-name').first().evaluate(e=>e.tagName==='STRONG'));
+
       assert.ok(dims.avatar.width>=24&&dims.avatar.height>=24&&Math.abs(dims.avatar.width-dims.avatar.height)<=1,'Square visual avatar');
       for(const k of ['body','version'])assert.ok(dims[k].left>=dims.card.left-1&&dims[k].right<=dims.card.right+1&&dims[k].scrollWidth<=dims[k].clientWidth+2,'Visible comment '+k+' without horizontal overflow');
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
@@ -274,7 +277,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
     const publicOwner=phone.locator('[data-ri-comment-id]').filter({has:phone.locator('.ri-comment-text').filter({hasText:ownerResponse})}).first();
     assert.equal(await publicOwner.locator('.ri-author .ri-badge').filter({hasText:'维护者'}).count(),1);
     assert.equal(await phone.locator('.ri-author').filter({hasText:'local-reader1'}).locator('.ri-badge').filter({hasText:'维护者'}).count(),0);
-    assert.equal(await phone.locator('.ri-avatar img').count(),0);
+    assert.equal(await phone.locator('.ri-avatar img').count(),0);assert.equal(await phone.locator('#resource-comments :is(a.ri-avatar,a.ri-author-name)').count(),0);
     await shot(page,'desktop-owner-discussion.png',page.locator('#resource-comments'),true);
     pass('维护者隐藏/恢复、置顶/标修正、真实维护者标识公开同步；普通读者不具维护者标识');
     // Featured recommendations are navigation cards, not individual download controls.

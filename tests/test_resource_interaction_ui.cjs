@@ -188,7 +188,8 @@ test('only verified numeric GitHub identity supplies remote avatar; link and ava
     {id:'a',author:{id:'114509813',login:'CHNragdoll',isOwner:true,avatar_url:'https://other.test/evil.svg'}},
     {id:'b',author:{id:'../../malicious',login:'http://other.test'}},
     {id:'c',author:{id:'555',login:'another/other'}},
-  ].map(c=>({...c,status:'published',body:'可读',createdAt:'2026-12-27T00:00:00Z'}))
+    {id:'d',author:null,status:'deleted',body:''},
+  ].map(c=>({status:'published',body:'可读',createdAt:'2026-12-27T00:00:00Z',...c}))
   const {w,d}=setup(t,toolbar()+panel,u=>{
     if(u.pathname.endsWith('/session'))return {authenticated:false,loginAvailable:true}
     if(u.pathname.includes('/comments/'))return {comments:rows,total:rows.length}
@@ -196,16 +197,24 @@ test('only verified numeric GitHub identity supplies remote avatar; link and ava
   },'https://kaoyan.dad.ac.cn/resources/math1.questions/#resource-comments')
   await flush()
   const first=d.querySelector('[data-ri-comment-id="a"]'),bad=d.querySelector('[data-ri-comment-id="b"]'),invalidLogin=d.querySelector('[data-ri-comment-id="c"]')
-  const image=first.querySelector('.ri-avatar img'),profile=first.querySelector('a.ri-author-name')
+  const image=first.querySelector('.ri-avatar img'),profile=first.querySelector('a.ri-author-name'),avatar=first.querySelector('a.ri-avatar')
   assert.equal(image.src,'https://avatars.githubusercontent.com/u/114509813?s=80')
   assert.equal(image.referrerPolicy,'no-referrer')
   assert.equal(profile.href,'https://github.com/CHNragdoll')
   assert.equal(profile.rel,'noopener noreferrer')
+  assert.equal(avatar.href,profile.href)
+  assert.equal(avatar.target,'_blank');assert.equal(avatar.rel,'noopener noreferrer')
+  assert.equal(avatar.getAttribute('aria-label'),'在 GitHub 查看 CHNragdoll 的主页')
+  assert.equal(avatar.getAttribute('aria-hidden'),null)
   assert.match(first.textContent,/维护者/)
   assert.ok(!bad.querySelector('img'));assert.ok(!bad.querySelector('a.ri-author-name'))
-  assert.ok(!invalidLogin.querySelector('a.ri-author-name'))
+  assert.ok(!invalidLogin.querySelector('a.ri-author-name,a.ri-avatar'))
+  assert.ok(!bad.querySelector('a.ri-avatar'))
+  assert.ok(!d.querySelector('[data-ri-comment-id="d"] a.ri-avatar,[data-ri-comment-id="d"] a.ri-author-name'))
   assert.ok(!d.body.innerHTML.includes('evil.svg'))
   image.dispatchEvent(new w.Event('error'));assert.ok(!first.querySelector('img'));assert.equal(first.querySelector('.ri-avatar').textContent,'C')
+  assert.equal(first.querySelector('a.ri-avatar').href,profile.href)
+  avatar.focus();assert.equal(d.activeElement,avatar)
   assert.equal(first.querySelector('.ri-comment-text').textContent,'可读')
 })
 test('loopback synthetic identities use distinct initials and no avatar fetch or profile link',async t=>{
@@ -218,7 +227,7 @@ test('loopback synthetic identities use distinct initials and no avatar fetch or
   },'http://127.0.0.1:8731/resources/math1.questions/#resource-comments')
   await flush()
   assert.deepEqual([...d.querySelectorAll('.ri-comment .ri-avatar')].map(e=>e.textContent),['R1','R2'])
-  assert.equal(d.querySelectorAll('.ri-comment img,.ri-comment a.ri-author-name').length,0)
+  assert.equal(d.querySelectorAll('.ri-comment img,.ri-comment a.ri-author-name,.ri-comment a.ri-avatar').length,0)
   assert.equal(d.querySelectorAll('.ri-test-badge').length,2);assert.ok(calls.every(c=>c[0].hostname==='127.0.0.1'))
 })
 

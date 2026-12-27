@@ -53,6 +53,8 @@ html[data-theme=dark] :is(.ri-toolbar .ri-like[aria-pressed=true],.ri-burst){col
   inline-size:42px;block-size:42px;border-radius:50%;background:var(--ri-fill);
   color:var(--ri-accent);font-size:1.03rem;font-weight:750;line-height:1;user-select:none
 }
+.ri-panel a.ri-avatar{cursor:pointer;text-decoration:none}
+.ri-panel a.ri-avatar:hover{background:var(--hover,#e9f1ff);color:var(--ri-accent)}
 .ri-panel .ri-avatar-image{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;opacity:0}
 .ri-panel .ri-avatar-loaded{opacity:1}
 .ri-panel .ri-identity{margin:0 0 20px;min-width:0}

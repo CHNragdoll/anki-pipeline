@@ -30,12 +30,25 @@
     return /^[a-zA-Z0-9](?:[a-zA-Z0-9]|-(?=[a-zA-Z0-9])){0,38}$/.test(name)?name:null
   }
   const testIdentity=user=>local && /^test-(reader[12]|owner)$/.test(String(user?.id||''))
+  function githubProfile(user) {
+    const name=githubLogin(user)
+    return !local && githubId(user) && name?'https://github.com/'+encodeURIComponent(name):null
+  }
+  function profileLink(node,url) {
+    node.href=url;node.target='_blank';node.rel='noopener noreferrer'
+    return node
+  }
   function avatar(user) {
     const login=String(user?.login||'删').trim()
     const mock=testIdentity(user)?login.match(/^local-reader([12])$/):null
     const letter=mock?'R'+mock[1]:Array.from(testIdentity(user)?login.replace(/^local-/,''):login)[0]||'—'
-    const node=el('span',letter.toUpperCase(),'ri-avatar')
-    node.setAttribute('aria-hidden','true')
+    const url=githubProfile(user)
+    const node=el(url?'a':'span',letter.toUpperCase(),'ri-avatar')
+    if(url) {
+      profileLink(node,url)
+      node.setAttribute('aria-label','在 GitHub 查看 '+user.login+' 的主页')
+      node.title='GitHub 主页：'+user.login
+    } else node.setAttribute('aria-hidden','true')
     const id=!local && githubId(user)
     if(id) {
       const img=el('img',null,'ri-avatar-image');img.alt='';img.width=80;img.height=80
@@ -47,9 +60,9 @@
     return node
   }
   function profile(user,fallback,cls='ri-author-name') {
-    const name=githubLogin(user),canLink=!local && githubId(user) && name
-    const node=el(canLink?'a':'strong',String(user?.login||fallback),cls)
-    if(canLink){node.href='https://github.com/'+encodeURIComponent(name);node.target='_blank';node.rel='noopener noreferrer'}
+    const url=githubProfile(user)
+    const node=el(url?'a':'strong',String(user?.login||fallback),cls)
+    if(url)profileLink(node,url)
     return node
   }
   const categories={question:'提问',correction:'勘误',feedback:'使用反馈',other:'其他'}
