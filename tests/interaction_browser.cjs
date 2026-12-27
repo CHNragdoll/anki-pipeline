@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+// Real browser, generated catalogue and local Worker/D1. Never opens an external asset.
+// Optional INTERACTION_EVIDENCE_DIR receives local test screenshots and a manifest.
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+const {startPreview}=require('../scripts/interaction_preview.cjs');
+const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
+(async()=>{
+  const temp=await fs.mkdtemp(path.join(os.tmpdir(),'anki-interaction-e2e-'));
+  const evidence=process.env.INTERACTION_EVIDENCE_DIR?path.resolve(process.env.INTERACTION_EVIDENCE_DIR):null;
+  const checks=[],screens=[],external=[],errors=[],mutations=[],tracked=[];
+  const math='math1.questions',zip='annual2027.core',member=zip+'-01';
+  let browser,preview;
+  const pass=name=>{checks.push(name);console.log('PASS '+name)};
+  try{
+    if(evidence)await fs.mkdir(evidence,{recursive:true});
+    preview=await startPreview({state:temp,port:0});const origin=preview.origin;
+    const runPort=Number(new URL(origin).port);
+    const exe=process.env.CHROMIUM_PATH||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':undefined);
+    browser=await chromium.launch({headless:true,executablePath:exe,args:['--disable-background-networking','--no-proxy-server','--host-resolver-rules=MAP * 127.0.0.1']});
+    async function context(options={}){
+      const ctx=await browser.newContext({viewport:{width:1280,height:920},...options});
+      await ctx.route('**/*',r=>{
+        const u=new URL(r.request().url());
+        if(u.origin!==origin){external.push(u.origin+u.pathname);return r.abort()}
+        if(/^\/(api\/download-source|d\/)/.test(u.pathname)){tracked.push(u.pathname);return r.abort()}
+        if(r.request().method()!=='GET'&&u.pathname.startsWith('/api/interactions/'))mutations.push(r.request().method()+' '+u.pathname);
+        return r.continue();
+      });
+      ctx.on('page',p=>p.on('pageerror',e=>errors.push(String(e))));return ctx;
+    }
+    const desktop=await context(),page=await desktop.newPage(),mobile=await context({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:1}),phone=await mobile.newPage();
+    for(const p of [page,phone])p.setDefaultTimeout(7500);
+    const box=(p,id)=>p.locator('[data-interaction-slot="'+id+'"]').first();
+    const like=(p,id)=>box(p,id).locator('[data-ri-like]');
+    const waitText=(p,selector,expected)=>p.waitForFunction(([sel,str])=>Array.from(document.querySelectorAll(sel)).some(e=>e.textContent.trim()===str),[selector,expected]);
+    async function waitLike(p,id,n){try{await waitText(p,'[data-interaction-slot="'+id+'"] [data-ri-like]',n)}catch(e){console.error('Expected',id,n,'in',p.url(),'control:',await like(p,id).allTextContents(),'requests blocked',external,'JS errors',errors,'body:',(await p.locator('body').innerText()).slice(0,1200));throw e}}
+    const detail=(id,legacy=false)=>origin+(legacy?'/anki-pipeline':'')+'/resources/'+id+'/';
+    const submit=async(p,body)=>{await p.locator('.ri-compose [name="body"]').first().fill(body);await p.locator('.ri-compose [data-ri-submit]').first().click();await waitText(p,'.ri-comment-text',body)};
+    async function identify(p,id){await p.locator('.ri-local > summary').click();await p.locator('[data-ri-local-identity="'+id+'"]').click();await p.waitForFunction(id=>document.querySelector('.ri-identity')?.textContent.includes('local-'+id),id)}
+    async function shot(p,file,focus,crop=false){
+      if(!evidence)return;
+      await focus.waitFor({state:'visible'});
+      await focus.evaluate(e=>{document.documentElement.style.scrollBehavior='auto';e.scrollIntoView({block:'center',behavior:'instant'})});
+      const rect=await focus.boundingBox(),vp=p.viewportSize();assert.ok(rect&&rect.width>20&&rect.height>10);
+      if(!crop)assert.ok(rect.y>=0&&rect.y+rect.height<=vp.height+1,'Screenshot target must be within viewport: '+file);
+      const opts={path:path.join(evidence,file),animations:'disabled'};
+      if(crop)await focus.screenshot(opts);else await p.screenshot(opts);
+      screens.push(file);
+    }
+    if(process.env.PREVIEW_DEBUG)page.on('response',async r=>{if(r.url().includes('/api/interactions/')||r.status()>=400)console.log(r.status(),r.url(),(await r.text().catch(()=>'' )).slice(0,200))});
+    await page.goto(detail(math));await waitLike(page,math,'♡ 0');
+    const direct=await page.locator('a[href*="/releases/download/"]').first().getAttribute('href');assert.match(direct,/^https:\/\/github\.com\/CHNragdoll\/anki-pipeline\/releases\/download\/math-exams\/.*\.pdf$/i);
+    const oldCount=await page.locator('[data-download-count]').first().textContent();
+    await like(page,math).click();await waitLike(page,math,'♥ 1');
+    await page.reload();await waitLike(page,math,'♥ 1');await shot(page,'desktop-math-like.png',box(page,math));assert.equal(await page.locator('[data-download-count]').first().textContent(),oldCount);
+    await page.goto(origin+'/catalog/math/');await waitLike(page,math,'♥ 1');await like(page,math).click();await waitLike(page,math,'♡ 0');
+    await page.goto(origin+'/math/');await waitLike(page,math,'♡ 0');
+    await page.goto(detail(math));await waitLike(page,math,'♡ 0');pass('数学一详情、科目资料目录和传统下载表共享点赞，可撤销；刷新和下载指标不受影响');
+    await page.goto(detail(member)+'#resource-comments');await waitLike(page,zip,'♡ 0');
+    assert.equal(await page.locator('#resource-comments').getAttribute('data-slot'),zip);
+    await like(page,zip).click();await waitLike(page,zip,'♥ 1');
+    await identify(page,'reader1');
+    const sample='本机验收：整包更新后，请保留此条资料反馈。';await submit(page,sample);
+    await page.goto(detail(zip)+'#resource-comments');await waitLike(page,zip,'♥ 1');await waitText(page,'.ri-comment-text',sample);
+    const commentId=await page.locator('[data-ri-comment-id]').first().getAttribute('data-ri-comment-id');assert.ok(commentId);
+    assert.match(await page.locator('[data-ri-comment-id]').first().textContent(),/留言时版本：.*\.zip/i);
+    await shot(page,'desktop-zip-thread.png',page.locator('#resource-comments'),true);pass('ZIP 成员与父包共用点赞及留言；留言保存真实 ZIP 版本');
+    await phone.goto(detail(math));await waitLike(phone,math,'♡ 0');await shot(phone,'mobile-math-controls.png',box(phone,math));
+    await phone.goto(detail(zip)+'#resource-comments');await waitLike(phone,zip,'♡ 1');await waitText(phone,'.ri-comment-text',sample);
+    assert.equal(await phone.getByRole('button',{name:'编辑',exact:true}).count(),0);
+    await identify(phone,'reader2');assert.equal(await phone.getByRole('button',{name:'编辑',exact:true}).count(),0);
+    await phone.getByRole('button',{name:'回复',exact:true}).click();
+    const reply='本机验收回复。';const replyForm=phone.locator('[data-ri-comment-id] .ri-compose');
+    await replyForm.locator('textarea').fill(reply);await replyForm.locator('[data-ri-submit]').click();await waitText(phone,'.ri-comment-text',reply);
+    await shot(phone,'mobile-zip-reply.png',phone.locator('.ri-comment-text').filter({hasText:reply}));
+    assert.ok(await phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));pass('手机访客可读、模拟其他读者可回复但不能编辑原文，390px 无横向溢出');
+    await page.goto(detail(zip,true)+'#resource-comments');await waitText(page,'.ri-comment-text',sample);
+    const legacyLike=like(page,zip);assert.equal(await legacyLike.evaluate(n=>n.tagName),'A');
+    assert.equal(await legacyLike.getAttribute('href'),detail(zip)+'#resource-comments');assert.equal(await page.locator('.ri-compose').count(),0);pass('旧官网路径可读共享留言；点赞和写入指向新官网对应资源');
+    await page.goto(detail(zip)+'#resource-comments');await identify(page,'owner');
+    await page.getByRole('button',{name:'隐藏',exact:true}).first().click();await waitText(page,'.ri-badges','已隐藏');
+    await phone.reload();await phone.locator('.ri-list-note').filter({hasText:'还没有留言'}).waitFor();assert.equal(await phone.locator('[data-ri-comment-id]').count(),0);
+    await page.getByRole('button',{name:'恢复显示',exact:true}).click();await waitText(page,'.ri-comment-text',sample);
+    await phone.reload();await waitText(phone,'.ri-comment-text',sample);pass('维护者可隐藏及恢复，另一读者真实刷新后同步');
+    const featured='redbook2027.anki';await page.goto(origin+'/');await waitLike(page,featured,'♡ 0');await like(page,featured).click();await waitLike(page,featured,'♥ 1');
+    await page.goto(detail(featured));await waitLike(page,featured,'♥ 1');pass('首页真实精选卡与该资料详情共享同一累计点赞');
+    const offline=await context(),fall=await offline.newPage();await fall.route('**/api/interactions/**',r=>r.abort());
+    await fall.goto(detail(math));await fall.getByRole('button',{name:/互动暂不可用/}).first().waitFor();assert.equal(await fall.locator('a[href*="/releases/download/"]').first().getAttribute('href'),direct);
+    const noop=await context({javaScriptEnabled:false}),raw=await noop.newPage();await raw.goto(detail(math));assert.equal(await raw.locator('a[href*="/releases/download/"]').first().getAttribute('href'),direct);
+    pass('互动 API 故障和禁用 JavaScript 时真实 Release 直链仍保留，没有实际发起下载');
+    const oldBlocked=preview.blocked.slice();await preview.close();preview=null;
+    preview=await startPreview({state:temp,port:runPort,generate:false});
+    await phone.goto(detail(zip)+'#resource-comments');await waitText(phone,'.ri-comment-text',sample);await waitLike(phone,zip,'♡ 1');
+    assert.equal(preview.origin,origin);pass('重新启动同一本地 D1 后点赞和讨论保留');
+    assert.deepEqual(oldBlocked.concat(preview.blocked),[]);assert.deepEqual(tracked,[]);assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
+    pass('真实浏览器零外链请求、零线上下载计数请求、Worker 零外部 fetch、零未捕获页面异常');
+    const summary={time:new Date().toISOString(),checks,screens,mutations,remoteRequests:external,trackingRequests:tracked,pageErrors:errors,
+      environment:'loopback + generated official pages + actual Worker + Miniflare D1 + isolated synthetic test roles; no real GitHub OAuth or production deployment'};
+    if(evidence)await fs.writeFile(path.join(evidence,'e2e.json'),JSON.stringify(summary,null,2)+'\n');
+    console.log(JSON.stringify(summary));
+  }finally{await browser?.close();await preview?.close();await fs.rm(temp,{recursive:true,force:true})}
+})().catch(e=>{console.error(e);process.exitCode=1});

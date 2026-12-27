@@ -190,6 +190,25 @@ flowchart LR
     MetricsHome --> MetricsSource
     MetricsSource --> MetricsSourceArchive --> MetricsMac
   end
+  %% Local interaction feature: c9372a2c2 plus this branch; no production deployment.
+  subgraph Interactions["资料块互动 · 本地验收"]
+    direction LR
+    InteractionRegistry["白名单 · 稳定 download slot<br/>ZIP 内文件归父块"]
+    InteractionUI["资料卡与详情页<br/>有用／评论／勘误"]
+    InteractionRoute["公开官网 Worker · 独立互动路由<br/>不参与下载跳转"]
+    InteractionAuth["评论身份<br/>GitHub 登录／本机专用测试身份"]
+    InteractionDB[("独立 INTERACTIONS_DB<br/>有效赞、版本留言与管理状态")]
+    InteractionRegistry --> InteractionRoute
+    InteractionUI -->|点赞、撤销、分页读写| InteractionRoute
+    InteractionAuth -->|评论身份与权限| InteractionRoute
+    InteractionRoute --> InteractionDB
+  end
+  MetricsPages -->|旧站共用公开计数| InteractionUI
+  MetricsAlias -->|主站互动入口| InteractionUI
+  class InteractionUI delivery;
+  class InteractionRegistry,InteractionDB data;
+  class InteractionRoute,InteractionAuth host;
+  style Interactions fill:#f0fcf5,stroke:#d7eddf,color:#3d6e53
   Release --> MetricsCollect
   Maintainer --> MetricsJob
   class MetricsAPI,MetricsJob,MetricsSearch,MetricsAnalytics,MetricsLocalScheduler host;

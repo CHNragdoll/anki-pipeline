@@ -589,6 +589,8 @@ macOS「Star 记录」读取公开统计站、GitHub API、运行快照和本地
 
 [下载来源归因](docs/DOWNLOAD_SOURCE_ATTRIBUTION.md) 是可选的独立指标：新官网、旧 GitHub Pages、主 README 的可归因请求按日汇总，只在 Star 记录显示所有者报表。原 GitHub Release 下载量口径不变；README 下载按钮经过来源入口，可使用[原始直链清单](docs/DIRECT_DOWNLOADS.md)直接下载。图基于 `06a7ea7` 及本次来源统计变更。
 
+官网[资料块点赞与专属留言](docs/RESOURCE_INTERACTIONS.md)的本地实现以 `c9372a2c2` 为基线。互动跟随原有下载栏目（download slot），而非文件名或网址；换版不另起计数。互动库与下载统计库、所有者私有统计站隔离。图中绿色「资料块互动」区域用于本地验收，不能据此认定线上已启用。
+
 点击图片查看完整高清原图；也可打开 [SVG 矢量版](assets/architecture/anki-pipeline-full-20261024.svg) 放大查看；[可编辑 Mermaid 图源](assets/architecture/anki-pipeline-full-20261024.mmd)随项目更新同步维护。
 
 [![Anki Pipeline 完整项目架构图：PostgreSQL 共享总库、书籍映射、词频审核、统一投影与 Anki/Web 交付](assets/architecture/anki-pipeline-full-20261024.png)](assets/architecture/anki-pipeline-full-20261024.png)
