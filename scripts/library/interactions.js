@@ -52,7 +52,8 @@
       const like=box.querySelector('[data-ri-like]'), thread=box.querySelector('[data-ri-thread]')
       const error=box.querySelector('.ri-error')
       const n=item?format(item.likes):'—', nc=item?format(item.comments):'—'
-      like.textContent=(item?.liked?'♥ ':'♡ ')+n
+      like.querySelector('.ri-like-heart').textContent=item?.liked?'♥':'♡'
+      like.querySelector('.ri-like-count').textContent=n
       like.setAttribute('aria-label',(legacy?'前往新官网点赞':item?.liked?'撤销点赞':'点赞')+'，'+(item?n+' 个赞':'数量暂不可用'))
       like.setAttribute('aria-pressed', String(!!item?.liked))
       if (!legacy) like.disabled=!item || waiting || state==='failed'
@@ -81,10 +82,31 @@
   }
   if(channel) channel.onmessage=e=>{if(typeof e.data==='string'&&data.has(e.data))refresh(e.data)}
   window.addEventListener('pageshow',e=>{if(e.persisted){states.clear();scan()}})
-  async function toggle(id) {
+  // Only a successful mutation animates the clicked instance. A summary fetch,
+  // failed request, or another copy of the same slot never pretends to be a tap.
+  function animateFeedback(button,liked,countChanged) {
+    if(!button?.isConnected || (typeof matchMedia==='function' && matchMedia('(prefers-reduced-motion: reduce)').matches))return
+    const heart=button.querySelector('.ri-like-heart'), count=button.querySelector('.ri-like-count')
+    const ease='cubic-bezier(.22,.8,.3,1)'
+    try {
+      for(const node of [heart,count])for(const a of node.getAnimations?.()||[])a.cancel()
+      heart.animate?.(liked?[
+        {transform:'scale(.90)'},{transform:'scale(1.25)',offset:.42},{transform:'scale(1)'}
+      ]:[
+        {transform:'scale(1.05)'},{transform:'scale(.92)',offset:.45},{transform:'scale(1)'}
+      ],{duration:liked?300:190,easing:ease})
+      if(countChanged) count.animate?.([
+        {transform:'translateY('+(liked?'2px':'-2px')+')',opacity:.8},
+        {transform:'translateY('+(liked?'-1px':'1px')+')',opacity:1,offset:.55},
+        {transform:'translateY(0)',opacity:1}
+      ],{duration:liked?240:190,easing:ease})
+    } catch {} // Animation support must never affect the count or the download.
+  }
+  async function toggle(id,button) {
     if (!data.has(id)||busy.has(id)) return
     busy.add(id); paint(id)
     const liked=!data.get(id).liked
+    let feedback=null
     try {
       const put=() => request('likes/'+encodeURIComponent(id),{method:'PUT',body:{liked}})
       let item
@@ -93,9 +115,15 @@
         await refresh(id); item=await put()
       }
       if(!valid(item)) throw Error('invalid_response')
+      const before=data.get(id)
+      if(before.liked!==item.liked && item.liked===liked)
+        feedback={liked:item.liked,countChanged:before.likes!==item.likes}
       data.set(id,item); states.set(id,'ready'); broadcast(id)
     } catch {states.set(id,'failed')}
-    finally {busy.delete(id);paint(id)}
+    finally {
+      busy.delete(id);paint(id)
+      if(feedback)animateFeedback(button,feedback.liked,feedback.countChanged)
+    }
   }
   function mount(box) {
     if (mounted.has(box)) return
@@ -104,8 +132,11 @@
     mounted.add(box);box.classList.add('ri-toolbar')
     const like=el(legacy?'a':'button',null,'ri-like')
     like.dataset.riLike=''
+    const heart=el('span','♡','ri-like-heart'), count=el('span','—','ri-like-count')
+    heart.setAttribute('aria-hidden','true');count.setAttribute('aria-hidden','true')
+    like.append(heart,' ',count)
     if(legacy) {like.href=returnUrl();like.title='在新官网打开当前页面，再点赞'}
-    else {like.type='button';like.onclick=()=>toggle(id);like.title='喜欢这份资料；再次点击可撤销'}
+    else {like.type='button';like.onclick=()=>toggle(id,like);like.title='喜欢这份资料；再次点击可撤销'}
     const thread=el('a',null,'ri-thread')
     thread.dataset.riThread=''
     const panel=document.getElementById('resource-comments')

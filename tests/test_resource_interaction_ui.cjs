@@ -7,9 +7,16 @@ const slot='math1.questions'
 const panel='<details id="resource-comments" data-slot="'+slot+'"><summary>资料评论</summary><div data-ri-comments></div></details>'
 const toolbar=(id=slot)=>'<span data-interaction-slot="'+id+'"></span>'
 const result=(n=0,liked=false,comments=0)=>({likes:n,comments,liked})
-function setup(t,html,handler,url='http://127.0.0.1:8731/resources/math1.questions/') {
+function setup(t,html,handler,url='http://127.0.0.1:8731/resources/math1.questions/',options={}) {
   const dom=new JSDOM(html,{url,runScripts:'outside-only'});t.after(()=>dom.window.close())
   const {window:w}=dom,calls=[]
+  if(options.animations) {
+    w.matchMedia=()=>({matches:!!options.reduced})
+    w.Element.prototype.animate=function(frames,timing){
+      options.animations.push({element:this,frames,timing})
+      return {cancel(){}}
+    }
+  }
   w.fetch=async function(url,options) {
     const u=new URL(url),body=options.body?JSON.parse(options.body):null
     calls.push([u,options,body]);const response=await handler(u,options,body)
@@ -78,4 +85,50 @@ test('test identity only when explicitly enabled on loopback; authenticated comm
   assert.equal(posted[1].year,2026);assert.equal(posted[1].question,'17');assert.equal(posted[1].version,undefined)
   assert.equal(posted[0].headers['X-CSRF-Token'],'local-csrf')
   assert.ok(calls.every(c=>c[0].hostname==='127.0.0.1'))
+})
+
+test('only confirmed local state changes animate the clicked heart and count; failure, a busy click and unchanged reply do not',async t=>{
+  const animations=[],state={n:9,liked:false}
+  let complete,mode='normal'
+  const {d,calls}=setup(t,toolbar()+toolbar(),(u,o,b)=>{
+    if(o.method==='PUT')return new Promise(resolve=>{
+      complete=()=>{
+        if(mode==='fail')return resolve({error:'unavailable'})
+        if(mode!=='unchanged'&&b.liked!==state.liked){state.n+=b.liked?1:-1;state.liked=b.liked}
+        resolve(result(state.n,state.liked))
+      }
+    })
+    return {items:{[slot]:result(state.n,state.liked)}}
+  },'http://127.0.0.1:8731/resources/math1.questions/',{animations})
+  await flush()
+  const buttons=Array.from(d.querySelectorAll('[data-ri-like]')),button=buttons[0]
+  assert.equal(animations.length,0)
+  button.click();button.click();await flush()
+  assert.equal(calls.filter(c=>c[1].method==='PUT').length,1)
+  assert.equal(animations.length,0,'No optimistic animation while awaiting the server')
+  complete();await flush();assert.equal(animations.length,2)
+  assert.equal(button.textContent,'♥ 10')
+  assert.equal(buttons[1].textContent,'♥ 10')
+  assert.equal(animations[0].element,button.querySelector('.ri-like-heart'))
+  assert.equal(animations[1].element,button.querySelector('.ri-like-count'))
+  assert.equal(animations[0].timing.duration,300)
+  assert.equal(animations[1].timing.duration,240)
+  button.click();await flush();complete();await flush()
+  assert.equal(animations.length,4)
+  assert.equal(animations[2].timing.duration,190)
+  assert.equal(button.textContent,'♡ 9')
+  // An idempotent/unchanged acknowledgement never replays a successful animation.
+  mode='unchanged';button.click();await flush();complete();await flush()
+  assert.equal(animations.length,4);assert.equal(button.textContent,'♡ 9')
+  mode='fail';button.click();await flush();complete();await flush()
+  assert.equal(animations.length,4);assert.equal(button.textContent,'♡ 9')
+  assert.ok(button.disabled);assert.match(button.parentElement.textContent,/暂不可用/)
+})
+test('reduced motion updates confirmed state and count without animating either',async t=>{
+  const animations=[]
+  const {d}=setup(t,toolbar(),(u,o,b)=>o.method==='PUT'?result(b.liked?1:0,b.liked):{items:{[slot]:result()}},
+    'http://127.0.0.1:8731/resources/math1.questions/',{animations,reduced:true})
+  await flush();const b=d.querySelector('[data-ri-like]')
+  b.click();await flush();assert.equal(b.textContent,'♥ 1');assert.equal(b.getAttribute('aria-pressed'),'true')
+  b.click();await flush();assert.equal(b.textContent,'♡ 0');assert.deepEqual(animations,[])
 })

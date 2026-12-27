@@ -1,7 +1,10 @@
 /* Small, secondary actions. Never replace the primary download control. */
 .ri-toolbar{display:inline-flex!important;vertical-align:middle;align-items:center;gap:.28em;flex-wrap:wrap;margin:.18em .45em;font:500 .84rem/1.4 system-ui,sans-serif;color:var(--muted,#526378)}
 .ri-toolbar .ri-like,.ri-toolbar a.ri-thread,.ri-toolbar a.ri-like,.ri-toolbar .ri-error{display:inline-flex!important;align-items:center;min-height:32px;min-width:24px;padding:1px 5px;margin:0;box-shadow:none;border:0;border-radius:5px;background:transparent;color:inherit;font:inherit;white-space:nowrap;text-decoration:none;cursor:pointer}
-.ri-toolbar .ri-like:hover,.ri-toolbar .ri-thread:hover,.ri-panel button:not(:disabled):hover{background:color-mix(in srgb,currentColor 8%,transparent)}
+.ri-toolbar .ri-like:hover,.ri-toolbar .ri-thread:hover,.ri-panel button:not(.ri-primary):not(:disabled):hover{background:color-mix(in srgb,currentColor 8%,transparent)}
+.ri-toolbar .ri-like{gap:.23em}
+.ri-toolbar .ri-like-heart{display:inline-block;flex:none;inline-size:1.05em;font-size:1.12em;line-height:1;text-align:center;transform-origin:center}
+.ri-toolbar .ri-like-count{display:inline-block;font-variant-numeric:tabular-nums;align-self:center;transform-origin:center}
 .ri-toolbar .ri-like[aria-pressed=true]{color:#ad304a}
 .ri-toolbar :disabled{cursor:default;opacity:.7}
 .ri-toolbar .ri-error{font-size:.78rem;text-decoration:underline}
@@ -21,7 +24,8 @@
 .ri-panel .ri-fields label{display:grid;gap:3px;font-size:.84rem;color:var(--muted,#526378)}
 .ri-panel .ri-fields input{max-width:12em}
 .ri-panel button,.ri-panel .ri-login{font:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;padding:5px 10px;min-height:33px;border-radius:6px;border:1px solid var(--line,#c4d0dc);color:var(--blue,#245bd7);background:transparent}
-.ri-panel button.ri-primary{background:var(--blue,#245bd7);color:white;justify-self:start;border-color:transparent}
+.ri-panel button.ri-primary{background:#205ce3;color:#fff;justify-self:start;border-color:transparent;font-weight:600}
+.ri-panel button.ri-primary:not(:disabled):is(:hover,:focus-visible){background:#1749ba;color:#fff}
 .ri-panel button:disabled{opacity:.6;cursor:progress}
 .ri-panel .ri-tools{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
 .ri-panel .ri-tools button{font-size:.8rem}

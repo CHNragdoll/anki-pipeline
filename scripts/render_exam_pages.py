@@ -424,7 +424,7 @@ def instrument_downloads(output, readme, measurement_id):
     for subject in (*PAGES, "answer-sheets", "workbooks"):
         page = output / subject / "index.html"
         html = re.sub(r"""<a href=(["'])([^"']+)\1""", tag_link, page.read_text())
-        interaction_ui = '<link rel="stylesheet" href="../library/interactions.css?v=1"><script defer src="../library/interactions.js?v=1"></script>'
+        interaction_ui = '<link rel="stylesheet" href="../library/interactions.css?v=2"><script defer src="../library/interactions.js?v=2"></script>'
         html = html.replace("</head>", interaction_ui + "\n</head>", 1)
         if tracking:
             html = html.replace("</head>", script + "\n</head>", 1)
