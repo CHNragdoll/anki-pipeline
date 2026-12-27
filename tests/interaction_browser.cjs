@@ -29,12 +29,21 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
       });
       // Observe native animations only; never fabricate a successful API call or a visual event.
       await ctx.addInitScript(()=>{
-        const original=Element.prototype.animate;window.__observedInteractionMotion=[];
+        const original=Element.prototype.animate;window.__observedInteractionMotion=[];window.__particleHandles=new WeakMap();window.__particleFinishes=[];
         Element.prototype.animate=function(...args){
           const result=Reflect.apply(original,this,args);
+          if(this.matches('.ri-particle')){
+            window.__particleHandles.set(this,result);
+            // Observer subscribes before business cleanup; read the actual computed opacity at native finish.
+            result.addEventListener('finish',()=>{
+              const st=getComputedStyle(this);
+              window.__particleFinishes.push({shape:this.dataset.shape,opacity:Number(st.opacity),transform:st.transform,
+                time:result.currentTime,duration:result.effect.getTiming().duration,connected:this.isConnected});
+            },{once:true});
+          }
           if(this.matches('.ri-like-heart,.ri-like-count,.ri-burst .ri-particle')){
             window.__observedInteractionMotion.push({part:this.className,keyframes:result.effect.getKeyframes().map(k=>k.transform).filter(Boolean),
-              durationMs:result.effect.getTiming().duration,pressed:this.closest('[data-ri-like]')?.getAttribute('aria-pressed')});
+              durationMs:result.effect.getTiming().duration,fill:result.effect.getTiming().fill,pressed:this.closest('[data-ri-like]')?.getAttribute('aria-pressed')});
           }
           return result;
         };
@@ -78,11 +87,27 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
     const direct=await page.locator('a[href*="/releases/download/"]').first().getAttribute('href');assert.match(direct,/^https:\/\/github\.com\/CHNragdoll\/anki-pipeline\/releases\/download\/math-exams\/.*\.pdf$/i);
     const oldCount=await page.locator('[data-download-count]').first().textContent();
     assert.deepEqual(await page.evaluate(()=>window.__observedInteractionMotion),[],'No motion for first paint');
+    await page.evaluate(()=>{
+      // Native rendering-frame sampling; keep the actual Animation handles even after finish.
+      window.__particleFrames=[];window.__particleSampleDone=false;
+      let seenParticle=false,seenLayer=false,start=performance.now();
+      requestAnimationFrame(function sample(t){
+        const layerCount=document.querySelectorAll('.ri-burst').length,particles=Array.from(document.querySelectorAll('.ri-particle')).map((p,index)=>{
+          const a=window.__particleHandles.get(p),st=getComputedStyle(p);
+          return {index,shape:p.dataset.shape,opacity:Number(st.opacity),transform:st.transform,time:a?.currentTime,duration:a?.effect?.getTiming().duration,state:a?.playState};
+        });
+        if(particles.length)seenParticle=true;if(layerCount)seenLayer=true;
+        window.__particleFrames.push({elapsed:Math.round(t-start),layerCount,particles});
+        if(seenParticle&&seenLayer&&!layerCount){window.__particleSampleDone=true;return}
+        if(t-start<3000)requestAnimationFrame(sample);
+      });
+    });
     await like(page,math).click();await waitLike(page,math,'♥ 1');
     likeMotion.on=await page.evaluate(()=>window.__observedInteractionMotion);
     assert.equal(likeMotion.on.filter(x=>x.part.includes('ri-like-heart')).length,1,'One heart, only for the confirmed click');
     assert.equal(likeMotion.on.filter(x=>x.part.includes('ri-like-count')).length,1,'One number, only for the confirmed click');
     assert.equal(likeMotion.on.filter(x=>x.part.includes('ri-particle')).length,8,'Eight particles on the tapped resource');
+    assert.ok(likeMotion.on.filter(x=>x.part.includes('ri-particle')).every(x=>x.fill==='forwards'),'Completed particles cannot revert to the initial CSS frame');
     assert.ok(likeMotion.on.every(x=>x.pressed==='true' && Number.isFinite(x.durationMs)&&x.durationMs<=600));
     assert.equal(await like(page,math).locator('.ri-burst .ri-particle').count(),8);
     assert.equal(await page.locator('.ri-burst').count(),1,'Only clicked item gets a particle layer');
@@ -91,9 +116,32 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
       // Capture the live effect without advancing/pausing browser animations or adding visual elements.
       await page.screenshot({path:path.join(evidence,'desktop-like-burst.png'),animations:'allow'});screens.push('desktop-like-burst.png');
     }
-    await page.locator('.ri-burst').waitFor({state:'detached',timeout:2500});likeMotion.cleaned=true;
+    await page.waitForFunction(()=>window.__particleFrames.some(f=>f.layerCount===1&&f.particles.length===0),null,{timeout:2500});
+    if(evidence){await page.screenshot({path:path.join(evidence,'desktop-like-tail-after.png'),animations:'allow'});screens.push('desktop-like-tail-after.png')}
+    await page.waitForFunction(()=>window.__particleSampleDone,null,{timeout:2500});
+    const particleFrames=await page.evaluate(()=>window.__particleFrames);
+    assert.ok(particleFrames.some(f=>f.particles.length===8&&f.particles.some(p=>p.opacity>0)));
+    const finished=particleFrames.flatMap(f=>f.particles.filter(p=>p.state==='finished'||Number.isFinite(p.time)&&p.time>=p.duration).map(p=>({frame:f.elapsed,...p})));
+    assert.ok(finished.every(p=>p.opacity<=.01),'Any frame retaining a finished particle must be fully transparent: '+JSON.stringify(finished.filter(p=>p.opacity>.01)));
+    assert.equal(particleFrames.at(-1).layerCount,0);
+    assert.equal(await page.locator('.ri-burst').count(),0);likeMotion.cleaned=true;
+    const finishedAtNativeEvent=await page.evaluate(()=>window.__particleFinishes);
+    assert.equal(finishedAtNativeEvent.length,8,'Every actual particle reached its native finish event');
+    assert.ok(finishedAtNativeEvent.every(p=>p.connected&&p.opacity<=.01&&p.time>=p.duration),'All eight particles fully transparent on native finish before removal');
+    const particleTail={frames:particleFrames.length,finishedSamples:finished.length,finishedAtNativeEvent,visibleFinished:finished.filter(p=>p.opacity>.01),emptyLayerFrames:particleFrames.filter(f=>f.layerCount===1&&f.particles.length===0).length};
+    likeMotion.tail=particleTail;
+    if(evidence)await fs.writeFile(path.join(evidence,'like-tail-after.json'),JSON.stringify({time:new Date().toISOString(),...particleTail,particleFrames},null,2)+'\n');
     assert.ok(likeMotion.on.some(x=>x.part.includes('ri-like-heart') && x.pressed==='true' && x.keyframes.length>0));
     assert.ok(likeMotion.on.some(x=>x.part.includes('ri-like-count') && x.pressed==='true' && x.keyframes.length>0));
+    await like(page,math).click();await waitLike(page,math,'♡ 0');
+    await like(page,math).click();await waitLike(page,math,'♥ 1');
+    await page.locator('.ri-burst').waitFor({state:'attached'});
+    await like(page,math).click();await waitLike(page,math,'♡ 0');
+    assert.equal(await page.locator('.ri-burst').count(),0,'Undo during animation clears every particle');
+    await like(page,math).click();await waitLike(page,math,'♥ 1');
+    assert.equal(await page.locator('.ri-burst').count(),1,'A later tap creates only its own burst');
+    assert.equal(await page.locator('.ri-burst .ri-particle').count(),8);
+    await page.locator('.ri-burst').waitFor({state:'detached',timeout:2500});likeMotion.rapidUndoAndRelike=true;
     await page.reload();await waitLike(page,math,'♥ 1');await shot(page,'desktop-math-like.png',box(page,math));assert.equal(await page.locator('[data-download-count]').first().textContent(),oldCount);
     await page.goto(origin+'/catalog/math/');await waitLike(page,math,'♥ 1');await like(page,math).click();await waitLike(page,math,'♡ 0');
     likeMotion.off=await page.evaluate(()=>window.__observedInteractionMotion);

@@ -13,9 +13,9 @@ function setup(t,html,handler,url='http://127.0.0.1:8731/resources/math1.questio
   if(options.animations) {
     w.matchMedia=()=>({matches:!!options.reduced})
     w.Element.prototype.animate=function(frames,timing){
-      const animation={element:this,frames,timing,cancelled:false}
+      const animation={element:this,frames,timing,cancelled:false,finishListener:null}
       options.animations.push(animation)
-      return {cancel(){animation.cancelled=true}}
+      return {cancel(){animation.cancelled=true},addEventListener(type,listener){if(type==='finish')animation.finishListener=listener}}
     }
   }
   w.fetch=async function(url,options) {
@@ -122,6 +122,15 @@ test('confirmed successful like bursts only on the clicked heart; subsequent ope
   assert.equal(animations[1].timing.duration,320)
   assert.ok(animations.slice(2).every(a=>particles.includes(a.element)))
   assert.deepEqual(new Set(particles.map(x=>x.dataset.shape)),new Set(['ray','dot']))
+  // When a short-duration ray finishes before another particle, the underlying
+  // CSS cannot flash a colored bar at the original heart position.
+  assert.ok(particles.every(p=>p.style.opacity==='0'))
+  assert.ok(animations.slice(2).every(a=>a.timing.fill==='forwards'&&a.frames.at(-1).opacity===0))
+  assert.ok(animations.slice(2).every(a=>typeof a.finishListener==='function'))
+  const firstParticle=animations[2].element
+  animations[2].finishListener()
+  assert.equal(firstParticle.isConnected,false)
+  assert.equal(burst.querySelectorAll('.ri-particle').length,7)
   // Clicking a different toolbar for the same slot stops the first burst immediately.
   buttons[1].click();assert.equal(button.querySelector('.ri-burst'),null)
   assert.ok(animations.slice(0,10).every(a=>a.cancelled))

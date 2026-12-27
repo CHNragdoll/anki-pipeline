@@ -115,7 +115,10 @@
     const record={animations:[],burst:null,timer:0}
     feedbacks.set(button,record)
     const animate=(node,frames,timing)=>{
-      if(typeof node?.animate==='function')record.animations.push(node.animate(frames,timing))
+      if(typeof node?.animate!=='function')return null
+      const animation=node.animate(frames,timing)
+      record.animations.push(animation)
+      return animation
     }
     const ease='cubic-bezier(.22,.8,.3,1)'
     try {
@@ -147,17 +150,24 @@
         for(let i=0;i<8;i++) {
           const particle=el('span',null,'ri-particle')
           particle.dataset.shape=i%2?'dot':'ray'
+          // Unanimated particles must be invisible. WAAPI's default fill:none
+          // otherwise restores the static colored bar at the heart center
+          // between its final frame and the layer's fallback cleanup.
+          particle.style.opacity='0'
           burst.append(particle)
           const angle=i*45-90, radians=angle*Math.PI/180, far=i%2?27:23
           const transform=(radius,scale)=>'translate(-50%, -50%) translate('+
             (Math.cos(radians)*radius).toFixed(2)+'px, '+(Math.sin(radians)*radius).toFixed(2)+
             'px) rotate('+angle+'deg) scale('+scale+')'
-          animate(particle,[
+          const animation=animate(particle,[
             {transform:transform(4,.45),opacity:0},
             {transform:transform(11,1.12),opacity:1,offset:.22},
             {transform:transform(far,1),opacity:.76,offset:.68},
             {transform:transform(far+5,.32),opacity:0}
-          ],{duration:440+(i%3)*24,easing:'cubic-bezier(.15,.65,.3,1)'})
+          ],{duration:440+(i%3)*24,easing:'cubic-bezier(.15,.65,.3,1)',fill:'forwards'})
+          // Lock the finished transparent frame, then detach individually.
+          // The fallback timer still cleans the layer and cancelled handles.
+          animation?.addEventListener?.('finish',()=>particle.remove(),{once:true})
         }
       }
       // Clear the layer and owned WAAPI handles even when a browser throttles
