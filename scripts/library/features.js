@@ -196,6 +196,11 @@ library.news = async (items,group,detail,repo) => {
     a.textContent=row.title||row.label
     meta.textContent=(row.state ? (row.state==='closed'?'已关闭':'未关闭')+' · ' : '')+row.date
     a.append(meta)
+    if(row.id && !detail) {
+      const entry=document.createElement('article'),tools=document.createElement('span')
+      tools.dataset.interactionSlot=row.parent||row.id;entry.append(a,tools)
+      return entry
+    }
     return a
   }
   if (detail) {
@@ -251,6 +256,7 @@ library.news = async (items,group,detail,repo) => {
       for(const r of rows.slice(shown,shown+6))feed.append(entry(r,key))
       shown+=6
       if (shown<rows.length) feed.append(more)
+      document.dispatchEvent(new Event('library:interactions'))
     }
     more.onclick=append
     append()

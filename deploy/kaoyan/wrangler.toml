@@ -15,3 +15,11 @@ DOWNLOAD_ATTRIBUTION_ENABLED = "0"
 # binding = "DOWNLOAD_SOURCES_DB"
 # database_name = "anki-download-sources"
 # database_id = "<your database id>"
+
+# Independent resource interactions. Keep off until local review/approved deployment.
+INTERACTIONS_ENABLED = "0"
+# Set INTERACTIONS_SIGNING_KEY as a Worker secret; never commit its value.
+# [[d1_databases]]
+# binding = "INTERACTIONS_DB"
+# database_name = "anki-resource-interactions"
+# database_id = "<approved interaction database id>"

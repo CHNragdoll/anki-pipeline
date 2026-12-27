@@ -11,10 +11,10 @@ import sys
 import xml.etree.ElementTree as ET
 
 if __package__:
-    from . import download_sources
+    from . import download_sources, interaction_catalog
     from .project_download_slots import AUDITED_RELEASE, AUDITED_ZIP, asset_links, exam_download_table, readme_slots, slot_details
 else:
-    import download_sources
+    import download_sources, interaction_catalog
     from project_download_slots import AUDITED_RELEASE, AUDITED_ZIP, asset_links, exam_download_table, readme_slots, slot_details
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -403,17 +403,20 @@ def insert_analytics_notice(html):
 
 
 def instrument_downloads(output, readme, measurement_id):
-    if not measurement_id and not source_tracking_flag():
-        return
+    tracking = bool(measurement_id or source_tracking_flag())
     if measurement_id and not re.fullmatch(r"G-[A-Z0-9]+", measurement_id):
         raise ValueError("Invalid GA4 measurement ID")
     slots = readme_slots(readme)
-    shutil.copyfile(ROOT / "scripts/exam_download_analytics.js", output / "download-analytics.js")
+    if tracking:
+        shutil.copyfile(ROOT / "scripts/exam_download_analytics.js", output / "download-analytics.js")
 
     def tag_link(match):
         link, = asset_links(match[2]) or (None,)
         slot = slots.get(link)
-        return match[0] + (f' data-download-slot="{escape(slot)}"' if slot else "")
+        if not slot:
+            return match[0]
+        marker = f' data-interaction-download="{escape(slot)}"'
+        return match[0] + (f' data-download-slot="{escape(slot)}"' if tracking else "") + marker
 
     flag = source_tracking_flag()
     script = f'<script {flag}defer src="../download-analytics.js?v=6" data-measurement-id="{measurement_id}"></script>'
@@ -421,8 +424,12 @@ def instrument_downloads(output, readme, measurement_id):
     for subject in (*PAGES, "answer-sheets", "workbooks"):
         page = output / subject / "index.html"
         html = re.sub(r"""<a href=(["'])([^"']+)\1""", tag_link, page.read_text())
-        html = html.replace("</head>", script + "\n</head>", 1)
-        page.write_text(insert_analytics_notice(html.replace("</footer>", disclosure + "</footer>", 1)))
+        interaction_ui = '<link rel="stylesheet" href="../library/interactions.css?v=6"><script defer src="../library/interactions.js?v=5"></script>'
+        html = html.replace("</head>", interaction_ui + "\n</head>", 1)
+        if tracking:
+            html = html.replace("</head>", script + "\n</head>", 1)
+            html = insert_analytics_notice(html.replace("</footer>", disclosure + "</footer>", 1))
+        page.write_text(html)
 
 
 class SitemapPageMetadata(HTMLParser):
@@ -699,6 +706,14 @@ def library_pages(output, html, catalog):
                     "__POPUP_POLICY__", " allow-popups-to-escape-sandbox" if sentence_links else ""
                 )
                 content = content.replace('<div id="results"></div>', '<div id="results"></div>' + preview)
+        panel = ""
+        if detail:
+            slot = escape(items[0].get("parent") or items[0]["id"])
+            shared = "整包共用评论区，各版本的留言都会保留。" if items[0].get("parent") or items[0].get("members") else "资料换版后，之前的留言也会保留。"
+            panel = (f'<section class="ri-panel" id="resource-comments" data-slot="{slot}" aria-labelledby="resource-comments-heading">'
+                     f'<h2 class="ri-panel-heading" id="resource-comments-heading">资料评论</h2><p class="ri-intro">{shared}</p>'
+                     '<div data-ri-comments></div><noscript>请启用 JavaScript 以加载留言。</noscript></section>')
+        content = content.replace("__INTERACTION_PANEL__", panel)
         content = content.replace("__CONTINUE_STUDY__", guidance)
         if pdf and not items[0].get("parent") and pdf["years"] not in title:
             page_title = f"{title}（{pdf['years']}）"
@@ -860,7 +875,7 @@ def render_library(output, readme, measurement_id):
     shutil.copyfile(source / "favicon.ico", output / "favicon.ico")
     shutil.copyfile(source / "favicon-32.png", output / "favicon.png")
     shutil.copyfile(source / "touch.png", output / "apple-touch-icon.png")
-    for filename in ("features.js", "features.css", "favicon-32.png", "books.svg", "home.js", "home.css", "brand.svg", "brand.png", "touch.png", "zip.svg"):
+    for filename in ("interactions.js", "interaction-comments.js", "interactions.css", "features.js", "features.css", "favicon-32.png", "books.svg", "home.js", "home.css", "brand.svg", "brand.png", "touch.png", "zip.svg"):
         shutil.copyfile(source / filename, target / filename)
     previews = {key: [f"./{key}/{name}" for name in config["previews"]][:4]
                 for key, config in PAGES.items()}
@@ -902,6 +917,7 @@ def render_library(output, readme, measurement_id):
     (target / "news.json").write_text(json.dumps({k: public.get(k, []) for k in ("issues", "discussions")}, ensure_ascii=False))
     catalog = dict(items=items, previews=previews, updated=data.get("collected_at"), titles=LIBRARY_PAGES)
     counts = {item["id"]: item["count"] for item in items}
+    (target / "interaction-slots.json").write_text(json.dumps(interaction_catalog.build(items, files, (ROOT / "docs/EXAM_DOWNLOAD_CHECKSUMS.md").read_text()), ensure_ascii=False))
     (target / "downloads.json").write_text(json.dumps(dict(updated=catalog["updated"], counts=counts)))
     html = (source / "home.html").read_text().replace("__SITE__", SITE).replace("__REPO__", REPO)
     if measurement_id or source_tracking_flag():
