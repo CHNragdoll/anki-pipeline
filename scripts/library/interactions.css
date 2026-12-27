@@ -14,6 +14,7 @@
 .ri-particle{position:absolute;display:block;left:0;top:0;pointer-events:none;background:currentColor;border-radius:999px;inline-size:4px;block-size:4px;transform-origin:center}
 .ri-particle[data-shape=ray]{inline-size:8px;block-size:2px}
 .ri-toolbar :disabled{cursor:default;opacity:.7}
+.ri-toolbar .ri-like[aria-busy=true]{cursor:progress;opacity:1}
 .ri-toolbar .ri-error{font-size:.78rem;text-decoration:underline}
 .ri-toolbar .ri-error[hidden]{display:none!important}
 .ri-toolbar :focus-visible,.ri-panel :focus-visible{outline:2px solid var(--blue,#245bd7);outline-offset:3px}

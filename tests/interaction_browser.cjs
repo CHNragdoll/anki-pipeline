@@ -29,7 +29,11 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
       });
       // Observe native animations only; never fabricate a successful API call or a visual event.
       await ctx.addInitScript(()=>{
-        const original=Element.prototype.animate;window.__observedInteractionMotion=[];window.__particleHandles=new WeakMap();window.__particleFinishes=[];
+        const original=Element.prototype.animate;window.__observedInteractionMotion=[];window.__particleHandles=new WeakMap();window.__particleFinishes=[];window.__likeClicks=[];window.__likeClickAt=null;
+        document.addEventListener('click',event=>{
+          const btn=event.target?.closest?.('[data-ri-like]');
+          if(btn){window.__likeClickAt=performance.now();window.__likeClicks.push({at:window.__likeClickAt,trusted:event.isTrusted})}
+        },true);
         Element.prototype.animate=function(...args){
           const result=Reflect.apply(original,this,args);
           if(this.matches('.ri-particle')){
@@ -43,7 +47,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
           }
           if(this.matches('.ri-like-heart,.ri-like-count,.ri-burst .ri-particle')){
             window.__observedInteractionMotion.push({part:this.className,keyframes:result.effect.getKeyframes().map(k=>k.transform).filter(Boolean),
-              durationMs:result.effect.getTiming().duration,fill:result.effect.getTiming().fill,pressed:this.closest('[data-ri-like]')?.getAttribute('aria-pressed')});
+              clickToStartMs:window.__likeClickAt===null?null:performance.now()-window.__likeClickAt,durationMs:result.effect.getTiming().duration,fill:result.effect.getTiming().fill,pressed:this.closest('[data-ri-like]')?.getAttribute('aria-pressed')});
           }
           return result;
         };
@@ -131,20 +135,39 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
         if(t-start<3000)requestAnimationFrame(sample);
       });
     });
-    await like(page,math).click();await waitLike(page,math,'♥ 1');
+    // Hold the real Worker response for one second. No synthetic success payload: route.fetch hits isolated D1.
+    const likeEndpoint='**/api/interactions/likes/'+math;
+    let delayedRequests=0,putStatus=0,holdMs=0;
+    const delayAck=async route=>{
+      if(route.request().method()!=='PUT')return route.continue();
+      delayedRequests++;mutations.push('PUT /api/interactions/likes/'+math);
+      const real=await route.fetch();putStatus=real.status();
+      const since=performance.now();await new Promise(r=>setTimeout(r,1000));holdMs=performance.now()-since;
+      await route.fulfill({response:real});
+    };
+    await page.route(likeEndpoint,delayAck);
+    await like(page,math).click();await waitLike(page,math,'♥ 0');
+    assert.equal(await like(page,math).getAttribute('aria-busy'),'true');
+    assert.ok(await like(page,math).isDisabled());
+    const firstClick=await page.evaluate(()=>window.__likeClicks[0]);
+    assert.equal(firstClick.trusted,true);
     likeMotion.on=await page.evaluate(()=>window.__observedInteractionMotion);
-    assert.equal(likeMotion.on.filter(x=>x.part.includes('ri-like-heart')).length,1,'One heart, only for the confirmed click');
-    assert.equal(likeMotion.on.filter(x=>x.part.includes('ri-like-count')).length,1,'One number, only for the confirmed click');
+    assert.equal(likeMotion.on.filter(x=>x.part.includes('ri-like-heart')).length,1,'One heart starts immediately on the trusted click');
+    assert.equal(likeMotion.on.filter(x=>x.part.includes('ri-like-count')).length,1,'One number starts moving on the trusted click, without changing its value');
     assert.equal(likeMotion.on.filter(x=>x.part.includes('ri-particle')).length,8,'Eight particles on the tapped resource');
     assert.ok(likeMotion.on.filter(x=>x.part.includes('ri-particle')).every(x=>x.fill==='forwards'),'Completed particles cannot revert to the initial CSS frame');
     assert.ok(likeMotion.on.every(x=>x.pressed==='true' && Number.isFinite(x.durationMs)&&x.durationMs<=600));
     assert.equal(await like(page,math).locator('.ri-burst .ri-particle').count(),8);
     assert.equal(await page.locator('.ri-burst').count(),1,'Only clicked item gets a particle layer');
     assert.equal(await like(page,math).locator('.ri-burst').getAttribute('aria-hidden'),'true');
+    assert.ok(likeMotion.on.every(x=>Number.isFinite(x.clickToStartMs)&&x.clickToStartMs>=0&&x.clickToStartMs<50),'Local feedback should begin within the click turn, not the network delay');
     if(evidence){
-      // Capture the live effect without advancing/pausing browser animations or adding visual elements.
-      await page.screenshot({path:path.join(evidence,'desktop-like-burst.png'),animations:'allow'});screens.push('desktop-like-burst.png');
+      // Capture the live effect before the real response arrives; the confirmed text is still zero.
+      await page.screenshot({path:path.join(evidence,'desktop-like-burst-before-ack.png'),animations:'allow'});screens.push('desktop-like-burst-before-ack.png');
     }
+    const coords=await like(page,math).boundingBox();await page.mouse.click(coords.x+coords.width/2,coords.y+coords.height/2);
+    assert.equal(await like(page,math).getAttribute('aria-busy'),'true','Rapid duplicate clicks are blocked while the real request is pending');
+    await waitLike(page,math,'♥ 0');
     await page.waitForFunction(()=>window.__particleFrames.some(f=>f.layerCount===1&&f.particles.length===0),null,{timeout:2500});
     if(evidence){await page.screenshot({path:path.join(evidence,'desktop-like-tail-after.png'),animations:'allow'});screens.push('desktop-like-tail-after.png')}
     await page.waitForFunction(()=>window.__particleSampleDone,null,{timeout:2500});
@@ -162,7 +185,28 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
     if(evidence)await fs.writeFile(path.join(evidence,'like-tail-after.json'),JSON.stringify({time:new Date().toISOString(),...particleTail,particleFrames},null,2)+'\n');
     assert.ok(likeMotion.on.some(x=>x.part.includes('ri-like-heart') && x.pressed==='true' && x.keyframes.length>0));
     assert.ok(likeMotion.on.some(x=>x.part.includes('ri-like-count') && x.pressed==='true' && x.keyframes.length>0));
+    assert.equal(await like(page,math).getAttribute('aria-busy'),'true','Animation cleanup may finish before the slow acknowledgement');
+    assert.equal(await like(page,math).locator('.ri-like-count').textContent(),'0');
+    await waitLike(page,math,'♥ 1');assert.equal(await like(page,math).getAttribute('aria-busy'),null);
+    const ackAt=await page.evaluate(()=>performance.now()),motionsAfterAck=await page.evaluate(()=>window.__observedInteractionMotion.length);
+    assert.equal(putStatus,200);assert.equal(delayedRequests,1);assert.ok(holdMs>=990);assert.equal(motionsAfterAck,likeMotion.on.length,'Network acknowledgement must not replay animations');
+    likeMotion.delayedAck={holdMs,clickToHeartMs:likeMotion.on.find(x=>x.part.includes('ri-like-heart')).clickToStartMs,clickToAckObservedMs:ackAt-firstClick.at,
+      confirmedBefore:0,confirmedAfter:1,duplicateRequests:delayedRequests,animationsBeforeAck:likeMotion.on.length,animationsAfterAck:motionsAfterAck};
+    if(evidence)await shot(page,'desktop-like-count-after-ack.png',box(page,math),true);
+    await page.unroute(likeEndpoint,delayAck);
     await like(page,math).click();await waitLike(page,math,'♡ 0');
+    // Separate network-off scenario. Abort the PUT before any backend mutation; optimistic heart must roll back.
+    const failAck=async route=>{await new Promise(r=>setTimeout(r,300));await route.abort('failed')};
+    await page.route(likeEndpoint,failAck);
+    await like(page,math).click();await waitLike(page,math,'♥ 0');
+    assert.equal(await like(page,math).getAttribute('aria-busy'),'true');assert.equal(await page.locator('.ri-burst').count(),1);
+    await box(page,math).getByRole('button',{name:/互动暂不可用/}).waitFor();
+    await waitLike(page,math,'♡ 0');assert.equal(await like(page,math).getAttribute('aria-busy'),null);assert.equal(await page.locator('.ri-burst').count(),0);
+    await page.unroute(likeEndpoint,failAck);
+    await box(page,math).getByRole('button',{name:/互动暂不可用/}).click();await like(page,math).waitFor({state:'visible'});
+    await page.waitForFunction(()=>!document.querySelector('[data-ri-like]').disabled);
+    await waitLike(page,math,'♡ 0');likeMotion.failedRollsBack=true;
+
     await like(page,math).click();await waitLike(page,math,'♥ 1');
     await page.locator('.ri-burst').waitFor({state:'attached'});
     await like(page,math).click();await waitLike(page,math,'♡ 0');
@@ -184,7 +228,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
     likeMotion.reduced=await phone.evaluate(()=>window.__observedInteractionMotion);assert.deepEqual(likeMotion.reduced,[]);assert.equal(await phone.locator('.ri-burst').count(),0);
     await phone.emulateMedia({reducedMotion:'no-preference'});
     await page.bringToFront();await page.goto(origin+'/math/');await waitLike(page,math,'♡ 0');
-    await page.goto(detail(math));await waitLike(page,math,'♡ 0');pass('数学一详情、科目资料目录和传统下载表共享点赞，可撤销；刷新和下载指标不受影响');
+    await page.goto(detail(math));await waitLike(page,math,'♡ 0');pass('1000ms真实响应延迟下点赞即时动效、计数只在确认后改变、失败回退和重复点击；数学一跨页面同计数');
     await page.goto(detail(member));await waitLike(page,zip,'♡ 0');await verifyToolbar(page,zip,'0');
     await verifyDiscussionVisible(page);
     await thread(page,zip).click();await page.waitForURL(detail(member)+'#resource-comments');await verifyDiscussionVisible(page);
