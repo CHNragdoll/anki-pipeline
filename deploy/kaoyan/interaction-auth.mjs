@@ -1,6 +1,9 @@
 // Visitor-only authentication. Never consumes owner-dashboard secrets/cookies.
 const prefix = "/api/interactions/";
 const canonicalOrigin = "https://kaoyan.dad.ac.cn";
+// RFC 9207 issuer, not just the GitHub.com origin. See GitHub authentication
+// discovery documentation and its OAuth server metadata.
+const githubIssuer = "https://github.com/login/oauth";
 const sessionAge = 7 * 24 * 3600;
 const stateAge = 600;
 const encoder = new TextEncoder();
@@ -178,7 +181,7 @@ export async function authRoute(request,env,helpers) {
     const state=url.searchParams.get("state"),code=url.searchParams.get("code"),stateCookie=readCookie(request,c.stateName);
     const issuers=url.searchParams.getAll("iss");
     if(url.search.length>2048||url.searchParams.getAll("state").length!==1||url.searchParams.getAll("code").length!==1||
-       issuers.length>1||(issuers.length&&issuers[0]!=="https://github.com")||url.searchParams.size!==2+issuers.length||
+       issuers.length>1||(issuers.length&&issuers[0]!==githubIssuer)||url.searchParams.size!==2+issuers.length||
        !randomRE.test(state||"")||state!==stateCookie||typeof code!=="string"||!/^[A-Za-z0-9_-]{8,256}$/.test(code))
       return error("invalid_oauth_state",403);
     // Atomically consume the state before provider calls. A replay never reissues a session.
