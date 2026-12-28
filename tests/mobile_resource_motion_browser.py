@@ -14,6 +14,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import re
 import sys
+from time import monotonic
 from threading import Thread
 from urllib.parse import urlsplit
 
@@ -29,11 +30,87 @@ ROUTES = {
     "anki": ("resources/math1.anki/", ".deck-row", ".deck-top"),
 }
 PDF_DETAIL = "resources/math1.questions/"
+TAP_ROUTES = {
+    "zip": ("catalog/annual2027/", ".resource-row.zip-row", ".zip-icon"),
+    "pdf": ("catalog/math/", ".resource-row:has(.book-cover)", ".book-cover"),
+    "anki": ("catalog/anki/", ".resource-row.deck-row", ".deck-icon"),
+}
+TRACE = r'''(config) => {
+  const row=document.querySelector(config.selector);
+  const art=row.querySelector(config.artwork);
+  const read=el=>getComputedStyle(el);
+  const matrix=el=>{const transform=read(el).transform;return Array.from(new DOMMatrix(transform==='none'?undefined:transform).toFloat64Array(),v=>Math.round(v*10000)/10000)};
+  const state=()=> {
+    const out={mark:row.hasAttribute('data-touch-motion')||art.hasAttribute('data-touch-motion'), connected:row.isConnected, scroll:scrollY, viewer:!!document.querySelector('dialog.viewer[open]')};
+    if(config.kind==='zip'){
+      out.y=row.querySelector('.pull').transform.baseVal.getItem(0).matrix.f;
+      out.rails=[...row.querySelectorAll('.rail,.opening,.teeth path')].map(el=>el.getAttribute('d')).join('|');
+      out.handle=row.querySelector('.handle').getAttribute('transform');
+    }else if(config.kind==='pdf'){
+      const img=art.matches('img')?art:art.querySelector('img');
+      out.matrix=matrix(img);out.shadow=read(img).boxShadow;
+      const shadow=img.getAnimations().find(animation=>animation.transitionProperty==='box-shadow');
+      out.shadowGoal=shadow?.effect?.getKeyframes().at(-1)?.boxShadow||'';
+    }else {
+      out.back=matrix(row.querySelector('.deck-back'));
+      out.mid=matrix(row.querySelector('.deck-mid'));
+      out.top=matrix(row.querySelector('.deck-top'));
+      out.star=matrix(row.querySelector('.deck-star'));
+      out.glint=matrix(row.querySelector('.glint'));
+      out.deck=matrix(row.querySelector('.deck-icon svg'));
+    }
+    return out;
+  }
+  const trace={baseline:state(), frames:[], click:0, elapsed:0, clicks:0};
+  window.__resourceMotion=trace;
+  sessionStorage.removeItem('test.resource.motion');
+  let started=0;
+  function snapshot(now){
+    if(!started)return;
+    trace.elapsed=now-started;
+    trace.frames.push({t:trace.elapsed,...state()});
+    if(trace.elapsed<1600)requestAnimationFrame(snapshot);
+  }
+  document.addEventListener('click',e=>{
+    if(!row.contains(e.target))return;
+    trace.clicks++;
+    if(started)return;
+    trace.click=e.detail;
+    started=performance.now();snapshot(started);
+  },true);
+  addEventListener('pagehide',()=>{
+    if(started){
+      trace.elapsed=performance.now()-started;
+      trace.frames.push({t:trace.elapsed,...state()});
+    }
+    sessionStorage.setItem('test.resource.motion',JSON.stringify(trace));
+  },{once:true});
+}'''
+
+
+def distinct_intermediate(frames, key, start, goal):
+    return {round(f[key], 2) for f in frames if start+.35 < f[key] < goal-.35}
+
+
+def matrix_near(a, b, tol=.035):
+    return all(abs(x-y)<tol for x,y in zip(a,b))
+
+
+def scale(matrix):
+    return (matrix[0]**2 + matrix[1]**2) ** .5
+
 
 
 class LocalHandler(SimpleHTTPRequestHandler):
     def log_message(self, *_):
         pass
+
+    def copyfile(self, source, outputfile):
+        try:
+            super().copyfile(source, outputfile)
+        except (BrokenPipeError, ConnectionResetError):
+            # Ordinary navigation may abort lazy image responses.
+            pass
 
 
 @contextmanager
@@ -55,6 +132,9 @@ class Suite:
         self.failed = []
         self.count = 0
         self.blocked = set()
+        self.mock_asset = None
+        self.mock_requests = []
+
 
     def check(self, label, condition, observed=""):
         self.count += 1
@@ -63,6 +143,10 @@ class Suite:
             self.failed.append(label)
 
     def route(self, route):
+        if self.mock_asset == route.request.url:
+            # Exactly one real browser navigation can be tested without requesting the real asset.
+            self.mock_requests.append((route.request.method, monotonic()))
+            return route.fulfill(status=204)
         url = urlsplit(route.request.url)
         if (not route.request.url.startswith(self.origin)
                 or route.request.method not in {"GET", "HEAD"}
@@ -74,9 +158,9 @@ class Suite:
             route.continue_()
 
     @contextmanager
-    def page(self, width, *, mobile=False, reduced=False):
+    def page(self, width, *, mobile=False, reduced=False, hybrid=False):
         context = self.browser.new_context(
-            viewport={"width": width, "height": 844}, is_mobile=mobile, has_touch=mobile,
+            viewport={"width": width, "height": 844}, is_mobile=mobile, has_touch=mobile or hybrid,
             device_scale_factor=2 if mobile else 1, accept_downloads=False,
             service_workers="block", reduced_motion="reduce" if reduced else "no-preference",
         )
@@ -147,12 +231,13 @@ class Suite:
         visual = el.locator(art) if art else el
         x, y = point(el)
         unchanged = page.url
-        initial = visual.evaluate("e=>[getComputedStyle(e).transform,getComputedStyle(e).filter]")
+        computed = "e=>{const s=getComputedStyle(e); return [s.transform,s.filter,s.outlineStyle,s.outlineWidth,s.outlineColor,s.borderColor]}"
+        initial = visual.evaluate(computed)
         finger(cdp, "touchStart", x, y)
         marker = page.locator("[data-touch-pressed]")
-        now = visual.evaluate("e=>[getComputedStyle(e).transform,getComputedStyle(e).filter]")
+        now = visual.evaluate(computed)
         self.check(label + " immediate non-geometric press", marker.count() == 1
-                   and now[0] == initial[0] and now[1] != initial[1], f"{initial} → {now}")
+                   and now[0] == initial[0] and now[1:] != initial[1:], f"{initial} → {now}")
         self.check(label + " down does not activate", page.url == unchanged
                    and not page.locator("dialog.viewer[open]").count())
         # The mark must clear as soon as drag intent is visible, not only on release.
@@ -164,29 +249,312 @@ class Suite:
         self.check(label + " feedback never latches or opens a link after swipe",
                    not marker.count() and page.url == unchanged
                    and not page.locator("dialog.viewer[open]").count()
-                   and visual.evaluate("e=>getComputedStyle(e).filter") == initial[1])
+                   and visual.evaluate(computed)[1:] == initial[1:]
+                   and not page.locator("[data-touch-motion]").count())
 
-    def cover(self, page, mobile):
+    def cover(self, page, keyboard=False):
         self.visit(page, PDF_DETAIL)
         cover = page.locator(".book-cover")
         original = cover.evaluate("a=>a.href")
-        if not mobile:
+        if keyboard:
+            cover.focus()
+            page.keyboard.press("Enter")
+        else:
             cover.click()
-            expect(page).to_have_url(original)
-            self.check("desktop PDF cover still opens original image",
-                       page.url == original and page.locator("img").count() == 1)
+        expect(page).to_have_url(original)
+        self.check(f"{'keyboard' if keyboard else 'desktop mouse'} PDF cover still opens original image",
+                   page.url == original and page.locator("img").count() == 1)
+
+    def assert_trajectory(self, trace, kind, label, reduced=False, restore=False):
+        frames = trace["frames"]
+        baseline = trace["baseline"]
+        self.check(label + " exactly one genuine click", trace["clicks"] == 1 and trace["click"] >= 1)
+        if reduced:
+            same = (all(abs(fr["y"] - baseline["y"]) < .01 for fr in frames) if kind == "zip"
+                    else all(fr["matrix"] == baseline["matrix"] for fr in frames) if kind == "pdf"
+                    else all(fr[k] == baseline[k] for fr in frames
+                             for k in ("top", "mid", "back", "star", "glint", "deck")))
+            self.check(label + " reduced-motion has no decorative trajectory", same)
+            self.check(label + " reduced-motion has no animation marker", not any(f["mark"] for f in frames))
             return
-        cover.tap()
-        viewer = page.locator("dialog.viewer[open]")
-        shown = viewer.count() == 1
-        self.check("touch cover opens in viewer, not standalone image", shown)
-        if shown:
-            expect(viewer.locator(".paging span")).to_contain_text("封面")
-            self.check("touch cover is original image", viewer.locator(".canvas img").evaluate("img=>img.src") == original)
-            viewer.get_by_role("button", name="下一页").tap()
-            expect(viewer.locator(".paging span")).to_contain_text("原页")
-            viewer.get_by_role("button", name="关闭预览").tap()
-            expect(viewer).to_have_count(0)
+        self.check(label + " confirmed tap plays actual artwork", any(f["mark"] for f in frames))
+        if kind == "zip":
+            ys=[f["y"] for f in frames]
+            self.check(label + " starts fully closed", abs(baseline["y"] - 8) < .01)
+            self.check(label + " complete zipper travel with intermediate frames",
+                       max(ys) >= 30.5 and len(distinct_intermediate(frames, "y",8,31)) >= 3,
+                       f"{min(ys):.2f} → {max(ys):.2f} ({len(ys)} frames)")
+            self.check(label + " moving handle and rail/tooth geometry",
+                       len(set(f["rails"] for f in frames)) >= 4 and len(set(f["handle"] for f in frames)) >= 4)
+            if restore:
+                self.check(label + " zipper returns fully closed", abs(ys[-1]-8) < .05
+                           and frames[-1]["rails"] == baseline["rails"])
+        elif kind == "pdf":
+            goal=next((f for f in frames
+                       if abs(f["matrix"][0]-.9848) < .02 and abs(f["matrix"][1]) < .01
+                       and abs(f["matrix"][2]-.17365)<.025 and abs(f["matrix"][13]+3)<.25), None)
+            self.check(label + " reaches desktop 3D rotateY(-10deg) / translateY(-3px)",
+                       goal is not None, goal["matrix"] if goal else "")
+            # Computed CSS pixels are fractional between raf ticks; compare against
+            # the original desktop shadow with a small frame-sampling tolerance.
+            shadows = [[float(v) for v in re.findall(r"(-?\d+(?:\.\d+)?)px", f["shadow"])]
+                       for f in frames]
+            self.check(label + " 3D transition (not instant) and desktop raised shadow",
+                       len({tuple(f["matrix"]) for f in frames}) >= 4
+                       and any("4px 7px 15px" in f["shadowGoal"] or "4px 7px 15px" in f["shadow"] for f in frames)
+                       and any(len(v)>=3 and v[0]>=3.5 and v[1]>=6.3 and v[2]>=13.7 for v in shadows),
+                       "max blur "+str(max((v[2] for v in shadows if len(v)>=3),default=0)))
+            if restore:
+                self.check(label + " PDF cover returns to initial transform",
+                           matrix_near(frames[-1]["matrix"], baseline["matrix"]))
+        else:
+            self.check(label + " all three card layers fan open in distinct frames",
+                       all(len({tuple(f[k]) for f in frames}) >= 4 for k in ("back","mid","top"))
+                       and any(abs(f["top"][12]-3)<.35 and abs(f["top"][13]+5)<.35 for f in frames))
+            self.check(label + " star completes real flip, with clipped-scale midframe and recovery",
+                       min(scale(f["star"]) for f in frames) <= .23
+                       and any(scale(f["star"])>1.025 for f in frames)
+                       and abs(scale(frames[-1]["star"]) - scale(baseline["star"])) < .05,
+                       "min star X scale " + str(round(min(scale(f["star"]) for f in frames),3)))
+            glints=[scale(f["glint"]) for f in frames]
+            self.check(label + " full star glint pulse (not just flash)",
+                       max(glints) >= .9 and len({round(v,2) for v in glints if .08<v<.85}) >= 3
+                       and glints[-1] < .1,
+                       "peak glint " + str(round(max(glints),3)))
+            if restore:
+                self.check(label + " cards restack and star resets",
+                           all(matrix_near(frames[-1][k], baseline[k]) for k in
+                               ("back","mid","top","star","glint","deck")))
+
+    def stay_after_tap(self, page, cdp, kind, label, path, selector, art, reduced=False, visit=True):
+        if visit:
+            self.visit(page,path)
+        row=page.locator(selector).first
+        control=row.locator(art).first
+        x,y=point(control)
+        counts=row.locator("[data-download-count]").all_text_contents()
+        original=control.evaluate("el=>el.closest('a')?.href || ''")
+        source=page.url
+        history=page.evaluate("history.length")
+        nav=[]
+        page.on("framenavigated", lambda frame: nav.append(frame.url) if frame==page.main_frame else None)
+        page.wait_for_timeout(380)
+        page.evaluate(TRACE,{"kind":kind,"selector":selector,"artwork":art})
+        finger(cdp,"touchStart",x,y)
+        page.wait_for_timeout(50)
+        self.check(label+" touch down leaves URL and counters unchanged",
+                   page.url==source and row.locator("[data-download-count]").all_text_contents()==counts
+                   and page.locator("[data-touch-motion]").count()==0)
+        finger(cdp,"touchEnd")
+        # Give the longest Anki full animation (890+380ms) time to complete.
+        # Check actual navigation events as well as current URL; reopening the
+        # old page must not hide an inadvertent detail/image navigation.
+        page.wait_for_timeout(1680)
+        stayed = page.url == source and not nav and page.evaluate("history.length")==history
+        trace=page.evaluate("window.__resourceMotion") if stayed else None
+        self.check(label+" artwork did not navigate or open an image viewer",
+                   stayed and not page.locator("dialog.viewer").count(), nav)
+        if not trace or not trace["frames"]:
+            self.check(label+" complete local trajectory available",False)
+            return
+        self.assert_trajectory(trace,kind,label,reduced=reduced,restore=True)
+        self.check(label+" all markers and counters restored at same original route",
+                   page.locator("[data-touch-motion],[data-touch-pressed]").count()==0
+                   and row.locator("[data-download-count]").all_text_contents()==counts
+                   and control.evaluate("el=>el.closest('a')?.href || ''")==original
+                   and not any(f["viewer"] for f in trace["frames"]))
+
+    def motion_tap(self,page,cdp,kind,label,reduced=False,featured=False):
+        path,selector,art=("",".features a.deck-row",".deck-icon") if featured else TAP_ROUTES[kind]
+        self.stay_after_tap(page,cdp,kind,label,path,selector,art,reduced)
+
+    def featured_pdf(self,page,cdp,reduced=False,path="",index=1,visit=True,explicit=True):
+        if visit:
+            self.visit(page,path)
+        selector=f".features a:nth-child({index})"
+        row=page.locator(selector)
+        art=row.locator("img")
+        source=page.url
+        destination=row.evaluate("a=>a.href")
+        x,y=point(art)
+        page.wait_for_timeout(350)
+        page.evaluate(TRACE,{"kind":"pdf","selector":selector,"artwork":"img"})
+        finger(cdp,"touchStart",x,y); page.wait_for_timeout(50); finger(cdp,"touchEnd")
+        page.wait_for_timeout(1680)
+        trace=page.evaluate("window.__resourceMotion")
+        self.check("featured PDF stayed on current page with original destination",
+                   page.url==source and row.evaluate("a=>a.href")==destination
+                   and not page.locator("dialog.viewer").count())
+        if not trace or not trace["frames"]:
+            self.check("featured PDF complete trajectory present",False)
+            return
+        frames=trace["frames"]
+        self.check("featured PDF exact one real click",trace["clicks"]==1)
+        if reduced:
+            self.check("featured PDF no reduced-motion decoration",
+                       all(f["matrix"]==trace["baseline"]["matrix"] and not f["mark"] for f in frames))
+        else:
+            self.check("featured PDF lifts and rotates by original desktop trajectory",
+                       any(f["mark"] and abs(f["matrix"][13]+7)<.45 and abs(f["matrix"][1]-.08716)<.015 for f in frames)
+                       and len({tuple(f["matrix"]) for f in frames})>=4,
+                       f"minimum actual Y = {min(f['matrix'][13] for f in frames):.2f}")
+            self.check("featured PDF returns to original 9-degree cover",
+                       matrix_near(frames[-1]["matrix"],trace["baseline"]["matrix"]))
+        self.check("featured tap leaves no sticky animation or preview",
+                   page.locator("[data-touch-motion],[data-touch-pressed],dialog.viewer").count()==0)
+        if explicit:
+            self.explicit_link(page,row.locator("i"),destination,"featured explicit download/study text",cdp)
+
+    def sequential_art(self,page,cdp,label):
+        # Neither reload nor use Back between taps. An anchor may still own
+        # focus from the previous touch. A new artwork tap must not be
+        # swallowed by that anchor's focusout/blur.
+        self.visit(page,"")
+        for i in (1,2,3):
+            self.featured_pdf(page,cdp,index=i,visit=False,explicit=False)
+        path="catalog/all/"
+        self.visit(page,path)
+        choices=(
+            ("pdf",".resource-row:has(.book-cover)",".book-cover"),
+            ("zip",".resource-row.zip-row",".zip-icon"),
+            ("anki",".resource-row.deck-row",".deck-icon"),
+        )
+        for kind,selector,art in choices:
+            self.stay_after_tap(page,cdp,kind,label+" same-page "+kind,path,selector,art,visit=False)
+
+    def detail_motion(self,page,cdp,kind,label,reduced=False):
+        if kind=="pdf":
+            path,selector,art=PDF_DETAIL,"#results > div:has(.book-cover)",".book-cover"
+        elif kind=="zip":
+            path,selector,art=ROUTES["zip"][0],".zip-row",".zip-icon"
+        else:
+            path,selector,art=ROUTES["anki"][0],".deck-row",".deck-icon"
+        if reduced and kind!="pdf":
+            self.visit(page,path)
+            self.check(label+" reduced-motion decorative button is disabled",page.locator(selector).first.locator(art).is_disabled())
+            return
+        self.stay_after_tap(page,cdp,kind,label,path,selector,art,reduced)
+
+    def package_member(self,page,cdp,label,reduced=False):
+        path=ROUTES["zip"][0]
+        selector=".members a"
+        self.stay_after_tap(page,cdp,"pdf",label,path,selector,"img",reduced)
+        member=page.locator(selector).first
+        self.explicit_link(page,member.locator(".preview-action"),member.evaluate("a=>a.href"),label+" explicit preview text",cdp)
+
+    def explicit_link(self,page,target,destination,label,cdp):
+        x,y=point(target)
+        page.wait_for_timeout(200)
+        source=page.url;nav=[];requests=[]
+        page.on("framenavigated",lambda frame:nav.append(frame.url) if frame==page.main_frame else None)
+        page.on("request",lambda request: requests.append(request.url) if request.url==destination and request.is_navigation_request() else None)
+        page.evaluate("""() => {
+          sessionStorage.removeItem('test.explicit.link');
+          document.addEventListener('click', event=>{
+            const at=performance.timeOrigin+performance.now();
+            queueMicrotask(()=>sessionStorage.setItem('test.explicit.link',
+              JSON.stringify({at,prevented:event.defaultPrevented})));
+          },{capture:true,once:true});
+        }""")
+        finger(cdp,"touchStart",x,y);finger(cdp,"touchEnd")
+        expect(page).to_have_url(destination)
+        metric=page.evaluate("()=>{const m=JSON.parse(sessionStorage.getItem('test.explicit.link'));return m?{...m,elapsed:performance.timeOrigin-m.at}:null}")
+        # Compare the browser's actual navigationStart to the captured click,
+        # not automation latency or lazy content loading.
+        self.check(label+" immediately opens original URL once",
+                   metric and not metric["prevented"] and -10<=metric["elapsed"]<150
+                   and len(requests)==1 and nav==[destination],metric)
+        page.go_back(wait_until="domcontentloaded")
+        self.check(label+" single Back preserves source history",page.url==source)
+
+    def catalog_titles(self,page,cdp,label):
+        for kind,(path,selector,art) in TAP_ROUTES.items():
+            self.visit(page,path)
+            link=page.locator(selector).first.locator(".resource-link")
+            self.explicit_link(page,link,link.evaluate("a=>a.href"),label+" explicit "+kind+" title",cdp)
+
+    def interrupt_pending(self,page,cdp,label,mode):
+        path,selector,art=TAP_ROUTES["zip"]
+        self.visit(page,path)
+        row=page.locator(selector).first
+        icon=row.locator(art)
+        x,y=point(icon)
+        page.wait_for_timeout(450)
+        before=page.url
+        finger(cdp,"touchStart",x,y);finger(cdp,"touchEnd")
+        expect(row).to_have_attribute("data-touch-motion","")
+        page.wait_for_timeout(45)
+        if mode=="repeat":
+            finger(cdp,"touchStart",x,y);finger(cdp,"touchEnd")
+            page.wait_for_timeout(280)
+            self.check(label+" repeat tap plays artwork again without navigation",
+                       page.url==before and row.locator(".pull").evaluate("el=>el.transform.baseVal.getItem(0).matrix.f")>12)
+        elif mode=="scroll":
+            finger(cdp,"touchStart",x,y)
+            for j in range(1,7):
+                finger(cdp,"touchMove",x,y-j*19);page.wait_for_timeout(20)
+            finger(cdp,"touchEnd")
+        else:
+            finger(cdp,"touchStart",x,y)
+            cdp.send("Input.dispatchTouchEvent",{"type":"touchCancel","touchPoints":[]})
+        page.wait_for_timeout(1550)
+        self.check(label+" "+mode+" leaves same page and full rest pose",page.url==before
+                   and row.locator(".pull").evaluate("el=>el.transform.baseVal.getItem(0).matrix.f")==8
+                   and page.locator("[data-touch-motion],[data-touch-pressed]").count()==0)
+
+    def pinch(self,page,cdp,label):
+        path,selector,art=TAP_ROUTES["anki"]
+        self.visit(page,path)
+        row=page.locator(selector).first
+        x,y=point(row.locator(art))
+        before=page.url
+        page.wait_for_timeout(350)
+        cdp.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":x,"y":y,"id":1}]})
+        cdp.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":x,"y":y,"id":1},{"x":x+45,"y":y,"id":2}]})
+        for j in range(1,5):
+            cdp.send("Input.dispatchTouchEvent",{"type":"touchMove","touchPoints":[{"x":x-j*5,"y":y,"id":1},{"x":x+45+j*5,"y":y,"id":2}]})
+            page.wait_for_timeout(20)
+        cdp.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+        page.wait_for_timeout(1000)
+        self.check(label+" pinch never launches art or navigation", page.url==before
+                   and page.locator("[data-touch-motion],[data-touch-pressed]").count()==0)
+
+    def keyboard_art(self,page,kind):
+        path,selector,_=ROUTES[kind]
+        self.visit(page,path)
+        button=page.locator(selector).first.locator("button."+("zip-icon" if kind=="zip" else "deck-icon"))
+        self.check("desktop " + kind + " detail icon is accessible button", button.count()==1 and bool(button.get_attribute("aria-label")))
+        if button.count()!=1:return
+        button.focus()
+        button.press("Enter")
+        expect(button).to_have_attribute("data-touch-motion","")
+        self.check("keyboard " + kind + " detail plays without navigation",page.url==self.origin+path)
+        page.wait_for_timeout(1000)
+        page.mouse.move(0,0)
+        button.evaluate("el=>el.blur()")
+        page.wait_for_timeout(450)
+        self.check("keyboard " + kind + " released preview restores marker",button.get_attribute("data-touch-motion") is None)
+        button.click()
+        self.check("mouse " + kind + " detail remains usable without navigation",page.url==self.origin+path)
+
+    def direct_download(self,page,cdp,label):
+        self.visit(page,PDF_DETAIL)
+        anchor=page.locator("#results a[data-download-slot]").first
+        href=anchor.evaluate("a=>a.href")
+        self.mock_asset=href
+        self.mock_requests.clear()
+        x,y=point(anchor)
+        try:
+            finger(cdp,"touchStart",x,y)
+            started=monotonic()
+            finger(cdp,"touchEnd")
+            page.wait_for_timeout(1150)
+            self.check(label+" exactly one original download GET without waiting for decoration",
+                       len(self.mock_requests)==1 and self.mock_requests[0][0]=="GET"
+                       and self.mock_requests[0][1]-started<.35,
+                       [(m,round((t-started)*1000)) for m,t in self.mock_requests])
+        finally:
+            self.mock_asset=None
 
     def gallery(self, page, cdp, label):
         self.visit(page, PDF_DETAIL)
@@ -227,15 +595,33 @@ class Suite:
         members = package.locator(".members")
         original = members.locator("a").evaluate_all("as=>as.map(a=>a.href)")
         assert len(original) > 1
+        # Listen before the gesture so browser automation latency does not
+        # miss a legitimate 220ms animation that already completed.
+        members.evaluate("""e=>{
+            window.__viewAnimations=[];
+            window.__viewKeyframes=[];
+            e.addEventListener('animationstart',event=>{if(event.target===e)window.__viewAnimations.push(event.animationName)});
+            const pane=e.parentElement;
+            new MutationObserver(()=>{
+                if(pane.dataset.viewMotion!=='on')return;
+                const name=getComputedStyle(e).animationName;
+                const frames=e.getAnimations().find(a=>a.animationName===name)?.effect?.getKeyframes();
+                if(frames && !window.__viewKeyframes.some(x=>x.name===name))
+                    window.__viewKeyframes.push({name,frames});
+            }).observe(pane,{attributes:true,attributeFilter:['data-view-motion','data-mode']});
+        }""")
         for mode in ("grid", "list"):
             select = package.locator(f".view-switch button[data-mode={mode}]")
             select.tap()
             expect(select).to_have_attribute("aria-pressed", "true")
-            # Inspect the CSS name (not a timeout): even short animations must not be enabled.
-            self.check(label + " ZIP members " + mode + " switches without re-entry motion",
-                       members.evaluate("e=>getComputedStyle(e).animationName") == "none"
-                       and members.locator("a").evaluate_all("as=>as.map(a=>a.href)") == original)
-        members.locator("a").first.tap()
+            page.wait_for_timeout(350)
+            self.check(label + " ZIP members " + mode + " uses desktop switch animation exactly once",
+                       members.evaluate("(e,name)=>window.__viewKeyframes.some(x=>x.name===name&&x.frames.length>=2)&&window.__viewAnimations.filter(n=>n===name).length<=1","show-"+mode)
+                       and members.locator("a").evaluate_all("as=>as.map(a=>a.href)") == original,
+                       page.evaluate("window.__viewAnimations"))
+            self.check(label + " ZIP layout does not replay after switch",
+                       members.evaluate("e=>getComputedStyle(e).animationName") == "none")
+        members.locator("a .preview-action").first.tap()
         expect(page).to_have_url(original[0])
         expect(page.locator(".book-cover")).to_be_visible()
         self.check(label + " ZIP member opens local detail not a release download",
@@ -278,28 +664,60 @@ class Suite:
                            (hovered == start if reduced else hovered != start) and end == start,
                            f"{start} → {hovered} → {end}")
 
+    def normal_art_links(self,page,keyboard=False):
+        for kind,(path,selector,art) in TAP_ROUTES.items():
+            self.visit(page,path)
+            anchor=page.locator(selector).first.locator(art)
+            target=anchor.evaluate("el=>el.closest('a').href")
+            if keyboard:
+                anchor.focus();page.keyboard.press("Enter")
+            else:
+                anchor.click()
+            expect(page).to_have_url(target)
+            self.check(f"{'keyboard' if keyboard else 'mouse'} {kind} artwork original anchor navigation preserved",page.url==target)
+
     def run(self):
-        for width in (360, 390, 430):
-            label = f"touch {width}px"
-            with self.page(width, mobile=True) as (page, cdp):
-                self.check(label + " coarse/non-hovering", page.evaluate(
-                    "matchMedia('(pointer:coarse) and (hover:none)').matches"))
+        for width in (360,390,430):
+            label=f"touch {width}px"
+            with self.page(width,mobile=True) as (page,cdp):
+                self.check(label+" coarse/non-hovering",page.evaluate("matchMedia('(pointer:coarse) and (hover:none)').matches"))
                 for kind in ROUTES:
-                    self.touch_art(page, cdp, kind, f"{label} {kind}")
-                self.gallery(page, cdp, label)
-                self.zip_members(page, label)
-                self.trial(page, label)
-                for kind in ROUTES:
-                    self.actionable_touch(page, cdp, kind, f"{label} actionable {kind}")
-                self.cover(page, True)
-        self.desktop(False)
-        self.desktop(True)
-        with self.page(1280) as (page, _):
-            self.cover(page, False)
-        with self.page(390, mobile=True, reduced=True) as (page, cdp):
+                    self.touch_art(page,cdp,kind,f"{label} {kind}")
+                    self.actionable_touch(page,cdp,kind,f"{label} actionable {kind}")
+                    self.motion_tap(page,cdp,kind,f"{label} confirmed {kind}")
+                    self.detail_motion(page,cdp,kind,f"{label} detail {kind}")
+                self.gallery(page,cdp,label);self.zip_members(page,label);self.trial(page,label)
+                self.catalog_titles(page,cdp,label)
+                self.package_member(page,cdp,label+" ZIP child PDF")
+                if width==390:
+                    self.direct_download(page,cdp,label)
+                    self.motion_tap(page,cdp,"anki",label+" homepage featured Anki",featured=True)
+                    for path in ("","catalog/featured/"):
+                        for i in (1,2,3):self.featured_pdf(page,cdp,path=path,index=i)
+                    self.sequential_art(page,cdp,label)
+                    self.pinch(page,cdp,label)
+                    for interruption in ("scroll","cancel","repeat"):
+                        self.interrupt_pending(page,cdp,label+" ZIP",interruption)
+        self.desktop(False);self.desktop(True)
+        with self.page(1280) as (page,_):
+            self.cover(page)
+            self.cover(page,keyboard=True)
+            self.keyboard_art(page,"zip");self.keyboard_art(page,"anki")
+            self.normal_art_links(page);self.normal_art_links(page,keyboard=True)
+        with self.page(1024,hybrid=True) as (page,cdp):
+            for kind in ROUTES:self.motion_tap(page,cdp,kind,f"touchscreen desktop {kind}")
+            self.cover(page)
+            self.normal_art_links(page)
+        with self.page(390,mobile=True,reduced=True) as (page,cdp):
+            self.featured_pdf(page,cdp,reduced=True)
+            self.motion_tap(page,cdp,"anki","reduced featured Anki",reduced=True,featured=True)
             for kind in ROUTES:
-                self.touch_art(page, cdp, kind, f"touch 390px reduced-motion {kind}")
-                self.actionable_touch(page, cdp, kind, f"touch 390px reduced-motion actionable {kind}")
+                self.touch_art(page,cdp,kind,f"touch 390px reduced-motion {kind}")
+                self.actionable_touch(page,cdp,kind,f"touch 390px reduced-motion actionable {kind}")
+                self.motion_tap(page,cdp,kind,f"touch reduced {kind}",reduced=True)
+                self.detail_motion(page,cdp,kind,f"touch reduced detail {kind}",reduced=True)
+            self.package_member(page,cdp,"reduced ZIP child PDF",reduced=True)
+            self.catalog_titles(page,cdp,"reduced")
 
 
 def count_labels(row):

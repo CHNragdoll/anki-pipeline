@@ -136,12 +136,9 @@ function viewSwitch(container, bar, key) {
     if (!mode || mode === container.dataset.mode) return
     clearTimeout(motionTimer)
     delete container.dataset.viewMotion
-    // Only animate a deliberate keyboard/mouse view change. A later input
-    // modality change must not restart a grid that was already rendered.
-    if ((event.detail === 0 || (event.pointerType !== 'touch' && event.pointerType !== 'pen' &&
-         document.documentElement.dataset.motionInput !== 'touch')) &&
-        matchMedia('(any-hover: hover) and (any-pointer: fine)').matches &&
-        !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // Animate an intentional view change on any input device, not a
+    // hover/modality change or the initial layout.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       container.dataset.viewMotion = 'on'
       motionTimer = setTimeout(() => delete container.dataset.viewMotion, 300)
     }
@@ -153,15 +150,16 @@ function viewSwitch(container, bar, key) {
 // Mobile browsers can delay :active until they decide a gesture is a tap.
 // Show feedback on the touched control immediately; never claim the gesture.
 function installTouchFeedback() {
-  const targets = 'a.resource-link, a.book-cover, a.zip-icon, a.deck-icon, .members a, .leaves a, .view-switch button, .trial button, .viewer button, a[data-download-slot]'
+  const targets = 'a.resource-link, a.book-cover, a.zip-icon, button.zip-icon, a.deck-icon, button.deck-icon, .features a .deck-icon, .features a > img, .members a, .leaves a, .view-switch button, .trial button, .viewer button, a[data-download-slot]'
+  const artwork = '.book-cover, .zip-icon, .deck-icon, .features a > img, .members a'
   const root = document.documentElement
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   const passive = {capture:true, passive:true}
-  // A touch on a mouse-capable hybrid can leave :hover behind after release.
-  // Keep modality separate from the transient pressed control and keyboard focus.
+  function touchPointer(e) { return e.pointerType === 'touch' || e.pointerType === 'pen' }
   function modality(e) {
     if (e.pointerType === 'mouse') {
       if (root.dataset.motionInput) delete root.dataset.motionInput
-    } else if ((e.pointerType === 'touch' || e.pointerType === 'pen') && root.dataset.motionInput !== 'touch') {
+    } else if (touchPointer(e) && root.dataset.motionInput !== 'touch') {
       root.dataset.motionInput = 'touch'
     }
   }
@@ -169,33 +167,121 @@ function installTouchFeedback() {
   document.addEventListener('pointermove', e => {
     if (e.pointerType === 'mouse' && root.dataset.motionInput) modality(e)
   }, passive)
-  let active = null
+
+  let active = null, confirmed = null, pending = null, startedArtwork = null
+  function artworkOf(target) {
+    const element = target.closest?.(artwork)
+    return element && (!element.matches('.members a') || target.closest('img')) ? element : null
+  }
   function clear() {
     if (!active) return
     active.element.removeAttribute('data-touch-pressed')
     active.events.abort()
     active = null
   }
+  function mark(element, row, on) {
+    element.toggleAttribute('data-touch-motion',on)
+    if (row && row !== element) {
+      row.toggleAttribute('data-touch-motion',on)
+      row.dispatchEvent(new Event('library:touch-motion'))
+    }
+  }
+  function stop() {
+    if (!pending) return
+    const {element,row,timer} = pending
+    pending = null
+    clearTimeout(timer)
+    mark(element,row,false)
+  }
+  function interrupt() { confirmed = null; clear(); stop() }
+  function ordinary(event) {
+    return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
+  }
+  function consume(element) {
+    const valid = confirmed?.element === element && performance.now()-confirmed.time <= 800
+    confirmed = null
+    return valid
+  }
+  function play(element) {
+    if (reduced.matches) return
+    stop()
+    const row = element.closest('.resource-row, .zip-row, .deck-row')
+    const duration = element.matches('.deck-icon') ? 890 : element.matches('.zip-icon') ? 580 : 270
+    mark(element,row,true)
+    pending = {element,row,x:scrollX,y:scrollY,timer:setTimeout(stop,duration)}
+  }
+
   document.addEventListener('pointerdown', e => {
     modality(e)
-    if (active) { clear(); return } // Another pointer cancels, including pinch.
-    if (!e.isPrimary || e.button !== 0 || (e.pointerType !== 'touch' && e.pointerType !== 'pen')) return
     const element = e.target.closest?.(targets)
+    const art = touchPointer(e) && artworkOf(e.target)
+    startedArtwork = art ? {element:art,time:performance.now()} : null
+    confirmed = null
+    stop()
+    if (active) { clear(); return } // Another point cancels a pinch.
+    if (!e.isPrimary || e.button !== 0 || !touchPointer(e)) return
     if (!element || element.matches(':disabled, [aria-disabled="true"]')) return
     const events = new AbortController(), options = {capture:true, passive:true, signal:events.signal}
-    active = {element, events}
+    active = {element,events}
     element.setAttribute('data-touch-pressed','')
+    const moved = p => Math.hypot(p.clientX-e.clientX,p.clientY-e.clientY)>8
     document.addEventListener('pointermove', move => {
-      if (move.pointerId === e.pointerId && Math.hypot(move.clientX-e.clientX, move.clientY-e.clientY) > 8) clear()
+      if (move.pointerId === e.pointerId && moved(move)) clear()
     }, options)
-    const end = event => { if (event.pointerId === e.pointerId) clear() }
-    document.addEventListener('pointerup', end, options)
-    document.addEventListener('pointercancel', end, options)
-    document.addEventListener('scroll', clear, options)
-    document.addEventListener('visibilitychange', clear, options)
-    window.addEventListener('blur', clear, options)
-    window.addEventListener('pagehide', clear, options)
+    document.addEventListener('pointerup', up => {
+      if (up.pointerId !== e.pointerId) return
+      if (!moved(up)) {
+        confirmed = {element,time:performance.now()}
+        if (startedArtwork) startedArtwork.time = confirmed.time
+      }
+      clear()
+    }, options)
+    document.addEventListener('pointercancel', cancel => { if (cancel.pointerId === e.pointerId) clear() }, options)
   }, passive)
+  document.addEventListener('click', event => {
+    const origin = startedArtwork
+    startedArtwork = null
+    if (event.defaultPrevented || !ordinary(event)) return
+    // Some touch browsers retarget the final click to the enclosing anchor.
+    // Preserve only this known art-origin tap, not the other link text.
+    const fromArt = origin && performance.now()-origin.time <= 800 ? origin.element : null
+    const element = artworkOf(event.target) || (fromArt && event.target === fromArt.closest('a') ? fromArt : null)
+    if (!element) return
+    // The artwork is a hover-style visual preview on touch. A mobile tap
+    // never follows its image/resource URL, even in reduced-motion mode or
+    // if the browser reports a compatibility click after a canceled gesture.
+    // Title/description/read/download links and real mouse/keyboard or
+    // modified activations retain the original native link behavior.
+    const touchClick = event.detail !== 0 && (touchPointer(event) || root.dataset.motionInput === 'touch' || confirmed?.element === element || fromArt === element)
+    if (touchClick) {
+      root.dataset.motionInput = 'touch'
+      event.preventDefault()
+      if (consume(element)) play(element)
+      return
+    }
+    if (element.matches('button.zip-icon,button.deck-icon')) play(element)
+  })
+  document.addEventListener('scroll', event => {
+    // A transformed recommendation cover can create an internal scroll in
+    // its overflow:hidden card (especially when the link receives focus).
+    // That is not a swipe of the page and must not swallow the confirmed tap.
+    const cover = pending?.element
+    if (cover?.matches('.features a > img') && event.target === cover.closest('.features a') &&
+        scrollX === pending.x && scrollY === pending.y) return
+    interrupt()
+  }, passive)
+  document.addEventListener('wheel', interrupt, passive)
+  document.addEventListener('keydown', interrupt, passive)
+  document.addEventListener('contextmenu', interrupt, passive)
+  document.addEventListener('visibilitychange', interrupt, passive)
+  // Capture can see individual controls losing focus during a tap on the
+  // next cover. Only losing the browser window itself interrupts the tap.
+  window.addEventListener('blur', event => { if (event.target === window) interrupt() }, passive)
+  window.addEventListener('pagehide', interrupt, passive)
+  reduced.addEventListener('change', event => {
+    if (event.matches) stop()
+    for (const button of document.querySelectorAll('button.zip-icon,button.deck-icon')) button.disabled = event.matches
+  })
 }
 
 function animateZip(row, svg) {
@@ -215,7 +301,7 @@ function animateZip(row, svg) {
     animateZip.motion = {reduced, resets}
   }
   const {reduced, resets} = animateZip.motion
-  let progress = 0, goal = 0, frame = null, hover = false, focus = false
+  let progress = 0, goal = 0, frame = null, hover = false, focus = false, tapped = false
   const pieces = Array.from({length:14}, () => {
     const tooth = document.createElementNS(svg.namespaceURI,'path')
     teeth.append(tooth)
@@ -245,14 +331,14 @@ function animateZip(row, svg) {
   }
   function reset() {
     cancel()
-    hover = focus = false
+    hover = focus = tapped = false
     goal = 0
     if (progress !== 0) draw(0)
     progress = 0
   }
   function move() {
     if (reduced.matches) { reset(); return }
-    const to = Number(hover || focus)
+    const to = Number(hover || focus || tapped)
     if (goal === to) return
     goal = to
     cancel()
@@ -270,12 +356,13 @@ function animateZip(row, svg) {
   }
   draw(0)
   resets.set(row, reset)
+  row.addEventListener('library:touch-motion', () => { tapped = row.hasAttribute('data-touch-motion'); move() })
   // Test the actual pointer, not just the primary device (hybrid tablets).
   row.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { hover = true; move() } })
   row.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { hover = false; move() } })
   row.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') reset() })
   row.addEventListener('pointercancel', reset)
-  row.addEventListener('focusin', e => { focus = e.target.matches(':focus-visible'); move() })
+  row.addEventListener('focusin', e => { focus = e.target.matches(':focus-visible') && !e.target.matches('button.zip-icon'); move() })
   row.addEventListener('focusout', e => {
     if (!row.contains(e.relatedTarget)) { focus = false; move() }
   })
@@ -416,18 +503,20 @@ function refresh() {
       title.append(entry)
     }
     if (!row.pdf && row.url.endsWith('.zip')) {
-      const badge = detail ? document.createElement('span') : link('','../../resources/'+row.id+'/')
+      const badge = detail ? document.createElement('button') : link('','../../resources/'+row.id+'/')
       badge.className = 'zip-icon'
-      badge.setAttribute('aria-label',row.label+' ZIP')
+      badge.setAttribute('aria-label',detail ? '播放 ZIP 拉链动画' : row.label+' ZIP')
+      if (detail) { badge.type = 'button'; badge.disabled = matchMedia('(prefers-reduced-motion: reduce)').matches }
       badge.append($('#zip-icon').content.cloneNode(true))
       div.classList.add('zip-row')
       div.prepend(badge)
       animateZip(div,badge.querySelector('svg'))
     }
     if (row.url.endsWith('.apkg')) {
-      const deck = detail ? document.createElement('span') : link('','../../resources/'+row.id+'/')
+      const deck = detail ? document.createElement('button') : link('','../../resources/'+row.id+'/')
       deck.className = 'deck-icon'
-      deck.setAttribute('aria-label',row.label)
+      deck.setAttribute('aria-label',detail ? '播放 Anki 卡包动画' : row.label)
+      if (detail) { deck.type = 'button'; deck.disabled = matchMedia('(prefers-reduced-motion: reduce)').matches }
       deck.append($('#deck-art').content.cloneNode(true))
       div.classList.add('deck-row')
       div.prepend(deck)
