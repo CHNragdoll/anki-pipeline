@@ -875,6 +875,15 @@ def render_library(output, readme, measurement_id):
     shutil.copyfile(source / "favicon.ico", output / "favicon.ico")
     shutil.copyfile(source / "favicon-32.png", output / "favicon.png")
     shutil.copyfile(source / "touch.png", output / "apple-touch-icon.png")
+    # Keep legacy icons for direct requests/search engines, but use a new,
+    # project-specific URL in page markup to invalidate stale browser favicons.
+    # All copies retain the original Anki Pipeline artwork.
+    for original, versioned in (
+        ("favicon.ico", "anki-pipeline-favicon-v20261228.ico"),
+        ("favicon-32.png", "anki-pipeline-favicon-v20261228.png"),
+        ("touch.png", "anki-pipeline-touch-v20261228.png"),
+    ):
+        shutil.copyfile(source / original, target / versioned)
     for filename in ("interactions.js", "interaction-comments.js", "interactions.css", "features.js", "features.css", "favicon-32.png", "books.svg", "home.js", "home.css", "brand.svg", "brand.png", "touch.png", "zip.svg"):
         shutil.copyfile(source / filename, target / filename)
     previews = {key: [f"./{key}/{name}" for name in config["previews"]][:4]
