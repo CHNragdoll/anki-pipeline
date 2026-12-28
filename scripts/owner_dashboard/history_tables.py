@@ -85,7 +85,9 @@ def validate_table_v2(report,obj):
         rows=t["rows"]
         if not isinstance(rows,list):raise ValueError("invalid history rows")
         total+=len(rows)
-        if total>200000:raise ValueError("history report exceeds row budget; no silent truncation")
+        # Cloudflare has a lossless, independently bounded partition transport.
+        # Other reports retain the original total-row guard.
+        if report!="cloudflare" and total>200000:raise ValueError("history report exceeds row budget; no silent truncation")
         for r in rows:
             if not isinstance(r,dict) or not set(r)<=ids:raise ValueError("unexpected history field")
             for k,v in r.items():

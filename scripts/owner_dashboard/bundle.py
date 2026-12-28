@@ -248,8 +248,19 @@ def assemble(source,ui,template,charts,destination,extras=None,google_export=Non
         store=KV(os.getenv("OWNER_CF_ACCOUNT"),os.getenv("OWNER_KV_NAMESPACE"),os.getenv("OWNER_KV_WRITE_TOKEN"))
         for key,data in integrate(store,snap,{k:Path(v) for k,v in extras.items()},star_archive,fork_archive).items():
             blobs[key]=packed_json(clean_extra(key,data))
+    cloudflare_parts={}
+    if "cloudflare" in blobs:
+        cloud=json.loads(blobs["cloudflare"])
+        if cloud.get("version")==2:
+            from .cloudflare_partitions import partition
+            cloud,cloudflare_parts=partition(cloud)
+            blobs["cloudflare"]=packed_json(cloud)
     release=uuid.uuid4().hex
     dest=destination; dest.mkdir(mode=0o700,parents=False)
+    if cloudflare_parts:
+        part_dir=dest/"cloudflare-parts";part_dir.mkdir(mode=0o700)
+        for digest,data in cloudflare_parts.items():
+            path=part_dir/(digest+".gz");path.write_bytes(data);path.chmod(0o600)
     rows=[]
     for key,data in blobs.items():
         zipped=gzip.compress(data,compresslevel=6,mtime=0)
@@ -260,6 +271,8 @@ def assemble(source,ui,template,charts,destination,extras=None,google_export=Non
     index={"version":1,"generatedAt":moment,"release":release,"available":sorted(blobs),"reportScriptHashes":hashes,
            "summary":summary_counts(snap),
            "reportBytes":len(report)}
+    if "cloudflare" in blobs and json.loads(blobs["cloudflare"]).get("version")==3:
+        index["cloudflareParts"]=sorted(cloudflare_parts)
     if local_import:index["historyImportVersion"]=1
     for file,obj in (("current.json",index),("objects.bulk.json",rows)):
         p=dest/file; p.write_bytes(packed_json(obj)); p.chmod(0o600)

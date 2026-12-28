@@ -24,3 +24,17 @@ test("missing, stale generation, invalid path and method, metadata exposure",asy
  s.tag="b".repeat(32);const mismatch=await worker.fetch(req("/report/"),env,ctx);assert.equal(mismatch.status,503);assert.equal(await mismatch.text(),"");
  s.slot="other";assert.equal((await worker.fetch(req("/"),env,ctx)).status,503);
 });
+
+test("partition routes require owner, exact active hash and verified metadata",async()=>{
+ const hash="c".repeat(64),path="/api/v1/cloudflare-part/"+hash,[s,env]=fixture(),original=env.OWNER_REPORTS.get;
+ env.OWNER_REPORTS.get=async id=>({...await original(id),cloudflareParts:[hash]});
+ env.OWNER_REPORTS.getWithMetadata=async id=>{s.reads++;assert.equal(id,"owner/v1/cloudflare-parts/"+hash);return {value:new Response(gzipSync('{"version":1,"table":"dimensions","rows":[]}')).body,metadata:{sha256:s.tag}};};
+ assert.equal((await worker.fetch(req(path),env,{})).status,403);assert.equal(s.reads,0);
+ assert.equal((await worker.fetch(req(path,"POST"),env,ctx)).status,405);
+ assert.equal((await worker.fetch(req("/api/v1/cloudflare-part/"+"d".repeat(64)),env,ctx)).status,404);
+ assert.equal((await worker.fetch(req(path),env,ctx)).status,503);
+ s.tag=hash;const result=await worker.fetch(req(path),env,ctx);
+ assert.equal(result.status,200);assert.equal((await result.json()).table,"dimensions");assert.match(result.headers.get("Cache-Control"),/no-store/);
+ assert.equal((await worker.fetch(req(path,"HEAD"),env,ctx)).status,200);
+ assert.equal((await worker.fetch(req("/api/v1/cloudflare-part/../x"),env,ctx)).status,404);
+});

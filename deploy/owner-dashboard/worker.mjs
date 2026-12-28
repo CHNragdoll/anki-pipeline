@@ -29,6 +29,9 @@ function valid(manifest) {
     ['a','b'].includes(manifest.slot) && typeof manifest.generatedAt==="string" && Number.isFinite(Date.parse(manifest.generatedAt)) &&
     Array.isArray(manifest.available) && manifest.available.every(k=>typeof k==="string" && Object.hasOwn(files,k)) &&
     ["shell","css","js","report","snapshot","history"].every(k=>manifest.available.includes(k)) &&
+    (manifest.cloudflareParts===undefined || (manifest.available.includes("cloudflare") &&
+      Array.isArray(manifest.cloudflareParts) && new Set(manifest.cloudflareParts).size===manifest.cloudflareParts.length &&
+      manifest.cloudflareParts.every(k=>typeof k==="string" && /^[a-f0-9]{64}$/.test(k)))) &&
     Array.isArray(manifest.reportScriptHashes) && manifest.reportScriptHashes.length>=1 &&
     manifest.reportScriptHashes.length<=8 && manifest.reportScriptHashes.every(h=>/^sha256-[A-Za-z0-9+/]{43}=$/.test(h));
 }
@@ -50,13 +53,29 @@ export default {async fetch(request,env,ctx) {
     const verdict=await githubGate(request,env,reply);if(!Number.isSafeInteger(verdict))return verdict;expires=verdict;
   }else if(env?.OWNER_AUTH_MODE!=="access"||!(await isOwner(env,ctx)))return reply(403);
   if (!["GET","HEAD"].includes(request.method)) return reply(405,null,{Allow:"GET, HEAD"});
-  const key=route.get(new URL(request.url).pathname);
-  if (!key) return reply(404);
+  const pathname=new URL(request.url).pathname;
+  const key=route.get(pathname);
+  const part=/^\/api\/v1\/cloudflare-part\/([a-f0-9]{64})$/.exec(pathname)?.[1];
+  if (!key && !part) return reply(404);
   try {
     const store=env.OWNER_REPORTS;
     if (!store) return reply(503);
     const index=await store.get("owner/v1/current","json");
     if (!valid(index)) return reply(503);
+    if (part) {
+      // Authenticated owner only, and only immutable objects referenced by
+      // the active manifest. Never expose arbitrary KV keys or old generations.
+      if (!index.cloudflareParts?.includes(part)) return reply(404);
+      const entry=await store.getWithMetadata("owner/v1/cloudflare-parts/"+part,"stream");
+      const packed=entry?.value;
+      if (!packed || entry?.metadata?.sha256!==part) {
+        if (packed) await packed.cancel();
+        return reply(503);
+      }
+      const headers={"Content-Type":"application/json"};
+      if (request.method==="HEAD") { await packed.cancel(); return reply(200,null,headers); }
+      return reply(200,packed.pipeThrough(new DecompressionStream("gzip")),headers);
+    }
     if (key==="manifest") {
       const out={version:1,generatedAt:index.generatedAt,available:index.available.filter(k=>!["shell","css","js"].includes(k))};
       if(env.OWNER_AUTH_MODE==="github"){out.authentication="github";out.sessionExpiresAt=expires*1000;}

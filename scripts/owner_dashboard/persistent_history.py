@@ -129,6 +129,20 @@ def read_prior(store):
         if data is None or store.metadata(key)!={"release":m["release"]}:raise ValueError("prior history changed or missing; do not reset")
         value=json.loads(gzip.decompress(data))
         if k=="chart-context":out[k]=validate_chart_context(value)
+        elif k=="cloudflare" and value.get("version")==3:
+            from .cloudflare_partitions import PART_PREFIX, part_descriptors, unpack
+            descriptors=part_descriptors(value)
+            if sorted(descriptors)!=m.get("cloudflareParts"):
+                raise ValueError("Cloudflare partition manifest mismatch; do not reset")
+            def read_part(digest):
+                key=PART_PREFIX+digest
+                packed=store.get(key)
+                if packed is None or store.metadata(key)!={"sha256":digest}:
+                    raise ValueError("prior Cloudflare partition missing or invalid")
+                return packed
+            out[k]=unpack(value,read_part)
+        elif k=="cloudflare" and "cloudflareParts" in m:
+            raise ValueError("prior partitioned Cloudflare history has unexpected format")
         elif value.get("version")==2:out[k]=validate_table_v2(k,value)
     return out
 def merged_tables(kind,at,*sources):
@@ -163,7 +177,12 @@ def merged_tables(kind,at,*sources):
                 rows=list(by.values())
             elif kind=="git" and k=="daily":
                 by={r["day"]:r for r in old["rows"]+t["rows"]};rows=list(by.values())
-            else:rows=list({packed_json(r):r for r in old["rows"]+t["rows"]}.values())
+            else:
+                # JSON field order is not observation identity. Partitions use
+                # canonical serialization, so a re-read must deduplicate the
+                # same historical row even if the input dict order differs.
+                rows=list({json.dumps(r,ensure_ascii=False,sort_keys=True,separators=(",",":"),allow_nan=False):r
+                           for r in old["rows"]+t["rows"]}.values())
             rows.sort(key=lambda r:r.get("at") or r.get("day") or "")
             note="；".join(dict.fromkeys((r.get("coverage") or {}).get("note","") for r in (old,t) if (r.get("coverage") or {}).get("note")))[:500]
             grouped[k]=table(kind,k,t["label"],rows,t["timeZone"],all((r.get("coverage") or {}).get("complete",False) for r in (old,t)),note,columns=[c["key"] for c in cols])
