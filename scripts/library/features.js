@@ -119,6 +119,23 @@ const library = (() => {
     recent=[row.id,...recent.filter(x=>x!==row.id)].slice(0,40)
     put('recent',recent)
     const section = document.querySelector('#results')
+    const cover = row.pdf && section.querySelector('.book-cover')
+    if (cover) {
+      cover.addEventListener('click',event=>{
+        const touch = event.pointerType ? event.pointerType==='touch' :
+          event.detail>0 && matchMedia('(hover:none) and (pointer:coarse)').matches
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
+            event.shiftKey || event.altKey || (cover.target && cover.target !== '_self') ||
+            !touch || typeof HTMLDialogElement === 'undefined' || !HTMLDialogElement.prototype.showModal) return
+        // Keep the real image href (desktop, new tab, fallback), but give a
+        // normal phone tap the same controls and visible sample order as the reader.
+        const available = new Map(row.pdf.pages.map(page=>[new URL(sampleURL(row,page),document.baseURI).href,page]))
+        const pages = Array.from(section.querySelectorAll('.reader .leaves a'),a=>available.get(a.href))
+          .filter(page=>page!==undefined)
+        event.preventDefault()
+        viewer(row,['cover',...pages],0)
+      })
+    }
     if (row.file?.digest) {
       const info = el('details','')
       info.append(el('summary',(row.parent?'整包 ':'')+'SHA-256 校验值'),el('code',row.file.digest))
@@ -151,9 +168,10 @@ const library = (() => {
     function go(n) {
       if(n<0||n>=pages.length)return
       index=n
-      img.alt=row.label+' 第 '+pages[n]+' 页'
-      img.src=sampleURL(row,pages[n])
-      modal.querySelector('.paging span').textContent='原页 '+pages[n]+' · '+(n+1)+' / '+pages.length
+      const page=pages[n], isCover=page==='cover'
+      img.alt=row.label+(isCover?' 封面':' 第 '+page+' 页')
+      img.src=sampleURL(row,page)
+      modal.querySelector('.paging span').textContent=(isCover?'封面':'原页 '+page)+' · '+(n+1)+' / '+pages.length
       prev.disabled=n===0
       next.disabled=n===pages.length-1
       canvas.scrollTo(0,0)

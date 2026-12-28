@@ -111,6 +111,7 @@ function watchDownloads(refresh) {
   document.addEventListener('visibilitychange',sync)
   window.addEventListener('online',sync)
 }
+installTouchFeedback()
 library.news(items,group,detail,repo)
 if (group === 'featured') $('#stamp').remove()
 else if (group) watchDownloads(collection())
@@ -129,12 +130,72 @@ function viewSwitch(container, bar, key) {
     }
   }
   select(history.state?.[key] === 'grid' ? 'grid' : 'list')
+  let motionTimer
   toggle.onclick = event => {
     const mode = event.target.closest('button')?.dataset.mode
     if (!mode || mode === container.dataset.mode) return
+    clearTimeout(motionTimer)
+    delete container.dataset.viewMotion
+    // Only animate a deliberate keyboard/mouse view change. A later input
+    // modality change must not restart a grid that was already rendered.
+    if ((event.detail === 0 || (event.pointerType !== 'touch' && event.pointerType !== 'pen' &&
+         document.documentElement.dataset.motionInput !== 'touch')) &&
+        matchMedia('(any-hover: hover) and (any-pointer: fine)').matches &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      container.dataset.viewMotion = 'on'
+      motionTimer = setTimeout(() => delete container.dataset.viewMotion, 300)
+    }
     select(mode)
     history.replaceState({...history.state,[key]:mode},'')
   }
+}
+
+// Mobile browsers can delay :active until they decide a gesture is a tap.
+// Show feedback on the touched control immediately; never claim the gesture.
+function installTouchFeedback() {
+  const targets = 'a.resource-link, a.book-cover, a.zip-icon, a.deck-icon, .members a, .leaves a, .view-switch button, .trial button, .viewer button, a[data-download-slot]'
+  const root = document.documentElement
+  const passive = {capture:true, passive:true}
+  // A touch on a mouse-capable hybrid can leave :hover behind after release.
+  // Keep modality separate from the transient pressed control and keyboard focus.
+  function modality(e) {
+    if (e.pointerType === 'mouse') {
+      if (root.dataset.motionInput) delete root.dataset.motionInput
+    } else if ((e.pointerType === 'touch' || e.pointerType === 'pen') && root.dataset.motionInput !== 'touch') {
+      root.dataset.motionInput = 'touch'
+    }
+  }
+  document.addEventListener('pointerover', modality, passive)
+  document.addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse' && root.dataset.motionInput) modality(e)
+  }, passive)
+  let active = null
+  function clear() {
+    if (!active) return
+    active.element.removeAttribute('data-touch-pressed')
+    active.events.abort()
+    active = null
+  }
+  document.addEventListener('pointerdown', e => {
+    modality(e)
+    if (active) { clear(); return } // Another pointer cancels, including pinch.
+    if (!e.isPrimary || e.button !== 0 || (e.pointerType !== 'touch' && e.pointerType !== 'pen')) return
+    const element = e.target.closest?.(targets)
+    if (!element || element.matches(':disabled, [aria-disabled="true"]')) return
+    const events = new AbortController(), options = {capture:true, passive:true, signal:events.signal}
+    active = {element, events}
+    element.setAttribute('data-touch-pressed','')
+    document.addEventListener('pointermove', move => {
+      if (move.pointerId === e.pointerId && Math.hypot(move.clientX-e.clientX, move.clientY-e.clientY) > 8) clear()
+    }, options)
+    const end = event => { if (event.pointerId === e.pointerId) clear() }
+    document.addEventListener('pointerup', end, options)
+    document.addEventListener('pointercancel', end, options)
+    document.addEventListener('scroll', clear, options)
+    document.addEventListener('visibilitychange', clear, options)
+    window.addEventListener('blur', clear, options)
+    window.addEventListener('pagehide', clear, options)
+  }, passive)
 }
 
 function animateZip(row, svg) {
@@ -143,8 +204,18 @@ function animateZip(row, svg) {
   const pull = svg.querySelector('.pull')
   const handle = svg.querySelector('.handle')
   const teeth = svg.querySelector('.teeth')
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  let progress = 0, frame, hover = false, focus = false
+  // The catalog recreates its rows on filter changes. One shared preference
+  // listener can reset connected rows without keeping removed ones alive.
+  if (!animateZip.motion) {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+    const resets = new WeakMap()
+    reduced.addEventListener('change', event => {
+      if (event.matches) for (const row of document.querySelectorAll('.zip-row')) resets.get(row)?.()
+    })
+    animateZip.motion = {reduced, resets}
+  }
+  const {reduced, resets} = animateZip.motion
+  let progress = 0, goal = 0, frame = null, hover = false, focus = false
   const pieces = Array.from({length:14}, () => {
     const tooth = document.createElementNS(svg.namespaceURI,'path')
     teeth.append(tooth)
@@ -168,23 +239,46 @@ function animateZip(row, svg) {
     pull.setAttribute('transform','translate(25 '+y+')')
     handle.setAttribute('transform','rotate('+(-23*Math.sin(p*Math.PI*2)*Math.sin(p*Math.PI))+')')
   }
+  function cancel() {
+    if (frame !== null) cancelAnimationFrame(frame)
+    frame = null
+  }
+  function reset() {
+    cancel()
+    hover = focus = false
+    goal = 0
+    if (progress !== 0) draw(0)
+    progress = 0
+  }
   function move() {
-    cancelAnimationFrame(frame)
-    const start = performance.now(), from = progress, to = Number(hover || focus)
-    if (reduced.matches) { draw(0); progress = 0; return }
+    if (reduced.matches) { reset(); return }
+    const to = Number(hover || focus)
+    if (goal === to) return
+    goal = to
+    cancel()
+    if (progress === to) return
+    const start = performance.now(), from = progress
     function step(now) {
+      frame = null
+      if (!row.isConnected || reduced.matches) { reset(); return }
       const t = Math.min(1, Math.max(0,now-start)/(to ? 430 : 340))
       progress = from+(to-from)*t*t*(3-2*t)
       draw(progress)
-      if (t<1 && row.isConnected) frame = requestAnimationFrame(step)
+      if (t<1) frame = requestAnimationFrame(step)
     }
     frame = requestAnimationFrame(step)
   }
   draw(0)
-  row.onpointerenter = () => { hover = true; move() }
-  row.onpointerleave = () => { hover = false; move() }
-  row.onfocusin = () => { focus = true; move() }
-  row.onfocusout = () => { focus = false; move() }
+  resets.set(row, reset)
+  // Test the actual pointer, not just the primary device (hybrid tablets).
+  row.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { hover = true; move() } })
+  row.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { hover = false; move() } })
+  row.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') reset() })
+  row.addEventListener('pointercancel', reset)
+  row.addEventListener('focusin', e => { focus = e.target.matches(':focus-visible'); move() })
+  row.addEventListener('focusout', e => {
+    if (!row.contains(e.relatedTarget)) { focus = false; move() }
+  })
 }
 
 function quickFilters(group, rows) {

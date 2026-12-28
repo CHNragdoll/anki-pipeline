@@ -33,7 +33,7 @@ body:has(.viewer[open]){overflow:hidden}
 .viewer-tools{padding-top:max(10px,env(safe-area-inset-top))}
 .paging{padding-bottom:max(10px,env(safe-area-inset-bottom))}
 .viewer button{min-width:40px;padding:6px 10px;border-radius:8px;background:#ffffff18}
-.viewer button:hover{background:#ffffff38;color:white}
+@media(any-hover:hover) and (any-pointer:fine){:root:not([data-motion-input=touch]) .viewer button:hover{background:#ffffff38;color:white}}
 .viewer button:disabled{opacity:.42}
 .viewer-tools button{font-size:20px}
 .viewer-tools button:nth-child(2){font-size:14px}
@@ -58,11 +58,26 @@ body,.grid a,#extras a,form,input[type=search],.view-switch button[aria-pressed=
 }
 @media(prefers-reduced-motion:no-preference){
  main{animation:enter .25s ease-out}.viewer[open]{animation:enter .16s ease-out}
- .book-cover img,.members img{transition:transform .24s ease,box-shadow .24s ease}
- :is(.book-cover,.members a):is(:hover,:focus-visible) img,
- .resource-row:is(:hover,:focus-within) .book-cover img{transform:perspective(700px) rotateY(-10deg) translateY(-3px);box-shadow:4px 7px 15px #0d204e33}
  @keyframes enter{from{opacity:.65;transform:translateY(4px)}}
 }
+@media(any-hover:hover) and (any-pointer:fine) and (prefers-reduced-motion:no-preference){
+ :root:not([data-motion-input=touch]) :is(.book-cover,.members a) img{transition:transform .24s ease,box-shadow .24s ease}
+ :root:not([data-motion-input=touch]) :is(.book-cover,.members a):hover img,
+ :root:not([data-motion-input=touch]) .resource-row:hover .book-cover img,
+ :is(.book-cover,.members a):focus-visible img,.resource-row:has(:focus-visible) .book-cover img{transform:perspective(700px) rotateY(-10deg) translateY(-3px);box-shadow:4px 7px 15px #0d204e33}
+}
+@media(hover:none),(any-pointer:coarse){
+ .viewer button{min-height:44px;min-width:44px;touch-action:manipulation}
+ .viewer button:enabled:is(:active,[data-touch-pressed]){background:#ffffff38;color:white}
+}
+.viewer button:focus-visible{outline:2px solid #b9d4ff;outline-offset:2px}
+:is(.book-cover,.leaves a,.members a,.resource-row:has(>.book-cover) .resource-link):focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+ :where([data-motion-input=touch]) :is(.book-cover,.members a,.leaves a) img{transition:filter 90ms ease-out}
+}
+/* The catalog's stretched title link, rather than the cover, owns a tap on the image. */
+.resource-row:has(.resource-link[data-touch-pressed]) .book-cover img,
+:is(.book-cover,.members a,.leaves a)[data-touch-pressed] img{filter:brightness(.87);transition-duration:0s}
 
 .revisions details{margin-top:12px;overflow-wrap:anywhere}
 .revisions summary{cursor:pointer}
