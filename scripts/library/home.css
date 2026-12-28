@@ -55,7 +55,7 @@ footer.wrap{flex-wrap:wrap;border-top:1px solid var(--line);padding:26px 0 35px;
 [aria-pressed=true],#results a[data-download-slot]{background:#edf4ff;color:var(--blue)}
 #results>div{border-top:1px solid var(--line);padding:14px 0;gap:10px}
 #results a[data-download-slot]{white-space:nowrap;padding:7px 12px;border-radius:8px;font-weight:600}
-#results a[data-download-slot]:hover{background:#d8e8ff}
+@media(any-hover:hover) and (any-pointer:fine){:root:not([data-motion-input=touch]) #results a[data-download-slot]:hover{background:#d8e8ff}}
 @media(max-width:980px){
 .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 nav{gap:18px}
@@ -164,11 +164,11 @@ footer{gap:12px}
 [data-mode=list]>.members a{display:flex;align-items:center;gap:19px;border-top:1px solid var(--line);padding:15px 0;font-size:15px}
 [data-mode=list]>.members img{width:80px;flex:none;margin:0}
 [data-mode=list] .preview-action{margin-left:auto;white-space:nowrap;background:#edf4ff;padding:7px 12px;border-radius:8px}
-@media(prefers-reduced-motion:no-preference){
-  .zip-icon svg{transition:transform .23s ease-out}
-  .zip-row:active svg{transform:scale(.94);transition-duration:.08s}
-  [data-mode=list]>.members{animation:show-list .22s ease-out}
-  [data-mode=grid]>:is(.members,#results){animation:show-grid .22s ease-out}
+@media(any-hover:hover) and (any-pointer:fine) and (prefers-reduced-motion:no-preference){
+  :root:not([data-motion-input=touch]) .zip-icon svg{transition:transform .23s ease-out}
+  :root:not([data-motion-input=touch]) .zip-row:active .zip-icon svg{transform:scale(.94);transition-duration:.08s}
+  [data-view-motion=on][data-mode=list]>.members{animation:show-list .22s ease-out}
+  [data-view-motion=on][data-mode=grid]>:is(.members,#results){animation:show-grid .22s ease-out}
 }
 @keyframes show-list{from{opacity:.5;transform:translateY(5px)}}
 @keyframes show-grid{from{opacity:.5;transform:translateY(5px)}}
@@ -204,14 +204,21 @@ footer{gap:12px}
 .glint{transform-origin:63px 18px;transform:scale(0)}
 @media(max-width:760px){.deck-icon svg{width:44px}}
 @media(prefers-reduced-motion:no-preference){
+  .deck-back{--deck-open:translate(-3px,-3px) rotate(-21deg)}
+  .deck-mid{--deck-open:translateY(-7px) rotate(-7deg);--deck-delay:35ms}
+  .deck-top{--deck-open:translate(3px,-5px) rotate(9deg);--deck-delay:65ms}
+  .deck-star{--deck-accent:star-flip .62s .06s ease-in-out}
+  .glint{--deck-accent:star-glint .55s .32s both}
   .deck-icon :is(g,.deck-star){transition:transform .38s cubic-bezier(.2,.8,.2,1.15)}
-  .deck-row:is(:hover,:focus-within,:active) .deck-back{transform:translate(-3px,-3px) rotate(-21deg)}
-  .deck-row:is(:hover,:focus-within,:active) .deck-mid{transform:translateY(-7px) rotate(-7deg);transition-delay:35ms}
-  .deck-row:is(:hover,:focus-within,:active) .deck-top{transform:translate(3px,-5px) rotate(9deg);transition-delay:65ms}
-  .deck-row:is(:hover,:focus-within,:active) .deck-star{animation:star-flip .62s .06s ease-in-out}
-  .deck-row:is(:hover,:focus-within,:active) .glint{animation:star-glint .55s .32s both}
-  .deck-icon svg{transition:transform .22s cubic-bezier(.2,.8,.2,1.5)}
-  .deck-row:active svg{transform:scale(.9);transition-duration:70ms}
+  .deck-row:has(a:focus-visible) :is(.deck-back,.deck-mid,.deck-top){transform:var(--deck-open);transition-delay:var(--deck-delay,0s)}
+  .deck-row:has(a:focus-visible) :is(.deck-star,.glint){animation:var(--deck-accent)}
+  :root[data-motion-input=touch] .deck-row:not(:has(a:focus-visible)) .deck-icon :is(g,.deck-star){transition:none}
+}
+@media(any-hover:hover) and (any-pointer:fine) and (prefers-reduced-motion:no-preference){
+  :root:not([data-motion-input=touch]) .deck-row:hover :is(.deck-back,.deck-mid,.deck-top){transform:var(--deck-open);transition-delay:var(--deck-delay,0s)}
+  :root:not([data-motion-input=touch]) .deck-row:hover :is(.deck-star,.glint){animation:var(--deck-accent)}
+  :root:not([data-motion-input=touch]) .deck-icon svg{transition:transform .22s cubic-bezier(.2,.8,.2,1.5)}
+  :root:not([data-motion-input=touch]) .deck-row:active .deck-icon svg{transform:scale(.9);transition-duration:70ms}
 }
 @keyframes star-flip{
   30%{transform:translateY(-2px) scale(1.08) rotate(-9deg)}
@@ -229,6 +236,14 @@ footer{gap:12px}
 .trial iframe{display:block;width:100%;height:260px;border-radius:14px;border:1px solid var(--line);background:var(--tint)}
 .trial p{color:var(--muted);font-size:14px}
 @media(max-width:760px){.trial .heading{top:104px}}
+@media(any-pointer:coarse){
+  .trial button{min-height:44px}
+}
+/* Real touch presses, including hybrid devices. Detail-page icons are just spans. */
+:is(.deck-row,.zip-row):has(.resource-link[data-touch-pressed]) :is(.deck-icon,.zip-icon) svg,
+a:is(.deck-icon,.zip-icon)[data-touch-pressed] svg,
+#results a[data-download-slot][data-touch-pressed],.trial button[data-touch-pressed]{filter:brightness(.85)}
+.view-switch button[aria-pressed=false][data-touch-pressed]{background:var(--hover,#e4edfb);color:var(--blue)}
 
 .layout:has(>.continue-study){row-gap:28px}
 .continue-study{grid-column:1/-1;padding:24px;text-align:center;border-radius:16px;background:var(--tint,#f1f6ff)}
