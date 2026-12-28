@@ -5,12 +5,57 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from pathlib import Path
-from urllib.parse import unquote
+from html.parser import HTMLParser
+from urllib.parse import unquote, urljoin, urlsplit
 
-from scripts.render_exam_pages import FEATURED, ROOT, RELEASES, SITE, readme_slots, render
+from scripts.render_exam_pages import FEATURED, ROOT, RELEASES, SITE, PAGES_MIRROR, readme_slots, render
 
 
 class LibraryTest(unittest.TestCase):
+    def test_versioned_favicons_on_both_public_hosts(self):
+        from scripts.owner_dashboard.public_stage import stage
+
+        # Exercise the actual public-only publishing path, including the
+        # allowlist, not just the templates. No private data is needed.
+        class Icons(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.links = []
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if tag == "link" and attrs.get("rel") in {"icon", "apple-touch-icon"}:
+                    self.links.append(attrs)
+
+        expected = {
+            "anki-pipeline-favicon-v20261228.ico": ("favicon.ico", "icon", "image/x-icon"),
+            "anki-pipeline-favicon-v20261228.png": ("favicon.png", "icon", "image/png"),
+            "anki-pipeline-touch-v20261228.png": ("apple-touch-icon.png", "apple-touch-icon", None),
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "public"
+            stage({"collected_at": "2026-12-28T05:00:00Z"}, output,
+                  "https://owner.example.test/", render)
+            for filename, (old_name, _, _) in expected.items():
+                self.assertEqual((output / "library" / filename).read_bytes(),
+                                 (output / old_name).read_bytes())
+            urls = (output / "sitemap.txt").read_text().splitlines()
+            self.assertGreater(len(urls), 150)
+            for canonical in urls:
+                route = canonical.removeprefix(SITE).lstrip("/")
+                page = output / route / "index.html"
+                parser = Icons()
+                parser.feed(page.read_text())
+                self.assertEqual(len(parser.links), 3, route)
+                for root in (SITE + "/", PAGES_MIRROR):
+                    url = urljoin(root, route)
+                    actual = {}
+                    for link in parser.links:
+                        target = urljoin(url, link["href"])
+                        filename = urlsplit(target).path.rsplit("/", 1)[-1]
+                        self.assertEqual(target, urljoin(root, "library/" + filename), route)
+                        actual[filename] = (link["rel"], link.get("type"))
+                    self.assertEqual(actual, {k: (v[1], v[2]) for k, v in expected.items()}, route)
+
     def test_anonymous_download_settings_live_in_footer_without_top_banner(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict("os.environ", {"DOWNLOAD_ATTRIBUTION_ENABLED":"1"}):
             output=Path(directory)
