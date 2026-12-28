@@ -119,23 +119,6 @@ const library = (() => {
     recent=[row.id,...recent.filter(x=>x!==row.id)].slice(0,40)
     put('recent',recent)
     const section = document.querySelector('#results')
-    const cover = row.pdf && section.querySelector('.book-cover')
-    if (cover) {
-      cover.addEventListener('click',event=>{
-        const touch = event.pointerType ? event.pointerType==='touch' :
-          event.detail>0 && matchMedia('(hover:none) and (pointer:coarse)').matches
-        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
-            event.shiftKey || event.altKey || (cover.target && cover.target !== '_self') ||
-            !touch || typeof HTMLDialogElement === 'undefined' || !HTMLDialogElement.prototype.showModal) return
-        // Keep the real image href (desktop, new tab, fallback), but give a
-        // normal phone tap the same controls and visible sample order as the reader.
-        const available = new Map(row.pdf.pages.map(page=>[new URL(sampleURL(row,page),document.baseURI).href,page]))
-        const pages = Array.from(section.querySelectorAll('.reader .leaves a'),a=>available.get(a.href))
-          .filter(page=>page!==undefined)
-        event.preventDefault()
-        viewer(row,['cover',...pages],0)
-      })
-    }
     if (row.file?.digest) {
       const info = el('details','')
       info.append(el('summary',(row.parent?'整包 ':'')+'SHA-256 校验值'),el('code',row.file.digest))

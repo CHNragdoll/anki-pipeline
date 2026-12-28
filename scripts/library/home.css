@@ -99,8 +99,14 @@ footer{gap:12px}
 .features b{display:block;font-size:19px;color:var(--ink);margin:4px 0}
 .features small,.features i{display:block;font-style:normal;font-size:13px;color:var(--tone);font-weight:600}
 .features i{margin-top:17px}
-.features img{position:absolute;right:5%;bottom:-6px;width:29%;aspect-ratio:1/1.4;object-fit:cover;object-position:left;transform:rotate(9deg);box-shadow:0 4px 14px #17223a24;border:2px solid white;transition:transform .2s}
-.features a:is(:hover,:focus-visible) img{transform:translateY(-7px) rotate(5deg)}
+.features img{position:absolute;right:5%;bottom:-6px;width:29%;aspect-ratio:1/1.4;object-fit:cover;object-position:left;transform:rotate(9deg);box-shadow:0 4px 14px #17223a24;border:2px solid white;}
+@media(prefers-reduced-motion:no-preference){
+  .features img{transition:transform .2s}
+  .features a:focus-visible img,.features img[data-touch-motion]{transform:translateY(-7px) rotate(5deg)}
+}
+@media(any-hover:hover) and (any-pointer:fine) and (prefers-reduced-motion:no-preference){
+  :root:not([data-motion-input=touch]) .features a:hover img{transform:translateY(-7px) rotate(5deg)}
+}
 @media(max-width:1190px){.features{grid-template-columns:repeat(2,minmax(0,1fr))}.features img{height:94%;width:auto;right:6%;max-width:34%}}
 @media(max-width:630px){.features{grid-template-columns:1fr;gap:10px}}
 #tabs{display:flex;flex-wrap:wrap;gap:4px}
@@ -146,6 +152,10 @@ footer{gap:12px}
 }
 .zip-icon{width:80px;display:grid;place-items:center;flex:none}
 .zip-icon svg{width:52px;overflow:visible}
+/* Keep the existing stretched title link instant outside the actual artwork. */
+.resource-row>:is(a.book-cover,a.zip-icon,a.deck-icon){position:relative;z-index:2}
+:is(button.zip-icon,button.deck-icon):focus-visible{outline:2px solid var(--blue);outline-offset:3px;border-radius:6px}
+:is(button.zip-icon,button.deck-icon):disabled{cursor:default}
 
 
 .package{margin:30px 0}
@@ -167,9 +177,14 @@ footer{gap:12px}
 @media(any-hover:hover) and (any-pointer:fine) and (prefers-reduced-motion:no-preference){
   :root:not([data-motion-input=touch]) .zip-icon svg{transition:transform .23s ease-out}
   :root:not([data-motion-input=touch]) .zip-row:active .zip-icon svg{transform:scale(.94);transition-duration:.08s}
+}
+@media(prefers-reduced-motion:no-preference){
+  /* Reproduce the mouse's 80ms press and 230ms rebound once, after tap. */
+  .zip-row[data-touch-motion] .zip-icon svg{animation:zip-tap .31s ease-out}
   [data-view-motion=on][data-mode=list]>.members{animation:show-list .22s ease-out}
   [data-view-motion=on][data-mode=grid]>:is(.members,#results){animation:show-grid .22s ease-out}
 }
+@keyframes zip-tap{0%,100%{transform:scale(1)}25.806%{transform:scale(.94)}}
 @keyframes show-list{from{opacity:.5;transform:translateY(5px)}}
 @keyframes show-grid{from{opacity:.5;transform:translateY(5px)}}
 @media(max-width:1050px){[data-mode=grid]>:is(.members,#results){grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -210,15 +225,23 @@ footer{gap:12px}
   .deck-star{--deck-accent:star-flip .62s .06s ease-in-out}
   .glint{--deck-accent:star-glint .55s .32s both}
   .deck-icon :is(g,.deck-star){transition:transform .38s cubic-bezier(.2,.8,.2,1.15)}
-  .deck-row:has(a:focus-visible) :is(.deck-back,.deck-mid,.deck-top){transform:var(--deck-open);transition-delay:var(--deck-delay,0s)}
-  .deck-row:has(a:focus-visible) :is(.deck-star,.glint){animation:var(--deck-accent)}
-  :root[data-motion-input=touch] .deck-row:not(:has(a:focus-visible)) .deck-icon :is(g,.deck-star){transition:none}
+  /* A confirmed tap runs the original fan, star flip and glint, not a hover
+     synthesized by a phone during a scrolling gesture. Leave the transitions
+     available for the same graceful return used when a mouse leaves the row. */
+  .deck-row:is(:has(a:focus-visible),[data-touch-motion]) :is(.deck-back,.deck-mid,.deck-top){transform:var(--deck-open);transition-delay:var(--deck-delay,0s)}
+  .deck-row:is(:has(a:focus-visible),[data-touch-motion]) :is(.deck-star,.glint){animation:var(--deck-accent)}
+  .deck-row[data-touch-motion] .deck-icon svg{animation:deck-tap .29s cubic-bezier(.2,.8,.2,1.5)}
 }
 @media(any-hover:hover) and (any-pointer:fine) and (prefers-reduced-motion:no-preference){
   :root:not([data-motion-input=touch]) .deck-row:hover :is(.deck-back,.deck-mid,.deck-top){transform:var(--deck-open);transition-delay:var(--deck-delay,0s)}
   :root:not([data-motion-input=touch]) .deck-row:hover :is(.deck-star,.glint){animation:var(--deck-accent)}
   :root:not([data-motion-input=touch]) .deck-icon svg{transition:transform .22s cubic-bezier(.2,.8,.2,1.5)}
   :root:not([data-motion-input=touch]) .deck-row:active .deck-icon svg{transform:scale(.9);transition-duration:70ms}
+}
+/* Replay the desktop 70ms press and 220ms rebound after touch confirmation. */
+@keyframes deck-tap{
+  0%,100%{transform:scale(1)}
+  24.14%{transform:scale(.9)}
 }
 @keyframes star-flip{
   30%{transform:translateY(-2px) scale(1.08) rotate(-9deg)}
@@ -240,8 +263,8 @@ footer{gap:12px}
   .trial button{min-height:44px}
 }
 /* Real touch presses, including hybrid devices. Detail-page icons are just spans. */
-:is(.deck-row,.zip-row):has(.resource-link[data-touch-pressed]) :is(.deck-icon,.zip-icon) svg,
-a:is(.deck-icon,.zip-icon)[data-touch-pressed] svg,
+.zip-row:has(.resource-link[data-touch-pressed]) .zip-icon svg,
+a.zip-icon[data-touch-pressed] svg,
 #results a[data-download-slot][data-touch-pressed],.trial button[data-touch-pressed]{filter:brightness(.85)}
 .view-switch button[aria-pressed=false][data-touch-pressed]{background:var(--hover,#e4edfb);color:var(--blue)}
 

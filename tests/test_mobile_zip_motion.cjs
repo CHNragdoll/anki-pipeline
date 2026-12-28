@@ -98,15 +98,23 @@ test('preference changes reset open and moving rows immediately; filter rebuilds
 
 const touchSource = home.slice(home.indexOf('function installTouchFeedback('), home.indexOf('function animateZip('))
 function touches(t) {
-  const dom = new JSDOM('<body><a class="book-cover" href="#preview"><img></a><a class="zip-icon" href="#zip"></a><span class="deck-icon">art</span><div class="trial"><button disabled>test</button></div></body>', {runScripts:'outside-only'})
+  const dom = new JSDOM('<body><a class="book-cover" href="#preview"><img></a><a class="zip-icon" href="#zip"></a><span class="deck-icon">art</span><div class="trial"><button disabled>test</button></div></body>', {runScripts:'outside-only',url:'https://library.test/catalog/math/',pretendToBeVisual:true})
   t.after(() => dom.window.close())
   const w = dom.window, d = w.document
-  w.eval('(' + touchSource.trim() + ')')()
+  const reduced = new w.EventTarget()
+  reduced.matches = false; w.matchMedia = () => reduced
+  const timers = new Map(); let clock = 0
+  w.setTimeout = (fn,ms) => { timers.set(++clock,{fn,ms}); return clock }
+  w.clearTimeout = id => timers.delete(id)
+  const install = w.eval('(' + touchSource.trim() + ')'); install()
   const send = (el, type, props = {}) => {
     const e = new w.PointerEvent(type,{bubbles:true,cancelable:true,pointerType:'touch',pointerId:1,isPrimary:true,clientX:10,clientY:30,button:0,...props})
     assert.ok(el.dispatchEvent(e), 'visual feedback must not prevent native gestures or clicks')
   }
-  return {w,d,send,a:d.querySelector('a'),img:d.querySelector('img'),pressed:() => d.querySelector('[data-touch-pressed]')}
+  const click = (el,props={}) => !el.dispatchEvent(new w.PointerEvent('click',{bubbles:true,cancelable:true,pointerType:'touch',detail:1,button:0,...props}))
+  function tap(el,props={}) { send(el,'pointerdown'); send(el,'pointerup'); return click(el,props) }
+  function finish() { for (const [id,{fn}] of [...timers]) if (timers.delete(id)) fn() }
+  return {w,d,send,click,tap,finish,timers,install,reduced,a:d.querySelector('a'),img:d.querySelector('img'),pressed:() => d.querySelector('[data-touch-pressed]')}
 }
 test('delegated feedback is synchronous and scoped to the tapped actionable control only', t => {
   const {d,send,a,img,pressed} = touches(t)
@@ -157,7 +165,7 @@ test('hybrid touch suppression outlives release; a real mouse over or move resto
   send(img,'pointerover',{pointerType:'mouse'}); assert.equal(root.dataset.motionInput,undefined)
 })
 
-test('view changes animate only deliberate mouse/keyboard input with a fine pointer and never on unrelated modality changes', t => {
+test('view changes animate deliberate touch/mouse/keyboard input and never on unrelated modality changes', t => {
   const dom = new JSDOM('<body><template id="view-switch"><div class="view-switch"><button data-mode="list">列表</button><button data-mode="grid">网格</button></div></template><div id="bar"></div><section id="container"></section></body>', {runScripts:'outside-only',url:'https://library.test/catalog/'})
   t.after(() => dom.window.close())
   const w = dom.window,d = w.document,root=d.documentElement,bar=d.querySelector('#bar'),container=d.querySelector('#container')
@@ -175,9 +183,10 @@ test('view changes animate only deliberate mouse/keyboard input with a fine poin
   assert.equal(container.dataset.viewMotion,undefined)
   root.dataset.motionInput='touch'
   click('grid',{pointerType:'touch'})
-  assert.equal(container.dataset.viewMotion,undefined)
+  assert.equal(container.dataset.viewMotion,'on')
+  const touchTimer = [...pending.keys()][0]
   delete root.dataset.motionInput
-  assert.equal(container.dataset.viewMotion,undefined)
+  assert.equal(container.dataset.viewMotion,'on'); assert.deepEqual([...pending.keys()],[touchTimer])
   click('list')
   assert.equal(container.dataset.viewMotion,'on')
   click('grid')
@@ -194,5 +203,103 @@ test('view changes animate only deliberate mouse/keyboard input with a fine poin
   assert.equal(container.dataset.viewMotion,undefined); assert.equal(pending.size,0)
   fine=false;reduce=false
   click('list',{pointerType:'',detail:0})
-  assert.equal(container.dataset.viewMotion,undefined)
+  assert.equal(container.dataset.viewMotion,'on')
+})
+
+test('confirmed ZIP animation opens to exactly 31, holds and closes all the way to 8', t => {
+  const env=harness(t), r=env.make()
+  r.row.setAttribute('data-touch-motion',''); r.row.dispatchEvent(new r.row.ownerDocument.defaultView.Event('library:touch-motion'))
+  env.tick(215); assert.equal(r.y(),19.5)
+  env.tick(215); assert.equal(r.y(),31)
+  env.tick(150); assert.equal(r.y(),31)
+  r.row.removeAttribute('data-touch-motion'); r.row.dispatchEvent(new r.row.ownerDocument.defaultView.Event('library:touch-motion'))
+  env.tick(170); assert.equal(r.y(),19.5)
+  env.tick(170); assert.equal(r.y(),8); assert.equal(env.pending(),0)
+})
+
+test('artwork touch taps are always visual only, while real titles/downloads and native keyboard/mouse activations keep their links',t=>{
+  const {w,d,send,click,tap,timers,finish,reduced}=touches(t)
+  d.body.insertAdjacentHTML('beforeend','<div class="resource-row zip-row"><a class="resource-link" href="/resources/annual2027.core/">title</a><a class="zip-icon" href="/resources/annual2027.core/"><svg></svg></a><a data-download-slot="annual2027.core" href="#download">download</a></div><div class="features"><a class="deck-row" href="/resources/redbook2027.anki/"><span class="title">title</span><span class="deck-icon">art</span></a></div>')
+  const row=d.querySelector('.zip-row'), icon=row.querySelector('.zip-icon'), art=d.querySelector('.features .deck-icon'), start=w.location.href
+  assert.equal(tap(row.querySelector('.resource-link')),false); assert.equal(timers.size,0)
+  assert.equal(tap(row.querySelector('[data-download-slot]')),false); assert.equal(timers.size,0)
+  assert.equal(tap(icon.querySelector('svg')),true); assert.ok(row.hasAttribute('data-touch-motion'))
+  assert.equal([...timers.values()][0].ms,580)
+  assert.equal(tap(icon),true,'a second actual tap replays, never navigates')
+  assert.equal(timers.size,1); finish(); assert.equal(timers.size,0); assert.equal(w.location.href,start)
+  send(art,'pointerdown'); send(art,'pointerup'); delete d.documentElement.dataset.motionInput
+  assert.equal(click(art,{pointerType:'mouse'}),true,'compat click after confirmed touch is still a touch tap')
+  assert.ok(art.parentElement.hasAttribute('data-touch-motion')); assert.equal([...timers.values()][0].ms,890)
+  d.dispatchEvent(new w.Event('scroll')); assert.equal(timers.size,0); assert.equal(d.querySelector('[data-touch-motion]'),null)
+  reduced.matches=true
+  assert.equal(tap(icon),true,'reduced motion must not turn artwork into a navigation control'); assert.equal(timers.size,0)
+  reduced.matches=false
+  send(icon,'pointerdown'); send(icon,'pointermove',{clientX:50}); send(icon,'pointerup')
+  assert.equal(click(icon),true); assert.equal(timers.size,0)
+  send(icon,'pointerdown'); send(icon,'pointercancel'); send(icon,'pointerup')
+  assert.equal(click(icon),true); assert.equal(timers.size,0)
+  send(icon,'pointerdown'); send(icon,'pointerdown',{pointerId:2,isPrimary:false}); send(icon,'pointerup')
+  assert.equal(click(icon),true); assert.equal(timers.size,0)
+  assert.equal(click(icon,{detail:0,pointerType:''}),false); assert.equal(timers.size,0)
+  assert.equal(tap(icon,{metaKey:true}),false,'modified clicks preserve the original link'); assert.equal(timers.size,0)
+  send(icon,'pointerdown',{pointerType:'mouse'}); send(icon,'pointerup',{pointerType:'mouse'})
+  assert.equal(click(icon,{pointerType:'mouse'}),false); assert.equal(timers.size,0)
+  assert.equal(tap(d.querySelector('.features .title')),false); assert.equal(timers.size,0)
+})
+test('PDF cover, member artwork and explicit icon buttons finish entirely in place; member text and actual sample pages remain immediate',t=>{
+  const {w,d,send,click,tap,timers,finish,img,a}=touches(t)
+  const start=w.location.href
+  assert.equal(tap(img),true); assert.ok(a.hasAttribute('data-touch-motion'))
+  assert.equal([...timers.values()][0].ms,270); finish()
+  assert.equal(a.hasAttribute('data-touch-motion'),false); assert.equal(w.location.href,start)
+  tap(img); w.dispatchEvent(new w.Event('blur')); finish(); assert.equal(a.hasAttribute('data-touch-motion'),false)
+  d.body.insertAdjacentHTML('beforeend','<div class="members"><a href="/resources/annual2027.math1/"><img><span>title</span><span class="preview-action">查看预览</span></a></div><div class="reader"><div class="leaves"><a href="#sample"><img></a></div></div>')
+  const member=d.querySelector('.members a')
+  assert.equal(tap(member.querySelector('img')),true);assert.ok(member.hasAttribute('data-touch-motion'));finish()
+  send(member.querySelector('img'),'pointerdown');send(member.querySelector('img'),'pointerup')
+  delete d.documentElement.dataset.motionInput
+  assert.equal(click(member,{pointerType:'mouse'}),true,'compat click retargeted to the member anchor is still art-only')
+  assert.equal(d.documentElement.dataset.motionInput,'touch');finish()
+  send(member.querySelector('img'),'pointerdown');send(member.querySelector('img'),'pointercancel')
+  assert.equal(click(member,{pointerType:'touch'}),true,'canceled art-origin retargeted click neither navigates nor animates');assert.equal(timers.size,0)
+  assert.equal(tap(member.querySelector('span')),false);assert.equal(tap(member.querySelector('.preview-action')),false)
+  assert.equal(tap(d.querySelector('.leaves img')),false,'sample viewer remains the explicit action')
+  d.body.insertAdjacentHTML('beforeend','<div class="zip-row"><button class="zip-icon" type="button">zip</button></div><div class="deck-row"><button class="deck-icon" type="button">anki</button></div>')
+  for (const [selector,duration] of [['button.zip-icon',580],['button.deck-icon',890]]) {
+    const b=d.querySelector(selector)
+    assert.equal(tap(b),true)
+    assert.ok(b.parentElement.hasAttribute('data-touch-motion'))
+    assert.equal([...timers.values()][0].ms,duration); finish()
+    assert.equal(b.parentElement.hasAttribute('data-touch-motion'),false)
+    click(b,{detail:0,pointerType:''}); assert.ok(b.parentElement.hasAttribute('data-touch-motion')); finish()
+  }
+})
+test('overflow-hidden featured card scroll does not cut short visual feedback; actual page scroll and wheel still cancel',t=>{
+  const {w,d,tap,timers}=touches(t)
+  d.body.insertAdjacentHTML('beforeend','<div class="features"><a href="/catalog/annual2027/"><img alt=""></a></div>')
+  const card=d.querySelector('.features a'),image=card.querySelector('img')
+  assert.equal(tap(image),true)
+  assert.ok(image.hasAttribute('data-touch-motion'));assert.equal([...timers.values()][0].ms,270)
+  card.dispatchEvent(new w.Event('scroll'))
+  assert.ok(image.hasAttribute('data-touch-motion'));assert.equal(timers.size,1,'overflow-hidden card scroll notification is internal')
+  d.dispatchEvent(new w.Event('scroll'))
+  assert.equal(image.hasAttribute('data-touch-motion'),false);assert.equal(timers.size,0)
+  assert.equal(tap(image),true)
+  card.dispatchEvent(new w.WheelEvent('wheel',{bubbles:true,deltaY:30}))
+  assert.equal(timers.size,0);assert.equal(image.hasAttribute('data-touch-motion'),false)
+})
+
+test('retargeting focus from one recommendation link to the next does not erase a confirmed tap',t=>{
+  const {w,d,send,click,tap,finish,timers}=touches(t)
+  d.body.insertAdjacentHTML('beforeend','<div class="features"><a href="/catalog/annual2027/"><img></a><a href="/catalog/notes/"><img></a></div>')
+  const [first,second]=d.querySelectorAll('.features a')
+  first.focus()
+  assert.equal(tap(first.querySelector('img')),true);finish()
+  const image=second.querySelector('img')
+  send(image,'pointerdown');send(image,'pointerup')
+  second.focus() // the old anchor's blur reaches the capturing window listener
+  assert.equal(click(image),true)
+  assert.ok(image.hasAttribute('data-touch-motion'));assert.equal(timers.size,1)
+  w.dispatchEvent(new w.Event('blur'))
+  assert.equal(image.hasAttribute('data-touch-motion'),false);assert.equal(timers.size,0)
 })
