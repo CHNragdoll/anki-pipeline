@@ -5,10 +5,10 @@ trusted writer is required (CI concurrency group, cancel-in-progress: false).
 Run with --apply only AFTER the operator has tested the fail-closed Access Worker.
 """
 from __future__ import annotations
-import argparse, base64, gzip, hashlib, json, os, re
+import argparse, base64, gzip, hashlib, json, os, re, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from .bundle import EXTRAS, MAX_VALUE, MAX_BULK, packed_json, timestamp
@@ -75,7 +75,28 @@ class KV:
     def put(self,key,data):
         result=json.loads(self.request("PUT","/values/"+quote(key,safe=""),data,content_type="application/octet-stream"))
         if result.get("success") is not True: raise RuntimeError("Cloudflare write not confirmed")
-    def metadata(self,key): return json.loads(self.request("GET","/metadata/"+quote(key,safe="")))["result"]
+    def metadata(self,key):
+        raw=self.request("GET","/metadata/"+quote(key,safe=""),missing=True)
+        return None if raw is None else json.loads(raw)["result"]
+    def partition_keys(self,prefix):
+        # Listing does not negatively cache absent values. The REST API's
+        # opaque cursor is preserved unchanged on every subsequent page.
+        result={};cursor=None;seen=set()
+        while True:
+            query={"prefix":prefix,"limit":1000}
+            if cursor:query["cursor"]=cursor
+            response=json.loads(self.request("GET","/keys?"+urlencode(query)))
+            if response.get("success") is not True or not isinstance(response.get("result"),list):
+                raise RuntimeError("Cloudflare partition inventory unavailable")
+            for row in response["result"]:
+                key=row.get("name")
+                if not isinstance(key,str) or not key.startswith(prefix) or key in result:
+                    raise RuntimeError("Invalid Cloudflare partition inventory")
+                result[key]=row.get("metadata")
+            cursor=(response.get("result_info") or {}).get("cursor")
+            if not cursor:return result
+            if not isinstance(cursor,str) or cursor in seen:raise RuntimeError("Invalid Cloudflare partition cursor")
+            seen.add(cursor)
     def put_many(self,rows):
         body=packed_json(rows)
         if len(body)>MAX_BULK: raise ValueError("encoding exceeds publish budget")
@@ -107,18 +128,48 @@ def publish(store,index,mapped):
     core={k:v for k,v in mapped.items() if not k.startswith("cloudflare-parts/")}
     if sorted(parts)!=index.get("cloudflareParts",[]) or not all(valid_id(k) and v[1].hex()==k for k,v in parts.items()):
         raise ValueError("partition publication plan does not match index")
-    # Content-addressed parts are immutable. Existing hashes are verified and
-    # reused, so half-hour collection does not rewrite unchanged history.
-    def stage_needed(item):
-        digest,value=item;key=PART_PREFIX+digest
+    # Do not GET absent immutable keys before writing: Cloudflare caches
+    # negative lookups. Inventory via list, then read and verify existing keys.
+    inventory=store.partition_keys(PART_PREFIX) if parts else {}
+    protected=set((old or {}).get("cloudflareParts",[]))
+    reused=[];pending=[]
+    for digest,value in parts.items():
+        key=PART_PREFIX+digest
+        if key in inventory or digest in protected:
+            metadata=inventory.get(key)
+            if metadata is not None and metadata!={"sha256":digest}:
+                raise RuntimeError("existing Cloudflare partition metadata mismatch; old pointer retained")
+            reused.append((key,digest))
+        else:
+            pending.append(dict(key=key,value=value[0],base64=True,metadata={"sha256":digest}))
+    print(f"Cloudflare partitions: {len(reused)} existing, {len(pending)} new.",flush=True)
+    def confirm(item):
+        key,digest=item
         raw=store.get(key)
-        if raw is None:
-            return dict(key=key,value=value[0],base64=True,metadata={"sha256":digest})
-        if hashlib.sha256(raw).hexdigest()!=digest or store.metadata(key)!={"sha256":digest}:
-            raise RuntimeError("existing Cloudflare partition mismatch; old pointer retained")
+        if raw is None:return "value not visible"
+        if hashlib.sha256(raw).hexdigest()!=digest:
+            raise RuntimeError("Cloudflare partition digest mismatch; old pointer retained")
+        metadata=store.metadata(key)
+        if metadata is None:return "metadata not visible"
+        if metadata!={"sha256":digest}:
+            raise RuntimeError("Cloudflare partition metadata mismatch; old pointer retained")
         return None
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        pending=[r for r in pool.map(stage_needed,parts.items()) if r]
+    def verify(items):
+        # Retry only absent value/metadata after a confirmed write. Never retry
+        # a corrupt digest, incorrect metadata, auth error, or write itself.
+        # One shared backoff for the remaining keys limits runtime and API use.
+        missing=list(items)
+        for delay in (0,10,20,40,20):
+            if not missing:return
+            if delay:time.sleep(delay)
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                reasons=list(pool.map(confirm,missing))
+            missing=[item for item,reason in zip(missing,reasons) if reason]
+            if missing:
+                counts={reason:reasons.count(reason) for reason in set(reasons) if reason}
+                print(f"Cloudflare partition round: {len(missing)} awaiting visibility; {counts}",flush=True)
+        if missing:raise RuntimeError("Cloudflare partition readback still unavailable after bounded wait; old pointer retained")
+    verify(reused)
     batch=[];size=2
     for row in pending:
         n=len(packed_json(row))+1
@@ -126,12 +177,8 @@ def publish(store,index,mapped):
             store.put_many(batch);batch=[];size=2
         batch.append(row);size+=n
     if batch:store.put_many(batch)
-    def confirm(row):
-        key=row["key"];digest=row["metadata"]["sha256"];raw=store.get(key)
-        if raw is None or hashlib.sha256(raw).hexdigest()!=digest or store.metadata(key)!={"sha256":digest}:
-            raise RuntimeError("Cloudflare partition staging verification failed; old pointer retained")
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        list(pool.map(confirm,pending))
+    verify([(row["key"],row["metadata"]["sha256"]) for row in pending])
+    print("Cloudflare partition content and metadata fully verified.",flush=True)
     rows=[dict(key=base+k,value=v[0],base64=True,metadata={"release":index["release"]}) for k,v in sorted(core.items())]
     if len(packed_json(rows))>MAX_BULK: raise ValueError("encoded staging exceeds publication budget")
     store.put_many(rows)

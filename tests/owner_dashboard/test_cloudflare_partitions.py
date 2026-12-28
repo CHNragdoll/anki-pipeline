@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 from scripts.owner_dashboard import bundle, cloudflare_partitions as cp
 from scripts.owner_dashboard import history_tables as ht, persistent_history as ph, publish as pub
@@ -34,6 +35,8 @@ class Store:
         return self.values.get(key)
     def metadata(self,key):
         return self.meta.get(key)
+    def partition_keys(self,prefix):
+        return {k:self.meta.get(k) for k in self.values if k.startswith(prefix)}
     def put_many(self,rows):
         for row in rows:
             self.values[row["key"]]=base64.b64decode(row["value"])
@@ -112,7 +115,7 @@ class CloudflarePartitions(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"digest mismatch"):
             ph.read_prior(store)
         index2,mapped2=mapped_report(manifest,parts,"b"*32)
-        with self.assertRaisesRegex(RuntimeError,"partition mismatch"):
+        with self.assertRaisesRegex(RuntimeError,"partition digest mismatch"):
             pub.publish(store,index2,mapped2)
         self.assertEqual(store.get(pub.CURRENT),pointer)
 
@@ -166,6 +169,59 @@ class CloudflarePartitions(unittest.TestCase):
             copy_index,copy_parts=cp.partition(cloud)
             self.assertEqual(set(copy_parts),set(index["cloudflareParts"]))
             self.assertEqual(copy_index,manifest)
+
+    def test_eventual_visibility_and_no_negative_probe_or_duplicate_writes(self):
+        manifest,parts=cp.partition(report([make_row(0),make_row(25000)]))
+        index,mapped=mapped_report(manifest,parts)
+        class Lag(Store):
+            def __init__(self):
+                super().__init__();self.reads={}
+            def get(self,k):
+                if k.startswith(cp.PART_PREFIX):
+                    if k not in self.values:raise AssertionError("must not probe a missing key before write")
+                    self.reads[k]=self.reads.get(k,0)+1
+                    if self.reads[k]<2:return None
+                return super().get(k)
+            def metadata(self,k):
+                if k.startswith(cp.PART_PREFIX) and self.reads.get(k,0)<3:return None
+                return super().metadata(k)
+        s=Lag()
+        with patch.object(pub.time,"sleep") as sleep:
+            pub.publish(s,index,mapped)
+            self.assertEqual(sleep.call_count,2)
+        self.assertEqual(len([k for k in s.writes if k.startswith(cp.PART_PREFIX)]),len(parts))
+        self.assertEqual(len(ph.read_prior(s)["cloudflare"]["tables"][0]["rows"]),2)
+
+    def test_partition_timeout_preserves_pointer_and_never_rewrites(self):
+        manifest,parts=cp.partition(report([make_row(0)]))
+        index,mapped=mapped_report(manifest,parts)
+        class Stalled(Store):
+            def get(self,k):
+                if k.startswith(cp.PART_PREFIX):return None
+                return super().get(k)
+        s=Stalled()
+        with patch.object(pub.time,"sleep") as sleep:
+            with self.assertRaisesRegex(RuntimeError,"still unavailable"):
+                pub.publish(s,index,mapped)
+            self.assertEqual(sleep.call_count,4)
+        self.assertIsNone(s.get(pub.CURRENT))
+        self.assertEqual(len(s.writes),1)
+
+    def test_list_prefix_and_cursor_without_value_lookup(self):
+        from urllib.parse import parse_qs,urlsplit
+        kv=pub.KV("a"*32,"b"*32,"synthetic")
+        first=cp.PART_PREFIX+"a"*64;second=cp.PART_PREFIX+"b"*64
+        requests=[]
+        def request(method,route,**unused):
+            requests.append(parse_qs(urlsplit(route).query))
+            if len(requests)==1:
+                return bundle.packed_json({"success":True,"result":[{"name":first,"metadata":{"sha256":"a"*64}}],"result_info":{"cursor":"opaque+/="}})
+            return bundle.packed_json({"success":True,"result":[{"name":second,"metadata":{"sha256":"b"*64}}],"result_info":{}})
+        with patch.object(kv,"request",request):
+            self.assertEqual(kv.partition_keys(cp.PART_PREFIX),{first:{"sha256":"a"*64},second:{"sha256":"b"*64}})
+        self.assertEqual(requests[0]["prefix"],[cp.PART_PREFIX])
+        self.assertEqual(requests[1]["prefix"],[cp.PART_PREFIX])
+        self.assertEqual(requests[1]["cursor"],["opaque+/="])
 
     def test_other_report_budget_and_private_field_guards_remain(self):
         row={"day":"2026-12-28","at":AT,"runId":1,"attempt":1,"total":1}
