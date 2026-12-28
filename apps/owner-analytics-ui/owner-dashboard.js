@@ -183,11 +183,47 @@ function showHistoryTable(t,host){
  function draw(){const active=Object.entries(filters).filter(([,v])=>v);const show=entries.filter(({r,day:d})=>(!dateStart||d&&d>=dateStart)&&(!dateEnd||d&&d<=dateEnd)&&active.every(([k,v])=>r[k]===v)).map(e=>e.r);output.replaceChildren();if(dateStart&&dateEnd&&dateStart>dateEnd){output.append(el('p','开始日期晚于结束日期。','notice'));return;}output.append(el('p','已保存 '+num(t.rows.length)+' 条 · 当前筛选 '+num(show.length)+' 条','history-count'));if(metric)trendChart(t,show,output,metric);if(!show.length)output.append(el('p','没有符合筛选条件的记录。','muted'));else table(t.columns,show,output);}
  draw();
 }
-function validCurated(data){return isMap(data)&&(data.version===1&&validColumns(data.columns)&&validRows(data.columns,data.rows)||data.version===2&&validISO(data.generatedAt)&&Array.isArray(data.tables)&&data.tables.length>0&&data.tables.length<=40&&data.tables.every(v2Table)&&new Set(data.tables.map(t=>t.id)).size===data.tables.length);}
+// Only the narrowly scoped authenticated Cloudflare partition transport can
+// assemble more than the legacy 200,000 rows. Each bounded part is validated
+// before becoming a report; missing parts are an error, never a partial total.
+const verifiedPartitionReports=new WeakSet();
+async function cloudflareReport(data,signal){
+ if(data?.version!==3)return data;
+ if(!isMap(data)||!validISO(data.generatedAt)||!Array.isArray(data.tables)||data.tables.length<1||data.tables.length>4)throw Error('Cloudflare 历史目录无效');
+ const ids=new Set(),hashes=new Set(),jobs=[],tables=[];
+ for(const t of data.tables){
+  if(!isMap(t)||!['daily','hourly','uv','dimensions'].includes(t.id)||ids.has(t.id))throw Error('Cloudflare 分表无效');
+  if(Object.hasOwn(t,'rows')){
+   if(t.id==='dimensions'||Object.hasOwn(t,'parts')||!v2Table(t)||t.rows.length>25000)throw Error('Cloudflare 内嵌表无效');
+   ids.add(t.id);tables.push(t);continue;
+  }
+  if(!Array.isArray(t.parts))throw Error('Cloudflare 分表无效');
+  const {parts,...meta}=t;
+  if(!v2Table({...meta,rows:[]}))throw Error('Cloudflare 分表字段无效');
+  ids.add(t.id);
+  const result={...meta,rows:[]},records=new Array(parts.length);tables.push(result);
+  for(let i=0;i<parts.length;i++){
+   const part=parts[i];
+   if(!isMap(part)||typeof part.sha256!=='string'||!/^[a-f0-9]{64}$/.test(part.sha256)||hashes.has(part.sha256)||!Number.isSafeInteger(part.rows)||part.rows<1||part.rows>25000)throw Error('Cloudflare 分片目录无效');
+   hashes.add(part.sha256);jobs.push({part,meta,records,i});
+  }
+  result._records=records;
+ }
+ let next=0;
+ await Promise.all(Array.from({length:Math.min(6,jobs.length)},async()=>{while(next<jobs.length){
+  const {part,meta,records,i}=jobs[next++];
+  const obj=await json('cloudflare-part/'+part.sha256,signal);
+  if(!isMap(obj)||obj.version!==1||obj.table!==meta.id||!Array.isArray(obj.rows)||obj.rows.length!==part.rows||!validRows(meta.columns,obj.rows))throw Error('Cloudflare 分片行数或字段不符');
+  records[i]=obj.rows;
+ }}));
+ for(const t of tables){if(!t._records)continue;for(const rows of t._records){if(!rows)throw Error('Cloudflare 分片未取得');for(const row of rows)t.rows.push(row);}delete t._records;}
+ const report={version:2,generatedAt:data.generatedAt,tables};verifiedPartitionReports.add(report);return report;
+}
+function validCurated(data){if(isMap(data)&&verifiedPartitionReports.has(data))return true;return isMap(data)&&(data.version===1&&validColumns(data.columns)&&validRows(data.columns,data.rows)||data.version===2&&validISO(data.generatedAt)&&Array.isArray(data.tables)&&data.tables.length>0&&data.tables.length<=40&&data.tables.every(v2Table)&&new Set(data.tables.map(t=>t.id)).size===data.tables.length);}
 function curated(data){
  if(!validCurated(data))throw Error('无效汇总');
  if(data.version===1){if(!validColumns(data.columns)||!validRows(data.columns,data.rows))throw Error('无效汇总');if(data.generatedAt)$('content').append(el('p','此报表时间：'+stamp(data.generatedAt),'stamp'));if(!data.rows.length){message('归档中没有记录','该来源已接入，但此归档未返回可展示的明细。');return;}table(data.columns,data.rows,$('content'));return;}
- if(data.version!==2||!validISO(data.generatedAt)||!Array.isArray(data.tables)||!data.tables.length||data.tables.length>40||!data.tables.every(v2Table)||new Set(data.tables.map(t=>t.id)).size!==data.tables.length)throw Error('无效历史汇总');
+ if(!verifiedPartitionReports.has(data)&&(data.version!==2||!validISO(data.generatedAt)||!Array.isArray(data.tables)||!data.tables.length||data.tables.length>40||!data.tables.every(v2Table)||new Set(data.tables.map(t=>t.id)).size!==data.tables.length))throw Error('无效历史汇总');
  $('content').append(el('p','此报表时间：'+stamp(data.generatedAt),'stamp'));const tabs=el('div',null,'tabs history-tabs'),body=el('div');$('content').append(tabs,body);
  const show=t=>{for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.table===t.id));body.replaceChildren();showHistoryTable(t,body);};for(const t of data.tables){const b=btn(t.label,()=>show(t));b.dataset.table=t.id;tabs.append(b);}show(data.tables[0]);
 }
@@ -432,13 +468,13 @@ async function change(){
  if(!panel[3].includes(tab))tab=panel[3].find(key=>manifest.available.includes(key))||panel[3][0];
  if(panel[3].length>1){const tabs=el('div',null,'tabs');for(const k of panel[3]){const b=btn(names[k],()=>{tab=k;change();});b.setAttribute('aria-pressed',String(k===tab));tabs.append(b);}$('content').append(tabs);}
  if(panel[0]!=='acquisition'&&!manifest.available.includes(tab)){message('暂无可读取的归档','这项报表尚未接入，或未取得对应数据。不会从其他入口猜测。');return;}
- setLoading('正在加载'+panel[1]);const timer=setTimeout(()=>ac.abort(),25000);
+ setLoading('正在加载'+panel[1]);const timer=setTimeout(()=>ac.abort(),tab==='cloudflare'?120000:25000);
  try{
   if(panel[0]==='acquisition'){
    const keys=['search-console','ga4','snapshot'].filter(k=>manifest.available.includes(k)),results=await Promise.allSettled(keys.map(k=>json(k,ac.signal)));if(rev!==revision)return;const loaded={};for(const [i,r] of results.entries()){if(r.status==='fulfilled'){if(keys[i]==='snapshot'||validCurated(r.value))loaded[keys[i]]=r.value;}else if(r.reason?.status===401||r.reason?.status===403){authExpired();return;}}
    idle();acquisitionVisual(loaded['search-console'],loaded.ga4,loaded.snapshot,$('content'));if(loaded[tab]){$('content').append(el('h2','完整归档明细 · 独立筛选','visual-title'));curated(loaded[tab]);}else message('没有此项归档','当前数据源未读取成功，其他已取得统计仍展示。');return;
   }
-  const data=await json(tab,ac.signal);if(rev!==revision)return;idle();if(tab==='download-sources')sources(data);else{
+  let data=await json(tab,ac.signal);if(tab==='cloudflare')data=await cloudflareReport(data,ac.signal);if(rev!==revision)return;idle();if(tab==='download-sources')sources(data);else{
    if(!validCurated(data))throw Error('无效历史汇总');
    if(panel[0]==='websites')providerVisual(data,tab,$('content'));
    else if(panel[0]==='forks')rosterVisual(data,'forks',$('content'),null);

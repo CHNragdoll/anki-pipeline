@@ -5,7 +5,8 @@ trusted writer is required (CI concurrency group, cancel-in-progress: false).
 Run with --apply only AFTER the operator has tested the fail-closed Access Worker.
 """
 from __future__ import annotations
-import argparse, base64, hashlib, json, os, re
+import argparse, base64, gzip, hashlib, json, os, re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import quote
 from urllib.error import HTTPError, URLError
@@ -34,6 +35,23 @@ def validated(bundle):
         mapped[key]=(row["value"],hashlib.sha256(raw).digest())
     h=index["reportScriptHashes"]
     if not isinstance(h,list) or not 1<=len(h)<=8 or not all(re.fullmatch(r"sha256-[A-Za-z0-9+/]{43}=",i) for i in h): raise ValueError("invalid script hashes")
+    if "cloudflare" in mapped:
+        cloud=json.loads(gzip.decompress(base64.b64decode(mapped["cloudflare"][0])))
+        if cloud.get("version")==3:
+            from .cloudflare_partitions import part_descriptors, unpack
+            descriptors=part_descriptors(cloud)
+            if index.get("cloudflareParts")!=sorted(descriptors):
+                raise ValueError("partition index does not match Cloudflare report")
+            for digest in descriptors:
+                raw=(bundle/"cloudflare-parts"/(digest+".gz")).read_bytes()
+                if len(raw)>MAX_VALUE or hashlib.sha256(raw).hexdigest()!=digest:
+                    raise ValueError("invalid prepared Cloudflare partition")
+                mapped["cloudflare-parts/"+digest]=(base64.b64encode(raw).decode(),bytes.fromhex(digest))
+            unpack(cloud,lambda digest:base64.b64decode(mapped["cloudflare-parts/"+digest][0]))
+        elif "cloudflareParts" in index:
+            raise ValueError("Cloudflare partition index without partitioned report")
+    elif "cloudflareParts" in index:
+        raise ValueError("Cloudflare partition index without report")
     return index,mapped
 
 class NoRedirect(HTTPRedirectHandler):
@@ -73,6 +91,8 @@ def publish(store,index,mapped):
         raise ValueError("unexpected existing namespace data; do not write")
     if old is not None and old.get("historyImportVersion")==1 and index.get("historyImportVersion")!=1:
         raise ValueError("owner imported history is active; refuse to publish a partial/downgraded bundle")
+    if old is not None and "cloudflareParts" in old and "cloudflareParts" not in index:
+        raise ValueError("partitioned Cloudflare history active; refuse to downgrade")
     if old is not None and index["release"]==old.get("release"):
         return old
     if old is not None:
@@ -82,10 +102,40 @@ def publish(store,index,mapped):
             raise ValueError("refusing a stale generation")
     slot="b" if old and old["slot"]=="a" else "a"
     base=PREFIX+"slot-"+slot+"/"
-    rows=[dict(key=base+k,value=v[0],base64=True,metadata={"release":index["release"]}) for k,v in sorted(mapped.items())]
+    from .cloudflare_partitions import PART_PREFIX, valid_id
+    parts={k.split("/",1)[1]:v for k,v in mapped.items() if k.startswith("cloudflare-parts/")}
+    core={k:v for k,v in mapped.items() if not k.startswith("cloudflare-parts/")}
+    if sorted(parts)!=index.get("cloudflareParts",[]) or not all(valid_id(k) and v[1].hex()==k for k,v in parts.items()):
+        raise ValueError("partition publication plan does not match index")
+    # Content-addressed parts are immutable. Existing hashes are verified and
+    # reused, so half-hour collection does not rewrite unchanged history.
+    def stage_needed(item):
+        digest,value=item;key=PART_PREFIX+digest
+        raw=store.get(key)
+        if raw is None:
+            return dict(key=key,value=value[0],base64=True,metadata={"sha256":digest})
+        if hashlib.sha256(raw).hexdigest()!=digest or store.metadata(key)!={"sha256":digest}:
+            raise RuntimeError("existing Cloudflare partition mismatch; old pointer retained")
+        return None
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        pending=[r for r in pool.map(stage_needed,parts.items()) if r]
+    batch=[];size=2
+    for row in pending:
+        n=len(packed_json(row))+1
+        if batch and (size+n>MAX_BULK or len(batch)>=1000):
+            store.put_many(batch);batch=[];size=2
+        batch.append(row);size+=n
+    if batch:store.put_many(batch)
+    def confirm(row):
+        key=row["key"];digest=row["metadata"]["sha256"];raw=store.get(key)
+        if raw is None or hashlib.sha256(raw).hexdigest()!=digest or store.metadata(key)!={"sha256":digest}:
+            raise RuntimeError("Cloudflare partition staging verification failed; old pointer retained")
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(confirm,pending))
+    rows=[dict(key=base+k,value=v[0],base64=True,metadata={"release":index["release"]}) for k,v in sorted(core.items())]
     if len(packed_json(rows))>MAX_BULK: raise ValueError("encoded staging exceeds publication budget")
     store.put_many(rows)
-    for k,(_,digest) in mapped.items():
+    for k,(_,digest) in core.items():
         val=store.get(base+k)
         if val is None or hashlib.sha256(val).digest()!=digest or store.metadata(base+k)!={"release":index["release"]}:
             raise RuntimeError("staging verification failed; old pointer retained")

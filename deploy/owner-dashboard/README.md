@@ -118,9 +118,10 @@ accepts explicit aggregate reports only, never credentials.
 Unavailable data is omitted from the manifest, not shown as zero. Default JSON
 paths `/api/v1/snapshot` and `/api/v1/history` are owner-only. Every report
 resource lives on the same private origin as its UI. One generation uses at
-most 13 values + one pointer. KV values are bounded to 24 MiB and encoded bulk
-requests to 70 MiB. Two fixed storage slots cap retention; metadata and pointer
-must identify the same generation, else 503. After an unsuccessful staging
+a bounded set of core values plus one pointer and the Cloudflare history
+partitions described below. KV values are bounded to 24 MiB and encoded bulk
+requests to 70 MiB per request. Two fixed storage slots retain the core
+generations; metadata and pointer must identify the same generation, else 503. After an unsuccessful staging
 verification the active generation stays the same. Edges can be briefly stale
 while KV converges; do not fall back to public reports. Single publisher only
 (use a serialized Actions concurrency group; do not publish concurrently from a Mac).
@@ -393,3 +394,40 @@ generation and implement a reviewed lossless partition rather than
 claiming partial data is complete. Keep the encrypted archival sources and
 backups unchanged. `chart-context` and `activity` are authenticated parsed
 reports, not credentials or raw private KV access.
+
+
+### Lossless Cloudflare archive partition transport (v3)
+
+The former 200,000-row v2 report safety limit was reached in production. The
+Cloudflare report is now assembled from its verified v2 predecessor and the
+same immutable encrypted history import. No observed row is dropped to satisfy
+a cap. Exact duplicate observations are canonicalized independently of JSON
+field order; definitive daily/hourly/UV rows retain the original replacement
+semantics. Other reports keep their existing safety limits.
+
+Dense dimension history is partitioned by collection day and at most 25,000
+rows per gzip object; small daily/hourly/UV tables stay inline to minimize KV
+writes, and grow into month-based chunks when needed. Content-addressed
+immutable objects are staged at `owner/v1/cloudflare-parts/<sha256>`, and
+unchanged objects are verified/reused rather than rewritten. Each new part is
+read back and checked before the core A/B pointer can advance. Existing v2
+history is read directly and migrated on the first successful v3 publication.
+The browser retrieves only parts listed in the active generation's manifest
+through the same owner gate; missing, stale or malformed parts fail closed.
+The full table filters, charts and row counts remain available.
+
+**Rollout order:** deploy the backward-compatible owner-dashboard Worker
+first (preserving all auth variables, bindings and secrets), verify old v2
+and unauthenticated denial including `/api/v1/cloudflare-part/<hash>`, then
+merge/trigger the revised collector. Verify its real run, private dashboard
+charts and full historical counts before declaring recovery. Do not roll back
+to a v2-only collector after the v3 pointer is activated; the publisher rejects
+a downgrade. No public Pages paths or Release links are changed.
+
+The original encrypted source archives remain unchanged. The fix removes the
+single-report row budget, not the provider's physical storage or request quotas.
+The immutable parts are not automatically garbage-collected in this change;
+monitor namespace usage, and only garbage-collect unreferenced hashes after
+verified backup, staged-generation and current/rollback manifest retention
+checks. Each individual part and write request remains bounded. Historical
+failed cycles may have unavailable exact samples, which are never invented.
