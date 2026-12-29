@@ -12,9 +12,11 @@ import xml.etree.ElementTree as ET
 
 if __package__:
     from . import download_sources, interaction_catalog
+    from .library.announcements import read_config, project
     from .project_download_slots import AUDITED_RELEASE, AUDITED_ZIP, asset_links, exam_download_table, readme_slots, slot_details
 else:
     import download_sources, interaction_catalog
+    from library.announcements import read_config, project
     from project_download_slots import AUDITED_RELEASE, AUDITED_ZIP, asset_links, exam_download_table, readme_slots, slot_details
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -923,7 +925,13 @@ def render_library(output, readme, measurement_id):
         source_catalog["details"][item["url"].removeprefix(download_sources.RELEASE)] = {
             "subject":subject, "coverage":coverage or "未标注"}
     (output / "download-source-catalog.json").write_text(json.dumps(source_catalog, ensure_ascii=False))
-    (target / "news.json").write_text(json.dumps({k: public.get(k, []) for k in ("issues", "discussions")}, ensure_ascii=False))
+    news = project(read_config(source / "announcements.json"), public.get("discussions", []), "discussions" in public)
+    import hashlib
+    config_raw = (source / "announcements.json").read_bytes()
+    news["announcementConfigSha"] = hashlib.sha1(f"blob {len(config_raw)}".encode() + bytes([0]) + config_raw).hexdigest()
+    news["issues"] = public.get("issues", [])
+    (target / "news.json").write_text(json.dumps(news, ensure_ascii=False))
+
     catalog = dict(items=items, previews=previews, updated=data.get("collected_at"), titles=LIBRARY_PAGES)
     counts = {item["id"]: item["count"] for item in items}
     (target / "interaction-slots.json").write_text(json.dumps(interaction_catalog.build(items, files, (ROOT / "docs/EXAM_DOWNLOAD_CHECKSUMS.md").read_text()), ensure_ascii=False))
