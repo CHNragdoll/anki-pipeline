@@ -118,7 +118,8 @@ body,.grid a,#extras a,form,input[type=search],.view-switch button[aria-pressed=
 /* Explicitly curated announcements, independent of the feed's chronological order. */
 #announcement-carousel{display:flex;align-items:center;gap:12px;margin:20px 0;padding:12px 16px;background:var(--tint);border-radius:10px;font-size:14px}
 #announcement-carousel[hidden],#announcement-carousel .announcement-controls[hidden]{display:none}
-#announcement-carousel .announcement-label{color:var(--blue);white-space:nowrap;font-weight:600}
+#announcement-carousel .announcement-label{display:inline-flex;align-items:center;gap:8px;color:var(--blue);white-space:nowrap;font-weight:600}
+#announcement-carousel .announcement-label .icon{width:18px;height:18px;flex:none}
 .announcement-slide{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
 .announcement-slide:hover,.announcement-slide:focus-visible{color:var(--blue);text-decoration:underline}
 .announcement-controls{display:flex;align-items:center;gap:4px;flex:none}
