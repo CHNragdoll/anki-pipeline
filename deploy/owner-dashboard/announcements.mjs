@@ -64,10 +64,10 @@ async function bounded(stream,limit){
   const out=new Uint8Array(n);let offset=0;for(const c of chunks){out.set(c,offset);offset+=c.length;}return out;
 }
 async function data(url,{token,method="GET",body,limit=262144,allowEmpty=false}={}){
-  const headers={Accept:"application/vnd.github+json","User-Agent":"Anki-Pipeline-Announcements","X-GitHub-Api-Version":"2026-03-10"};
+  const headers={Accept:"application/vnd.github+json","User-Agent":"Anki-Pipeline-Announcements","X-GitHub-Api-Version":"2026-03-10","Cache-Control":"no-cache, no-store"};
   if(token)headers.Authorization="Bearer "+token;
   if(body!==undefined)headers["Content-Type"]="application/json";
-  const response=await fetch(url,{method,headers,body:body===undefined?undefined:JSON.stringify(body),redirect:"manual",signal:AbortSignal.timeout(12000),cache:"no-store"});
+  const response=await fetch(url,{method,headers,body:body===undefined?undefined:JSON.stringify(body),redirect:"manual",signal:AbortSignal.timeout(12000)});
   if(!response.ok){await response.body?.cancel();throw new Upstream(response.status);}
   if(response.status===204&&allowEmpty)return null;
   if(!/^application\/(?:json|vnd\.github\+json)(?:\s*;|$)/i.test(response.headers.get("Content-Type")||"")){await response.body?.cancel();throw Error("invalid response");}
@@ -218,7 +218,7 @@ export async function announcementRoute(request,env,reply){
     try{
       const [source,news,pending]=await Promise.all([current(),synced(),pendingPublications()]);
       return json(reply,200,{...source,...news,pending,publishingEnabled:!!app,createsPullRequest:!!app,csrf});
-    }catch{return json(reply,503,{error:"announcement_source_unavailable"});}
+    }catch(e){const kind=e instanceof Upstream?"http-"+e.status:["ref","file","base64","hash","schema","invalid response","size","missing body"].includes(e?.message)?e.message:(e?.name==="TypeError"?"runtime-type-error":e?.name==="TimeoutError"?"timeout":"runtime");return json(reply,503,{error:"announcement_source_unavailable",diagnostic:kind});}
   }
   // The session-bound HMAC is not a credential for GitHub. Exact Origin is
   // required in addition to the token, and no preflight or CORS is supported.
