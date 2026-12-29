@@ -114,3 +114,22 @@ body,.grid a,#extras a,form,input[type=search],.view-switch button[aria-pressed=
  .annual-notice strong{border:none}
  .annual-notice span{grid-row:2;grid-column:1/-1}
 }
+
+/* Explicitly curated announcements, independent of the feed's chronological order. */
+#announcement-carousel{display:flex;align-items:center;gap:12px;margin:20px 0;padding:12px 16px;background:var(--tint);border-radius:10px;font-size:14px}
+#announcement-carousel[hidden],#announcement-carousel .announcement-controls[hidden]{display:none}
+#announcement-carousel .announcement-label{color:var(--blue);white-space:nowrap;font-weight:600}
+.announcement-slide{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.announcement-slide:hover,.announcement-slide:focus-visible{color:var(--blue);text-decoration:underline}
+.announcement-controls{display:flex;align-items:center;gap:4px;flex:none}
+.announcement-controls button{min-height:34px;min-width:34px;padding:3px 7px;border:1px solid var(--line);border-radius:6px;color:var(--blue);background:transparent;white-space:nowrap}
+.announcement-controls button:disabled{opacity:.7;cursor:default}
+.announcement-count{font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+#feed .announcement-entry{padding:14px 0;border-bottom:1px solid var(--line);scroll-margin-top:18px}
+#feed .announcement-entry a{display:inline;padding:0;border:0;color:var(--blue)}
+.announcement-meta{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:12px;margin-top:5px;flex-wrap:wrap}
+.announcement-entry p{margin:7px 0 0;white-space:pre-line;overflow-wrap:anywhere}
+#feed .announcement-entry .announcement-title{font-weight:600;overflow-wrap:anywhere}
+@media(max-width:680px){#announcement-carousel{display:grid;grid-template-columns:1fr auto;gap:7px;padding:10px 12px;font-size:13px}.announcement-slide{grid-column:1/-1;grid-row:2;white-space:normal}.announcement-controls{grid-column:2;grid-row:1}.announcement-controls button{min-width:30px;padding:3px 5px;font-size:12px}}
+
+.announcement-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
