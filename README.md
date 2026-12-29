@@ -591,6 +591,8 @@ macOS「Star 记录」读取公开统计站、GitHub API、运行快照和本地
 
 官网[资料块点赞与专属留言](docs/RESOURCE_INTERACTIONS.md)的本地实现以 `c9372a2c2` 为基线。互动跟随原有下载栏目（download slot），而非文件名或网址；换版不另起计数。互动库与下载统计库、所有者私有统计站隔离。图中绿色「资料块互动」区域用于本地验收，不能据此认定线上已启用。
 
+官网[公告中心与受保护发布流程](docs/ANNOUNCEMENTS.md)以 `5c8ffa35f` 为基线：公开站内公告与 GitHub Announcements 按创建时间合并，精选横条独立排序；私有 owner 面板仅由专用 App 创建单文件待审 PR，main 原有保护及私有统计隔离保持不变。图为本次实现，不代表线上已启用。
+
 点击图片查看完整高清原图；也可打开 [SVG 矢量版](assets/architecture/anki-pipeline-full-20261024.svg) 放大查看；[可编辑 Mermaid 图源](assets/architecture/anki-pipeline-full-20261024.mmd)随项目更新同步维护。
 
 [![Anki Pipeline 完整项目架构图：PostgreSQL 共享总库、书籍映射、词频审核、统一投影与 Anki/Web 交付](assets/architecture/anki-pipeline-full-20261024.png)](assets/architecture/anki-pipeline-full-20261024.png)
