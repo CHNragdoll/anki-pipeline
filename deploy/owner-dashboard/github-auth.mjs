@@ -154,3 +154,15 @@ export async function githubGate(request,env,reply){
     return reply(403);
   }catch{return reply(403);}
 }
+
+
+// Only the exact authenticated browser session can obtain this purpose-bound
+// HMAC. A renewed login or another browser cannot replay it. No OAuth scope changes.
+export async function announcementCsrf(request,env){
+  try{
+    const c=config(env,request);if(!c)return null;
+    const session=await open(c,readCookie(request,sessionName),"session",sessionAge);
+    if(!session)return null;
+    return canonical(new Uint8Array(await crypto.subtle.sign("HMAC",await getKey(c),encoder.encode("owner-announcements-csrf-v1."+session.sid+"."+session.exp+"."+c.origin))));
+  }catch{return null;}
+}

@@ -431,3 +431,10 @@ monitor namespace usage, and only garbage-collect unreferenced hashes after
 verified backup, staged-generation and current/rollback manifest retention
 checks. Each individual part and write request remains bounded. Historical
 failed cycles may have unavailable exact samples, which are never invented.
+
+## Public announcements (separate owner mutation)
+See [announcement center and deployment](../../docs/ANNOUNCEMENTS.md). Only the
+exact JSON endpoint accepts an authenticated same-origin POST; it never reads
+private report KV, never reuses the OAuth identity token, and only creates a
+single-file candidate/PR through a dedicated least-privilege GitHub App. The
+protected main branch and required checks remain mandatory.

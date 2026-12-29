@@ -1,4 +1,5 @@
 import {githubGate} from "./github-auth.mjs";
+import {announcementRoute} from "./announcements.mjs";
 // Separate Worker: never falls through to the public catalog/Pages origin.
 // Access authenticates at the edge; identity is obtained only from the runtime.
 export const files = Object.freeze({
@@ -52,8 +53,14 @@ export default {async fetch(request,env,ctx) {
   if(env?.OWNER_AUTH_MODE==="github"){
     const verdict=await githubGate(request,env,reply);if(!Number.isSafeInteger(verdict))return verdict;expires=verdict;
   }else if(env?.OWNER_AUTH_MODE!=="access"||!(await isOwner(env,ctx)))return reply(403);
-  if (!["GET","HEAD"].includes(request.method)) return reply(405,null,{Allow:"GET, HEAD"});
   const pathname=new URL(request.url).pathname;
+  // Exactly one owner-only write route; every other route keeps the read-only gate.
+  if(pathname==="/api/v1/announcements"){
+    if(env.OWNER_AUTH_MODE!=="github")return reply(403);
+    return announcementRoute(request,env,reply);
+  }
+  if (!["GET","HEAD"].includes(request.method)) return reply(405,null,{Allow:"GET, HEAD"});
+
   const key=route.get(pathname);
   const part=/^\/api\/v1\/cloudflare-part\/([a-f0-9]{64})$/.exec(pathname)?.[1];
   if (!key && !part) return reply(404);
