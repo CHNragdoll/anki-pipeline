@@ -64,10 +64,10 @@ async function bounded(stream,limit){
   const out=new Uint8Array(n);let offset=0;for(const c of chunks){out.set(c,offset);offset+=c.length;}return out;
 }
 async function data(url,{token,method="GET",body,limit=262144,allowEmpty=false}={}){
-  const headers={Accept:"application/vnd.github+json","User-Agent":"Anki-Pipeline-Announcements","X-GitHub-Api-Version":"2026-03-10"};
-  if(token)headers.Authorization="Bearer "+token;
+  const headers={Accept:"application/vnd.github+json","User-Agent":"Anki-Pipeline-Announcements","X-GitHub-Api-Version":"2026-03-10","Cache-Control":"no-cache,no-store"};
+  if(token){if(!url.startsWith(api+"/"))throw Error("token destination");headers.Authorization="Bearer "+token;}
   if(body!==undefined)headers["Content-Type"]="application/json";
-  const response=await fetch(url,{method,headers,body:body===undefined?undefined:JSON.stringify(body),redirect:"manual",signal:AbortSignal.timeout(12000),cache:"no-store"});
+  const response=await fetch(url,{method,headers,body:body===undefined?undefined:JSON.stringify(body),redirect:"manual",signal:AbortSignal.timeout(12000)});
   if(!response.ok){await response.body?.cancel();throw new Upstream(response.status);}
   if(response.status===204&&allowEmpty)return null;
   if(!/^application\/(?:json|vnd\.github\+json)(?:\s*;|$)/i.test(response.headers.get("Content-Type")||"")){await response.body?.cancel();throw Error("invalid response");}
@@ -98,19 +98,27 @@ function appConfig(env){
       typeof installation!=="string"||!/^\d{1,16}$/.test(installation)||!Number(installation)||typeof pem!=="string"||!pem.startsWith("-----BEGIN "))return null;
   return {appId,installation,pem,createPR:true};
 }
-async function install(c){
+async function install(c,mode){
+  if(mode!=="read"&&mode!=="write")throw Error("token scope");
   const now=Math.floor(Date.now()/1000),header=b64url(bytes('{"alg":"RS256","typ":"JWT"}')),
         payload=b64url(bytes(JSON.stringify({iat:now-60,exp:now+480,iss:c.appId}))),unsigned=header+"."+payload,
         signature=await crypto.subtle.sign("RSASSA-PKCS1-v1_5",await signingKey(c.pem),bytes(unsigned));
   const jwt=unsigned+"."+b64url(new Uint8Array(signature));
-  const permissions={contents:"write",pull_requests:"write"};
+  const permissions={contents:mode,pull_requests:mode};
   const result=await data(api+"/app/installations/"+c.installation+"/access_tokens",{token:jwt,method:"POST",body:{repository_ids:[repositoryId],permissions}});
-  const granted=result?.permissions;
-  if(typeof result?.token!=="string"||!/^[A-Za-z0-9_~+./=-]{16,8192}$/.test(result.token)||!Array.isArray(result.repositories)||result.repositories.length!==1||
-      result.repositories[0]?.id!==repositoryId||result.repositories[0]?.owner?.id!==ownerId||result.repositories[0]?.full_name?.toLowerCase()!==repo.toLowerCase()||!plain(granted)||granted.contents!=="write"||
-      (c.createPR&&granted.pull_requests!=="write")||Object.keys(granted).some(k=>!(k in permissions)&&!(k==="metadata"&&granted[k]==="read"))||
-      granted.metadata&&granted.metadata!=="read"||!Number.isFinite(Date.parse(result.expires_at))||Date.parse(result.expires_at)<=Date.now()||Date.parse(result.expires_at)>Date.now()+3660000)throw Error("token scope");
-  return result.token;
+  const granted=result?.permissions,token=result?.token,validToken=typeof token==="string"&&/^[A-Za-z0-9_~+./=-]{16,8192}$/.test(token);
+  const expires=Date.parse(result?.expires_at);
+  if(!validToken||!Array.isArray(result.repositories)||result.repositories.length!==1||
+      result.repositories[0]?.id!==repositoryId||result.repositories[0]?.owner?.id!==ownerId||typeof result.repositories[0]?.full_name!=="string"||result.repositories[0].full_name.toLowerCase()!==repo.toLowerCase()||
+      !plain(granted)||granted.contents!==mode||granted.pull_requests!==mode||
+      Object.keys(granted).some(k=>!Object.hasOwn(permissions,k)&&!(k==="metadata"&&granted[k]==="read"))||
+      Object.hasOwn(granted,"metadata")&&granted.metadata!=="read"||
+      !Number.isFinite(expires)||expires<=Date.now()||expires>Date.now()+3660000){
+    // Never use or expose a rejected grant; revoke its own well-formed token.
+    if(validToken)await revoke(token);
+    throw Error("token scope");
+  }
+  return token;
 }
 async function revoke(token){try{await data(api+"/installation/token",{method:"DELETE",token,allowEmpty:true});}catch{/* expiry remains bounded by GitHub; no logging */}}
 async function head(token){
@@ -141,13 +149,36 @@ async function synced(){
     return {synced:true,discussions,liveSha:sha.test(x.announcementConfigSha)?x.announcementConfigSha:null};
   }catch{return {synced:false,discussions:[],liveSha:null};}
 }
-async function pendingPublications(){
+async function pendingPublications(token){
   try{
-    const rows=await data(base+"/pulls?state=open&base=main&sort=created&direction=desc&per_page=25",{limit:524288});
+    const rows=await data(base+"/pulls?state=open&base=main&sort=created&direction=desc&per_page=25",{token,limit:524288});
     if(!Array.isArray(rows))return [];
     return rows.filter(r=>nums(r.number)&&r.base?.ref===main&&r.head?.repo?.full_name===repo&&/^announcement-publish\/[a-f0-9]{24}$/.test(r.head.ref||""))
       .map(r=>({number:r.number})).slice(0,20);
   }catch{return [];}
+}
+// Cloudflare's shared egress can exhaust GitHub's unauthenticated quota.
+// Use a separate, repository-scoped read-only installation token (never the
+// write token or the identity OAuth token) for a verified editable source.
+// A read-only GET may fall back to the same checked public source; this is
+// not proof the publishing connection works, and POST never uses that fallback.
+async function readSource(app,{includePending=false,allowPublic=false}={}){
+  if(app){
+    let token;
+    try{
+      token=await install(app,"read");
+      const source=await current(token);
+      const pending=includePending?await pendingPublications(token):[];
+      return {source,pending,authenticated:true};
+    }catch(e){
+      // A malformed or mismatched source must fail closed, not be masked by
+      // a second read. Only credential/transport failures can degrade GET.
+      if(!allowPublic||token&&!(e instanceof Upstream||["TypeError","TimeoutError","AbortError"].includes(e?.name)))throw e;
+    }finally{if(token)await revoke(token);}
+  }else if(!allowPublic)throw Error("token scope");
+  const source=await current();
+  const pending=includePending?await pendingPublications():[];
+  return {source,pending,authenticated:false};
 }
 function canonical(config){return bytes(JSON.stringify({version:1,manual:config.manual.map(r=>({id:r.id,category:r.category,title:r.title,summary:r.summary,href:r.href,created_at:r.created_at,expires_at:r.expires_at,discussion:r.discussion,hidden:r.hidden})),carousel:config.carousel},null,2)+"\n");}
 async function candidate(c,previous,next,token){
@@ -216,9 +247,9 @@ export async function announcementRoute(request,env,reply){
   const app=appConfig(env);
   if(request.method==="GET"){
     try{
-      const [source,news,pending]=await Promise.all([current(),synced(),pendingPublications()]);
-      return json(reply,200,{...source,...news,pending,publishingEnabled:!!app,createsPullRequest:!!app,csrf});
-    }catch{return json(reply,503,{error:"announcement_source_unavailable"});}
+      const [{source,pending,authenticated},news]=await Promise.all([readSource(app,{includePending:true,allowPublic:true}),synced()]);
+      return json(reply,200,{...source,...news,pending,publishingEnabled:authenticated,createsPullRequest:authenticated,csrf});
+    }catch(e){const kind=e instanceof Upstream?"http-"+e.status:["ref","file","base64","hash","schema","invalid response","size","missing body","token scope"].includes(e?.message)?e.message:(e?.name==="TypeError"?"runtime-type-error":e?.name==="TimeoutError"?"timeout":"runtime");return json(reply,503,{error:"announcement_source_unavailable",diagnostic:kind});}
   }
   // The session-bound HMAC is not a credential for GitHub. Exact Origin is
   // required in addition to the token, and no preflight or CORS is supported.
@@ -237,12 +268,13 @@ export async function announcementRoute(request,env,reply){
   }catch{return json(reply,400,{error:"invalid_announcement"});}
   let token;
   try{
-    // Check public state before minting a write token.
-    const [previous,news]=await Promise.all([current(),synced()]);
+    // Independently re-read and verify main with the read-only installation.
+    // No unauthenticated fallback for POST, even when its public source works.
+    const [{source:previous},news]=await Promise.all([readSource(app),synced()]);
     if(previous.baseSha!==body.baseSha||previous.fileSha!==body.fileSha)return json(reply,409,{error:"version_conflict"});
     try{validUpdate(body.config,previous.config,news.discussions);}catch(e){return json(reply,400,{error:e.message==="unsynced"?"discussion_not_synchronized":"invalid_announcement"});}
     if(await blobSha(canonical(body.config))===previous.fileSha)return json(reply,200,{state:"unchanged",fileSha:previous.fileSha});
-    token=await install(app);
+    token=await install(app,"write");
     const result=await candidate(app,previous,body.config,token);
     return json(reply,result.state==="unchanged"?200:202,result);
   }catch(e){return e instanceof Upstream&&[409,422].includes(e.status)?json(reply,409,{error:"version_conflict"}):json(reply,503,{error:"publication_unavailable"});}

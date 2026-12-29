@@ -57,21 +57,23 @@ async function setup(t,{modern=true,broad=false,badRepo=false,badOwner=false,prF
  const session=cookie(env),csrf=await announcementCsrf(new Request(origin+endpoint,{headers:{Cookie:session}}),env);
  const headers={Origin:origin,"Content-Type":"application/json","X-Announcement-CSRF":csrf};
  const raw=Buffer.from(JSON.stringify(empty,null,2)+"\n"),fileSha=hash(raw),token=modern?"ghs_100_"+("x".repeat(900))+".eyJhbGciOiJSUzI1NiJ9."+("z".repeat(1000)):"ghs_"+("q".repeat(40));
- const calls=[];let desired,branch,prNumber,refWrites=0,prWrites=0,revokes=0,mint=0;
+ const readToken="ghs_100_read_"+"r".repeat(40),calls=[];let desired,branch,prNumber,refWrites=0,prWrites=0,revokes=0,mint=0,readRevokes=0,readMint=0;
  t.mock.method(globalThis,"fetch",async (url,opt={})=>{
   const method=opt.method||"GET",payload=opt.body?JSON.parse(opt.body):null;
   calls.push({url,method,payload});assert.equal(opt.redirect,"manual");const json=(v,s=200)=>Response.json(v,{status:s});
-  if(url===base+"/git/ref/heads/main")return json({ref:"refs/heads/main",object:{type:"commit",sha:main}});
-  if(url===base+"/contents/"+file+"?ref="+main)return json({path:file,type:"file",sha:fileSha,size:raw.length,encoding:"base64",content:raw.toString("base64")});
+  if(url===base+"/git/ref/heads/main"){assert([readToken,token].some(x=>opt.headers.Authorization==="Bearer "+x));return json({ref:"refs/heads/main",object:{type:"commit",sha:main}});}
+  if(url===base+"/contents/"+file+"?ref="+main){assert.equal(opt.headers.Authorization,"Bearer "+readToken);return json({path:file,type:"file",sha:fileSha,size:raw.length,encoding:"base64",content:raw.toString("base64")});}
   if(url==="https://kaoyan.dad.ac.cn/library/news.json"){assert.equal(opt.headers.Authorization,undefined);return json({announcementVersion:1,discussionSyncAvailable:true,announcementConfigSha:fileSha,discussions:[{number:7,title:"GitHub",created_at:"2026-01-01T00:00:00Z"}]});}
-  if(url.startsWith(base+"/pulls?")&&!url.includes("&head="))return json([]);
+  if(url.startsWith(base+"/pulls?")&&!url.includes("&head=")){assert.equal(opt.headers.Authorization,"Bearer "+readToken);return json([]);}
   if(url===github+"/app/installations/200/access_tokens"){
-   mint++;assert.deepEqual(payload,{repository_ids:[1388968708],permissions:{contents:"write",pull_requests:"write"}});
+   const mode=payload?.permissions?.contents,read=mode==="read";assert(["read","write"].includes(mode));if(read)readMint++;else mint++;
+   assert.deepEqual(payload,{repository_ids:[1388968708],permissions:{contents:mode,pull_requests:mode}});
    const jwt=opt.headers.Authorization.slice(7).split(".");assert.equal(jwt.length,3);assert(verify("RSA-SHA256",Buffer.from(jwt[0]+"."+jwt[1]),publicKey,Buffer.from(jwt[2],"base64url")));
    assert.equal(JSON.parse(Buffer.from(jwt[1],"base64url")).iss,"100");
-   return json({token,expires_at:new Date(Date.now()+1800000).toISOString(),
-    repositories:[{id:badRepo?1:1388968708,owner:{id:badOwner?1:114509813},full_name:repo}],permissions:{contents:"write",pull_requests:"write",metadata:"read",...(broad?{administration:"write"}:{})}});
+   return json({token:read?readToken:token,expires_at:new Date(Date.now()+1800000).toISOString(),
+    repositories:[{id:!read&&badRepo?1:1388968708,owner:{id:!read&&badOwner?1:114509813},full_name:repo}],permissions:{contents:mode,pull_requests:mode,metadata:"read",...(!read&&broad?{administration:"write"}:{})}});
   }
+  if(url===github+"/installation/token"&&method==="DELETE"){if(opt.headers.Authorization==="Bearer "+readToken)readRevokes++;else {assert.equal(opt.headers.Authorization,"Bearer "+token);revokes++;}return new Response(null,{status:204});}
   assert.equal(opt.headers.Authorization,"Bearer "+token);
   if(url===base+"/git/commits/"+main)return json({sha:main,tree:{sha:oldTree}});
   if(url===base+"/git/blobs"){desired=hash(Buffer.from(payload.content,"base64"));assert.equal(JSON.parse(Buffer.from(payload.content,"base64")).manual[0].title,"fixture");return json({sha:desired},201);}
@@ -83,10 +85,9 @@ async function setup(t,{modern=true,broad=false,badRepo=false,badOwner=false,prF
   const pr=()=>({number:42,base:{ref:"main"},head:{ref:branch,sha:newCommit}});
   if(url.startsWith(base+"/pulls?")&&url.includes("&head="))return json(prNumber?[pr()]:[]);
   if(url===base+"/pulls"&&method==="POST"){assert.equal(payload.head,branch);assert.equal(payload.base,"main");prWrites++;if(prFails)return json({},503);prNumber=42;return json(pr(),201);}
-  if(url===github+"/installation/token"&&method==="DELETE"){revokes++;return new Response(null,{status:204});}
   assert.fail("unexpected API request "+method+" "+url);
  });
- return {env,session,headers,payload:{baseSha:main,fileSha,config:successPayload},fileSha,calls,token,counts:()=>({refWrites,prWrites,revokes,mint})};
+ return {env,session,headers,payload:{baseSha:main,fileSha,config:successPayload},fileSha,calls,token,counts:()=>({refWrites,prWrites,revokes,mint,readRevokes,readMint})};
 }
 test("new GitHub installation token and deterministic one-file candidate with idempotent retry",async t=>{
  const f=await setup(t);
@@ -98,14 +99,14 @@ test("new GitHub installation token and deterministic one-file candidate with id
   const r=await req(f.env,f.session,"POST",f.payload,f.headers);assert.equal(r.status,202);
   const b=await r.json();assert.equal(b.state,"awaiting_review");assert.equal(b.pullRequestUrl,"https://github.com/"+repo+"/pull/42");assert(!JSON.stringify(b).includes(f.token));
  }
- assert.deepEqual(f.counts(),{refWrites:1,prWrites:1,revokes:2,mint:2});
+ assert.deepEqual(f.counts(),{refWrites:1,prWrites:1,revokes:2,mint:2,readRevokes:5,readMint:5});
  assert(!f.calls.some(c=>c.method==="PATCH"||c.url.endsWith("/merge")));
 });
 test("legacy GitHub token, PR failure returns recoverable compare, not false publication",async t=>{
  const f=await setup(t,{modern:false,prFails:true});
  const r=await req(f.env,f.session,"POST",f.payload,f.headers);assert.equal(r.status,202);
  const b=await r.json();assert.equal(b.state,"candidate_created");assert.match(b.compareUrl,/^https:\/\/github.com\/CHNragdoll\/anki-pipeline\/compare\/main\.\.\.announcement-publish\/[a-f0-9]{24}\?expand=1$/);
- assert.deepEqual(f.counts(),{refWrites:1,prWrites:1,revokes:1,mint:1});
+ assert.deepEqual(f.counts(),{refWrites:1,prWrites:1,revokes:1,mint:1,readRevokes:1,readMint:1});
 });
 for(const variant of [{broad:true},{badRepo:true},{badOwner:true}]){
  test("reject over-scoped or wrong installation "+JSON.stringify(variant),async t=>{
