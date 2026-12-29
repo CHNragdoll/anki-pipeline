@@ -243,27 +243,57 @@ library.news = async (items,group,detail,repo) => {
     box.prepend(history)
     return
   }
+  data.announcements=Array.isArray(data.announcements)?data.announcements:[]
+  let reveal=null
+  function announcementEntry(row){
+    const entry=document.createElement('article')
+    entry.className='announcement-entry';entry.dataset.announcement=row.key
+    const h=document.createElement(announcementURL(row.href)?'a':'strong')
+    h.className='announcement-title';h.textContent=row.title
+    if(h.tagName==='A')h.href=announcementURL(row.href)
+    entry.append(h)
+    const meta=document.createElement('div');meta.className='announcement-meta'
+    const source=document.createElement('span');source.textContent=(row.source==='site'?'站内公告':'GitHub 公告')+(row.category&&row.category!=='公告'?' · '+row.category:'')
+    const date=document.createElement('time');date.dateTime=row.created_at;date.textContent=row.date
+    meta.append(source,date)
+    if(row.source==='site'&&row.discussion){
+      const related=document.createElement('a');related.href=repo+'/discussions/'+row.discussion;related.textContent='关联讨论 #'+row.discussion;meta.append(related)
+    }
+    entry.append(meta)
+    if(row.summary){const p=document.createElement('p');p.textContent=row.summary;entry.append(p)}
+    return entry
+  }
   data.updates=items.filter(x=>x.file?.date).map(x=>({...x,date:x.file.date})).sort((a,b)=>b.date.localeCompare(a.date))
   function load(key) {
     const tabs=document.querySelectorAll('[data-feed]')
     for(const tab of tabs)tab.setAttribute('aria-pressed',tab.dataset.feed===key)
-    const rows=data[key]||[]
+    const rows=(key==='discussions' ? data.announcements.filter(announcementActive) : data[key])||[]
     feed.replaceChildren()
     let shown=0
     const more=document.createElement('button')
     more.textContent='显示更多'
     function append() {
       more.remove()
-      for(const r of rows.slice(shown,shown+6))feed.append(entry(r,key))
+      for(const r of rows.slice(shown,shown+6))feed.append(key==='discussions'?announcementEntry(r):entry(r,key))
       shown+=6
       if (shown<rows.length) feed.append(more)
       document.dispatchEvent(new Event('library:interactions'))
     }
     more.onclick=append
     append()
+    if(key==='discussions'&&reveal){
+      while(shown<rows.length&&!Array.from(feed.children).some(n=>n.dataset.announcement===reveal))append()
+      const target=Array.from(feed.children).find(n=>n.dataset.announcement===reveal)
+      if(target){target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView?.({block:'nearest'})}
+      reveal=null
+    }
+    if(!rows.length&&key==='discussions'){
+      const empty=document.createElement('p');empty.textContent=data.discussionSyncAvailable===false?'讨论公告暂未同步，可前往 GitHub 查看。':'暂无公告。';feed.append(empty)
+    }
     const footer=document.createElement('a')
     footer.href=repo+'/'+(key==='issues'?'issues/new/choose':key==='updates'?'releases':'discussions')
     footer.textContent=key==='issues'?'提交问题 ↗':key==='updates'?'查看发行页 ↗':'查看全部讨论 ↗'
+    document.querySelector('.feed-link')?.remove()
     feed.before(footer)
     footer.className='feed-link'
   }
@@ -272,6 +302,85 @@ library.news = async (items,group,detail,repo) => {
     load(tab.dataset.feed)
   })
   load('discussions')
+  startAnnouncementCarousel(data,key=>{reveal=key;load('discussions')})
+  let expiryTimer, activeIds=data.announcements.filter(announcementActive).map(r=>r.key).join(",")
+  const expire=()=>{
+    clearTimeout(expiryTimer)
+    const ids=data.announcements.filter(announcementActive).map(r=>r.key).join(",")
+    if(ids!==activeIds){activeIds=ids;if(document.querySelector('[data-feed=discussions][aria-pressed=true]'))load('discussions');document.dispatchEvent(new Event('library:announcement-expiry'))}
+    const next=data.announcements.map(r=>Date.parse(r.expires_at)).filter(t=>t>Date.now()).sort((a,b)=>a-b)[0]
+    if(next)expiryTimer=setTimeout(expire,Math.min(next-Date.now()+100,2147480000))
+  }
+  const expirySchedule=()=>{const next=data.announcements.map(r=>Date.parse(r.expires_at)).filter(t=>t>Date.now()).sort((a,b)=>a-b)[0];if(next)expiryTimer=setTimeout(expire,Math.min(next-Date.now()+100,2147480000))}
+  expirySchedule();window.addEventListener('pagehide',()=>clearTimeout(expiryTimer));window.addEventListener('pageshow',event=>{if(event.persisted)expire()});document.addEventListener('visibilitychange',()=>{if(!document.hidden)expire()})
+}
+
+
+// Homepage-only announcement carousel. No unselected item is auto-promoted.
+function startAnnouncementCarousel(data, jump) {
+  const box=document.getElementById('announcement-carousel')
+  if(!box)return
+  const all=Array.isArray(data.carousel)?data.carousel:[]
+  if(!all.length||all.length>5)return
+  let rows=all.filter(announcementActive)
+  if(!rows.length)return
+  box.hidden=false
+  const link=box.querySelector('.announcement-slide'), count=box.querySelector('.announcement-count')
+  const prev=box.querySelector('[data-slide=previous]'), next=box.querySelector('[data-slide=next]')
+  const pause=box.querySelector('[data-slide=pause]'), live=box.querySelector('.announcement-sr')
+  const motion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null
+  let index=0, timer, manualPause=Boolean(motion?.matches), hovered=false, focused=false
+  if(rows.length===1)box.querySelector('.announcement-controls').hidden=true
+  function stop(){clearTimeout(timer)}
+  function arm(){
+    stop()
+    if(rows.length>1&&!manualPause&&!hovered&&!focused&&!document.hidden&&!motion?.matches)timer=setTimeout(()=>{show(index+1);arm()},6500)
+  }
+  function show(n){
+    if(!rows.length)return
+    index=(n+rows.length)%rows.length
+    const row=rows[index]
+    link.textContent=row.title
+    link.href=announcementURL(row.href)||'#news'
+    link.onclick=event=>{
+      if(announcementURL(row.href))return
+      event.preventDefault(); jump(row.key)
+    }
+    count.textContent=(index+1)+' / '+rows.length
+  }
+  function syncPause(){
+    pause.textContent=manualPause?'播放':'暂停'
+    pause.setAttribute('aria-label',manualPause?'播放公告轮播':'暂停公告轮播')
+    pause.setAttribute('aria-pressed',String(manualPause))
+    pause.disabled=Boolean(motion?.matches)
+    if(pause.disabled){pause.textContent='已关闭自动轮播';pause.setAttribute('aria-label','系统减少动态效果：自动轮播已关闭')}
+  }
+  function move(dir){show(index+dir);if(live&&rows.length)live.textContent='公告 '+(index+1)+' / '+rows.length+'：'+rows[index].title;arm()}
+  prev.onclick=()=>move(-1);next.onclick=()=>move(1)
+  pause.onclick=()=>{manualPause=!manualPause;syncPause();arm()}
+  box.addEventListener('mouseenter',()=>{hovered=true;stop()})
+  box.addEventListener('mouseleave',()=>{hovered=false;arm()})
+  box.addEventListener('focusin',()=>{focused=true;stop()})
+  box.addEventListener('focusout',event=>{if(!box.contains(event.relatedTarget)){focused=false;arm()}})
+  document.addEventListener('visibilitychange',arm)
+  motion?.addEventListener?.('change',()=>{if(motion.matches)manualPause=true;syncPause();arm()})
+  document.addEventListener('library:announcement-expiry',()=>{const current=rows[index]?.key;rows=all.filter(announcementActive);box.hidden=!rows.length;box.querySelector('.announcement-controls').hidden=rows.length<2;if(!rows.length){stop();return}const n=rows.findIndex(r=>r.key===current);show(n>=0?n:0);arm()})
+  window.addEventListener('pagehide',stop)
+  window.addEventListener('pageshow',arm)
+  show(0);syncPause();arm()
+}
+
+function announcementHost(host){return /^(?:[a-z0-9-]+[.])+[a-z]{2,63}$/i.test(host)&&!/(?:[.]local|[.]internal|[.]localhost)$/i.test(host)&&host.toLowerCase()!=='stats.dad.ac.cn'}
+function announcementActive(row){return row&&typeof row.title==='string'&&(!row.expires_at||Date.parse(row.expires_at)>Date.now())}
+
+function announcementURL(value) {
+  // Defense in depth: no HTML injection or arbitrary protocols from static JSON.
+  if(typeof value!=='string'||!value||/[\\\x00-\x20\x7f]/.test(value))return ''
+  if(value.startsWith('/')&&!value.startsWith('//'))return new URL(value,'https://kaoyan.dad.ac.cn').href
+  try{
+    const url=new URL(value)
+    return value.startsWith('https://')&&url.protocol==='https:'&&!url.username&&!url.password&&(!url.port||url.port==='443')&&announcementHost(url.hostname)?url.href:''
+  }catch{return ''}
 }
 
 function startExamClock(clock) {

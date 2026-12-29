@@ -6,7 +6,7 @@ const {launch,until,pause,CHROME,APP,ROOT}=require('./browser.cjs');
 const BACKEND=process.env.OWNER_TEST_BACKEND_ROOT||ROOT;
 const workerPath=path.join(BACKEND,'deploy/owner-dashboard/worker.mjs');
 const exists=fs.existsSync(workerPath)&&fs.existsSync(path.join(BACKEND,'scripts/owner_dashboard/bundle.py'));
-test('owner bundle and actual Worker enforce browser delivery, CSP, and 14 dashboard views',{skip:!CHROME?'Chromium unavailable':!exists?'Set OWNER_TEST_BACKEND_ROOT to a checkout with the owner dashboard backend':false,timeout:100000},async()=>{
+test('owner bundle and actual Worker enforce browser delivery, CSP, and analytics plus announcement navigation',{skip:!CHROME?'Chromium unavailable':!exists?'Set OWNER_TEST_BACKEND_ROOT to a checkout with the owner dashboard backend':false,timeout:100000},async()=>{
  const scratch=await fsp.mkdtemp(path.join(os.tmpdir(),'owner-ui-integrated-'));
  const input=path.join(scratch,'synthetic'),output=path.join(scratch,'bundle');await fsp.mkdir(input);
  const day='2026-12-25',at=day+'T13:00:00+00:00'; const d=(offset)=>new Date(Date.parse(day+'T00:00:00Z')-offset*86400000).toISOString().slice(0,10);
@@ -45,7 +45,7 @@ test('owner bundle and actual Worker enforce browser delivery, CSP, and 14 dashb
   const check=(expression,msg)=>until(()=>ev(expression),msg);
   const goto=async id=>{await ev('location.hash='+JSON.stringify(id));await check('document.querySelector("#modules [aria-current=page]")?.dataset.module==='+JSON.stringify(id),'navigate '+id);};
   const txt=(id='content')=>'document.getElementById('+JSON.stringify(id)+').innerText';
-  await send('Page.navigate',{url:url+'/analystic/'},sessionId);await check(txt()+'.includes("17")','owner first paint');assert.equal(await ev('document.querySelectorAll("#modules a").length'),14);assert.equal(requests.filter(r=>r==='/report/').length,0);
+  await send('Page.navigate',{url:url+'/analystic/'},sessionId);await check(txt()+'.includes("17")','owner first paint');assert.equal(await ev('document.querySelectorAll("#modules a").length'),15);assert.equal(requests.filter(r=>r==='/report/').length,0);
   for(const route of ['/analystic/','/ui/owner-dashboard.css','/ui/owner-dashboard.js','/api/v1/manifest']){const received=responses.find(x=>x.route===route);assert.equal(received?.status,200,route);assert.match(received.cache,/no-store/);assert.match(received.csp,/frame-ancestors 'self'/);}
   await goto('downloadSources');await check(txt()+'.includes("已归因 12 次")','real curated source 7 days');await ev("document.querySelector('#content select').value='1';document.querySelector('#content select').dispatchEvent(new Event('change'))");await check(txt()+'.includes("已归因 5 次")','real 1 day');
   await goto('websites');await check(txt()+'.includes("共 62 条")','Cloudflare curated rows');assert.equal(await ev('document.querySelectorAll("#content tbody tr").length'),50);assert.equal(await ev('document.querySelector("#content tbody tr td:last-child").textContent'),'—');await ev('document.querySelector("#content .paginator button:last-child").click()');assert.equal(await ev('document.querySelectorAll("#content tbody tr").length'),12);

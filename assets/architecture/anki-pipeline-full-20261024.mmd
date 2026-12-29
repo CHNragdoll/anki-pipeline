@@ -343,3 +343,30 @@ click MetricsMac "https://github.com/CHNragdoll/anki-pipeline/tree/main/apps/sta
   StudyUI -.->|公开展示| StudyGallery["宣传片、字幕与截图<br/>apps/kaoyan-platform/demo"]
   Learner --> StudyGallery
   class StudyGallery delivery;
+
+  %% Announcement center: base 5c8ffa35f + the announcement PR, no production claim.
+  subgraph AnnouncementCenter["官网公告中心 · 审核后发布"]
+    direction LR
+    AnnEditor["私有维护者公告面板<br/>编辑、关联、精选排序、预览"]
+    AnnGate["现有 GitHub owner 身份门禁<br/>精确 Origin / 会话 CSRF / SHA"]
+    AnnApp["独立仓库级 GitHub App<br/>Contents + Pull requests；短时令牌"]
+    AnnCandidate["单文件公告候选分支<br/>确定性名称 / 待审 PR"]
+    AnnChecks["受保护 main · PR / 必需 CI / 审核<br/>无自动合并、无绕过"]
+    AnnConfig["公开站内公告配置<br/>scripts/library/announcements.json"]
+    AnnDiscussions["GitHub Discussions · Announcements<br/>创建时间 / 明确编号"]
+    AnnProject["公开投影与去重<br/>发布倒序 / 精选独立排序 / 到期"]
+    AnnPublic["官网公告列表与精选横条<br/>library/news.json / 公开前端"]
+    AnnEditor --> AnnGate --> AnnApp --> AnnCandidate --> AnnChecks --> AnnConfig --> AnnProject --> AnnPublic
+    AnnDiscussions --> AnnProject
+  end
+  Maintainer --> AnnEditor
+  MetricsJob --> AnnProject
+  AnnPublic --> MetricsPages
+  class AnnEditor,AnnPublic delivery;
+  class AnnGate,AnnApp,AnnChecks host;
+  class AnnCandidate,AnnConfig,AnnDiscussions data;
+  class AnnProject projection;
+  style AnnouncementCenter fill:#f2f7ff,stroke:#cbd9ed,color:#48617c
+  click AnnGate "https://github.com/CHNragdoll/anki-pipeline/blob/main/deploy/owner-dashboard/worker.mjs"
+  click AnnConfig "https://github.com/CHNragdoll/anki-pipeline/blob/main/scripts/library/announcements.json"
+  click AnnProject "https://github.com/CHNragdoll/anki-pipeline/blob/main/scripts/library/announcements.py"

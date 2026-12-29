@@ -30,6 +30,14 @@ jobs:
         python: ["3.11", "3.13"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Enforce one-file announcement publication candidates
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'announcement-publish/')
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA" "$CANDIDATE_SHA"
+          python3 -c 'import os, subprocess; paths = subprocess.check_output(["git", "diff", "--name-only", "-z", "--no-renames", os.environ["BASE_SHA"], os.environ["CANDIDATE_SHA"]]); assert paths == b"scripts/library/announcements.json\0", "announcement publication candidate changes another file"'
       - name: Check owner-only analytics boundary with synthetic inputs
         env:
           PYTHONDONTWRITEBYTECODE: "1"

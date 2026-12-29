@@ -43,12 +43,26 @@ def metadata():
     data = dict(files=records)
     for key, path in [('issues', 'issues?state=all&per_page=100'), ('discussions', 'discussions?per_page=100')]:
         try:
-            data[key] = sorted([
-                dict(number=x['number'], title=x['title'], date=x['updated_at'][:10], state=x.get('state'))
-                for x in api(path) if 'pull_request' not in x and
-                (key == 'issues' or x['category']['slug'] == 'announcements')
-            ], key=lambda x: (x['date'], x['number']), reverse=True)
+            if key == 'issues':
+                data[key] = sorted([
+                    dict(number=x['number'], title=x['title'], date=x['updated_at'][:10], state=x.get('state'))
+                    for x in api(path) if 'pull_request' not in x
+                ], key=lambda x: (x['date'], x['number']), reverse=True)
+            else:
+                # Announcements use publication, never the most recent edit/comment.
+                from scripts.library.announcements import public_discussions
+                rows = api(path)
+                if any(not isinstance(x, dict) or not isinstance(x.get('category'), dict)
+                       or not isinstance(x['category'].get('slug'), str) for x in rows):
+                    raise ValueError('Discussion metadata was incomplete; retain the previous public deployment')
+                selected = [dict(number=x['number'], title=x['title'], created_at=x['created_at'])
+                            for x in rows if x['category']['slug'] == 'announcements']
+                data[key] = public_discussions(selected)
+                if len(data[key]) != len(selected):
+                    raise ValueError('Invalid or duplicate Announcements; retain the previous public deployment')
         except subprocess.CalledProcessError:
+            if key == 'discussions':
+                raise RuntimeError('Discussion synchronization failed; do not replace the public site') from None
             print(f'{key} unavailable, using GitHub links', file=sys.stderr)
     return data
 

@@ -15,7 +15,8 @@ const modules = [
  ['reconciliation','净增核对','Star 与仓库',['reconciliation'],'按归档保存的每次采样及核对记录查看净变化。未观察到的中途变化不做推算。'],
  ['forks','Fork','Star 与仓库',['forks'],'查看已保存的 Fork 总数及可核验的名单变化，按来源分别展示。缺失记录不按零计算。'],
  ['calendar','日历图','Star 与仓库',['#maintenance'],'默认分支提交按 UTC 统计，并非账号的全部活动。'],
- ['git','Git 记录','Star 与仓库',['git'],'查看默认分支采样及已归档提交历史。本机工作区、未提交改动不会上传。']
+ ['git','Git 记录','Star 与仓库',['git'],'查看默认分支采样及已归档提交历史。本机工作区、未提交改动不会上传。'],
+ ['announcements','公告管理','维护工具',[],'管理公开站内公告、关联 GitHub Discussion、精选轮播及发布申请。']
 ];
 const names = {'cloudflare':'Cloudflare 流量','ga4':'GA4 访问与下载','search-console':'Google 搜索'};
 const sourceNames = {website:'新官网',legacy:'旧 .github.io',readme:'主 README'};
@@ -39,7 +40,7 @@ function buildNav(){
  let last;for(const [id,label,group] of modules){if(group!==last){$('modules').append(el('h2',group));last=group;}const a=el('a',label);a.href='#'+id;a.dataset.module=id;$('modules').append(a);}
 }
 function clearFrame(){clearTimeout(frameTimer);hiddenNodes=[];if(frame){frame.remove();frame=null;}frameLoaded=false;$('report-host').hidden=true;}
-function clearPrivate(){clearTimeout(expiryTimer);chartController?.abort();chartController=null;chartContext=null;chartState='idle';chartTask=null;sourceState=null;controller?.abort();controller=null;manifest=null;$('owner-logout').hidden=true;revision++;epoch++;clearFrame();$('content').replaceChildren();$('asof').textContent='';}
+function clearPrivate(){resetAnnouncements();clearTimeout(expiryTimer);chartController?.abort();chartController=null;chartContext=null;chartState='idle';chartTask=null;sourceState=null;controller?.abort();controller=null;manifest=null;$('owner-logout').hidden=true;revision++;epoch++;clearFrame();$('content').replaceChildren();$('asof').textContent='';}
 async function json(key,signal){
  const r=await fetch('/api/v1/'+key,{credentials:'same-origin',cache:'no-store',redirect:'error',signal,headers:{Accept:'application/json'}});
  if(!r.ok){const e=new Error('HTTP');e.status=r.status;throw e;}
@@ -457,11 +458,190 @@ function rosterVisual(report,key,host,context){const main=makeVisual(key==='fork
 function gitVisual(report,host){const main=makeVisual('Git 记录 · 官方已提交历史',host),daily=rowsOf(report,'daily'),commits=rowsOf(report,'commits'),chart=section('默认分支提交趋势','UTC 日统计；只包含已记录的默认分支提交。');visualChart(chart,[seriesRows(daily,'commits','提交次数',palette[0],r=>Date.parse(r.day+'T00:00:00Z'),'bar')],{title:'默认分支提交'});main.append(chart);const history=section('提交时间线','真实归档的分支标签与提交时间。未取得父提交拓扑和本机工作区，不伪造分支连线或文件差异。');main.append(history);let branch='',query='',limit=140;const controls=el('div',null,'controls visual-controls'),out=el('div',null,'git-history');history.append(controls,out);const branches=uniqueStrings(commits.map(r=>r.branch));if(branches.length)controls.append(selectBox('分支',[['','全部官方分支'],...branches.map(b=>[b,b])],'',v=>{branch=v;limit=140;draw();}));const label=el('label','搜索提交标题或 SHA'),input=el('input');input.type='search';label.append(input);controls.append(label);input.addEventListener('input',()=>{query=input.value.toLowerCase();limit=140;draw();});
  function draw(){out.replaceChildren();const rows=commits.filter(r=>(!branch||r.branch===branch)&&(!query||[r.subject,r.hash,r.branch].some(v=>String(v||'').toLowerCase().includes(query)))).sort((a,b)=>String(b.at).localeCompare(String(a.at)));out.append(el('p',num(rows.length)+' 条已归档提交','history-count'));if(!rows.length){noChart(out);return;}for(const r of rows.slice(0,limit)){const item=el('article',null,'git-timeline-row'),dot=el('i',null,'git-dot'),line=el('div');line.append(el('b',r.subject||'（标题未取得）'));const meta=el('div',null,'git-meta');meta.append(el('span',r.branch||'分支未知','git-branch'),el('code',String(r.hash||'').slice(0,12)),el('small',r.at?stamp(r.at):r.day),el('small',r.bot===true?'机器人':''));line.append(meta);item.append(dot,line);out.append(item);}if(rows.length>limit)out.append(btn('加载更早的提交',()=>{limit+=140;draw();}));}draw();}
 
+
+/* Announcements are public content, but their editor and mutations are owner-only.
+ * Drafts and the session-bound CSRF proof live only in this page's memory. */
+let announcementState=null;
+function resetAnnouncements(){announcementState=null;}
+function announcementLink(value){
+ if(typeof value!=='string'||!value||/[\s\\]/.test(value))return '';
+ try{
+  const u=new URL(value,'https://kaoyan.dad.ac.cn');
+  return (value.startsWith('/')&&!value.startsWith('//')||value.startsWith('https://'))&&u.protocol==='https:'&&!u.username&&!u.password&&(!u.port||u.port==='443')&&/^(?:[a-z0-9-]+[.])+[a-z]{2,63}$/i.test(u.hostname)&&!/(?:[.]local|[.]internal|[.]localhost)$/i.test(u.hostname)&&u.hostname.toLowerCase()!=='stats.dad.ac.cn'?u.href:'';
+ }catch{return '';}
+}
+function announcementFeed(state){
+ const data=state.config, linked=new Set(data.manual.map(r=>r.discussion).filter(n=>n!==null)), rows=[];
+ for(const r of data.manual)if(!r.hidden&&(!r.expires_at||Date.parse(r.expires_at)>Date.now()))rows.push({...r,key:'site:'+r.id,source:'站内公告',href:r.href||(r.discussion?'https://github.com/CHNragdoll/anki-pipeline/discussions/'+r.discussion:'')});
+ for(const d of state.discussions)if(!linked.has(d.number))rows.push({key:'discussion:'+d.number,title:d.title,created_at:d.created_at,summary:'',source:'GitHub 公告',href:'https://github.com/CHNragdoll/anki-pipeline/discussions/'+d.number});
+ return rows.sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||(a.key<b.key?1:a.key>b.key?-1:0));
+}
+async function showAnnouncements(rev, signal){
+ setLoading('正在读取公告配置');
+ try{
+  const value=await json('announcements',signal);
+  if(revision!==rev)return;
+  if(!value||!value.config||value.config.version!==1||!Array.isArray(value.config.manual)||!Array.isArray(value.config.carousel)||!Array.isArray(value.discussions)||
+     !/^[a-f0-9]{40}$/.test(value.baseSha)||!/^[a-f0-9]{40}$/.test(value.fileSha)||typeof value.csrf!=='string')throw Error('invalid announcement response');
+  if(!announcementState||announcementState.baseSha!==value.baseSha||announcementState.fileSha!==value.fileSha){
+   announcementState={...value,config:structuredClone(value.config),original:JSON.stringify(value.config),selected:value.config.manual[0]?.id||null,busy:false,outcome:null};
+  }else Object.assign(announcementState,{...value,config:announcementState.config,original:announcementState.original,selected:announcementState.selected,busy:announcementState.busy,outcome:announcementState.outcome});
+  renderAnnouncements(announcementState,rev);idle();
+ }catch(e){if(revision===rev)errorView(e);}
+}
+function renderAnnouncements(s,rev){
+ const host=$('content');host.replaceChildren();
+ $('asof').textContent='主分支公告版本 '+s.fileSha.slice(0,10);
+ const meta=el('section',null,'sheet announcement-admin-state'),status=el('div',null,'announcement-admin-status');
+ const title=el('h2','公告发布与部署状态'),explain=el('p','提交申请只创建独立候选分支和待审 PR；必须通过现有 main 必需检查、审核和合并后才会触发官网构建。不会直接写 main，也不会自动合并。');
+ meta.append(el("p","注意：公告内容进入公开 Git 仓库；隐藏只表示不在官网展示，不会从 Git 历史删除，请勿填写个人或私密信息。","coverage-note"));
+ const statusLine=el('p',s.liveSha===s.fileSha?'当前主分支公告已同步至官网。':s.liveSha?'官网尚未部署当前主分支版本。':'官网部署版本暂未核实。','coverage-note');
+ meta.append(title,explain,statusLine,el('p',s.publishingEnabled?'发布连接已启用（提交前仍由服务端检查）。':'尚未配置发布连接；可查看与试排，不能提交。','coverage-note'));
+ if(!s.synced)meta.append(el('p','Discussion 同步暂不可用或官网尚未采用新格式。可维护已有站内公告，但不能关联新的讨论。','coverage-note'));
+ if(Array.isArray(s.pending)&&s.pending.length){
+  const list=el('div',null,'announcement-pending');list.append(el('strong','当前等待审核的公告 PR'));
+  for(const p of s.pending){if(!Number.isSafeInteger(p.number)||p.number<1)continue;const a=el('a','#'+p.number+' · 查看审核与检查');a.href='https://github.com/CHNragdoll/anki-pipeline/pull/'+p.number;a.target='_blank';a.rel='noopener noreferrer';list.append(a);}
+  meta.append(list);
+ }
+ status.setAttribute('role','status');status.setAttribute('aria-live','polite');meta.append(status);
+ const layout=el('div',null,'announcement-admin-grid'),manualBox=el('section',null,'sheet announcement-admin-list'),formBox=el('section',null,'sheet announcement-admin-form');
+ const list=el('div',null,'announcement-manual-rows'),form=el('div'),listHeading=el('div',null,'barline');
+ listHeading.append(el('h2','站内公告'),btn('＋ 新建',()=>{
+  if(s.config.manual.length>=100)return;
+  const row={id:'notice-'+crypto.randomUUID(),category:'公告',title:'',summary:'',href:'',created_at:new Date().toISOString(),expires_at:null,discussion:null,hidden:false};
+  s.config.manual.push(row);s.selected=row.id;drawList();drawForm();drawDerived();form.querySelector('input')?.focus();
+ },'primary'));manualBox.append(listHeading,list);formBox.append(el('h2','编辑公告'),form);layout.append(manualBox,formBox);
+ const pinBox=el('section',null,'sheet announcement-admin-pins'),pinHeading=el('h2','首页精选轮播');
+ const pinControls=el('div',null,'announcement-pin-controls'),pins=el('ol',null,'announcement-pin-rows');
+ pinBox.append(pinHeading,el('p','由你明确选择 1–5 条；1 条静态、2–5 条轮播，0 条关闭精选。可拖拽或使用上移/下移按钮排序；列表仍按发布时间倒序。','coverage-note'),pinControls,pins);
+ const preview=el('section',null,'sheet announcement-admin-preview'),previewRows=el('div'),previewPins=el('div');
+ preview.append(el('h2','发布前预览'),el('p','公开官网将看到的精选横条与最近公告。隐藏项与被站内公告关联的 GitHub 原条目不会重复出现。','coverage-note'),previewPins,previewRows);
+ const actions=el('div',null,'announcement-admin-actions'),save=btn('提交发布申请',submit,'primary'),reload=btn('重新加载已发布配置',()=>{
+  if(isDirty()&&!confirm('丢弃尚未提交的本地改动并重新读取主分支？'))return;
+  announcementState=null;change();
+ });
+ actions.append(save,reload);host.append(meta,layout,pinBox,preview,actions);
+ function selected(){return s.config.manual.find(r=>r.id===s.selected);}
+ function isDirty(){return JSON.stringify(s.config)!==s.original;}
+ function locked(){return s.busy||s.mustReload||s.outcome&&s.outcome.state!=='unchanged';}
+ function drawList(){
+  list.replaceChildren();
+  if(!s.config.manual.length)list.append(el('p','还没有站内公告。','coverage-note'));
+  for(const r of s.config.manual.slice().sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at))){
+   const b=btn(r.title||'未填写标题',()=>{s.selected=r.id;drawList();drawForm();},'announcement-list-item');
+   b.setAttribute('aria-pressed',String(r.id===s.selected));
+   b.append(el('small',(r.hidden?'已隐藏':r.expires_at&&Date.parse(r.expires_at)<=Date.now()?'已到期':'可见')+(r.discussion?' · #'+r.discussion:'')+' · '+r.created_at.slice(0,10)));
+   list.append(b);
+  }
+ }
+ function inputField(label,tag,value,fn,placeholder=''){
+  const wrap=el('label',label),i=el(tag);if(tag==='input')i.type='text';i.value=value;i.placeholder=placeholder;
+  i.addEventListener('input',()=>{fn(i.value);drawList();drawDerived();});wrap.append(i);return wrap;
+ }
+ function drawForm(){
+  form.replaceChildren();const r=selected();if(!r){form.append(el('p','选中或新建一条公告开始编辑。','coverage-note'));return;}
+  const cat=selectBox('公告类别',[['公告','公告'],['资料更新','资料更新'],['维护通知','维护通知']],r.category,v=>{r.category=v;drawList();drawDerived();});
+  form.append(cat,el('p','首次发布时间：'+stamp(r.created_at),'coverage-note'),
+   inputField('公告标题','input',r.title,v=>r.title=v,'例如：新增考研资料'),
+   inputField('正文 / 简介（纯文本）','textarea',r.summary,v=>r.summary=v),
+   inputField('跳转链接（可选 HTTPS 或站内根路径）','input',r.href,v=>r.href=v,'https://… /catalog/…'));
+  const expireLabel=el('label','到期时间（北京时间，可选）'),expire=el('input');expire.type='datetime-local';
+  if(r.expires_at)expire.value=new Date(Date.parse(r.expires_at)+8*3600000).toISOString().slice(0,16);
+  expire.addEventListener('change',()=>{r.expires_at=expire.value?new Date(expire.value+':00+08:00').toISOString():null;drawList();drawDerived();});
+  expireLabel.append(expire);form.append(expireLabel);
+  const field=el('label','关联已同步 Discussion（可选）'),select=el('select');
+  const none=el('option','无关联');none.value='';select.append(none);
+  const used=new Set(s.config.manual.filter(x=>x.id!==r.id&&x.discussion!==null).map(x=>x.discussion));
+  for(const d of s.discussions){if(used.has(d.number))continue;const o=el('option','#'+d.number+' · '+d.title);o.value=String(d.number);select.append(o);}
+  if(r.discussion!==null&&!s.discussions.some(d=>d.number===r.discussion)){const o=el('option','#'+r.discussion+'（目前未同步，保留原关联）');o.value=String(r.discussion);select.append(o);}
+  select.value=r.discussion===null?'':String(r.discussion);
+  select.addEventListener('change',()=>{
+   r.discussion=select.value?Number(select.value):null;
+   if(r.discussion!==null){
+    // Move existing selection to its canonical site identifier, not both.
+    s.config.carousel=s.config.carousel.map(k=>k==='discussion:'+r.discussion&&!r.hidden?'site:'+r.id:k).filter(k=>k!=='discussion:'+r.discussion);
+    s.config.carousel=[...new Set(s.config.carousel)];
+   }
+   hiddenText.textContent='隐藏此站内公告'+(r.discussion?'及它关联的 GitHub 公告':'');drawList();drawDerived();
+  });field.append(select);form.append(field);
+  const hidden=el('label',null,'inline-check'),check=el('input');check.type='checkbox';check.checked=r.hidden;
+  check.addEventListener('change',()=>{r.hidden=check.checked;if(r.hidden)s.config.carousel=s.config.carousel.filter(k=>k!=='site:'+r.id);drawList();drawDerived();});
+  const hiddenText=el('span','隐藏此站内公告'+(r.discussion?'及它关联的 GitHub 公告':''));hidden.append(check,hiddenText);form.append(hidden);
+  if(!JSON.parse(s.original).manual.some(old=>old.id===r.id))form.append(btn('移除尚未提交的新草稿',()=>{
+    s.config.manual=s.config.manual.filter(x=>x.id!==r.id);s.config.carousel=s.config.carousel.filter(k=>k!=='site:'+r.id);s.selected=s.config.manual[0]?.id||null;drawList();drawForm();drawDerived();
+  }));
+ }
+ function move(from,to,focusButton=null){
+  if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=s.config.carousel.length||to>=s.config.carousel.length||from===to)return;
+  const [k]=s.config.carousel.splice(from,1);s.config.carousel.splice(to,0,k);drawDerived();if(focusButton!==null){const controls=[...pins.children[to].querySelectorAll('button')];(controls[focusButton].disabled?controls.find(b=>!b.disabled):controls[focusButton])?.focus();}
+ }
+ let dragged=null;
+ function drawDerived(){
+  const rows=announcementFeed(s),map=new Map(rows.map(r=>[r.key,r])),chosen=s.config.carousel;
+  pinControls.replaceChildren();pins.replaceChildren();previewPins.replaceChildren();previewRows.replaceChildren();
+  const selector=el('select');selector.setAttribute('aria-label','选择加入首页轮播的公告');
+  const empty=el('option','选择可见公告…');empty.value='';selector.append(empty);
+  for(const r of rows){if(chosen.includes(r.key))continue;const o=el('option',r.source+' · '+r.title);o.value=r.key;selector.append(o);}
+  const add=btn('加入精选',()=>{if(selector.value&&chosen.length<5){chosen.push(selector.value);drawDerived();}});add.disabled=chosen.length>=5;
+  pinControls.append(selector,add,el('span',chosen.length+' / 5','coverage-note'));
+  for(let i=0;i<chosen.length;i++){
+   const r=map.get(chosen[i]),li=el('li',null,'announcement-pin-row');li.draggable=true;
+   li.append(el('span','☰ '+(r?.title||'尚未同步的公告 '+chosen[i])),btn('上移',()=>move(i,i-1,0)),btn('下移',()=>move(i,i+1,1)),btn('移除',()=>{chosen.splice(i,1);drawDerived();}));
+   li.querySelectorAll('button')[0].disabled=i===0;li.querySelectorAll('button')[1].disabled=i===chosen.length-1;
+   for(const [j,label] of ['上移','下移','移除'].entries())li.querySelectorAll('button')[j].setAttribute('aria-label',label+'：'+(r?.title||chosen[i]));
+   li.addEventListener('dragstart',event=>{dragged=i;event.dataTransfer?.setData('text/plain',String(i));if(event.dataTransfer)event.dataTransfer.effectAllowed='move';});
+   li.addEventListener('dragend',()=>{dragged=null;});li.addEventListener('dragover',event=>{if(dragged!==null){event.preventDefault();if(event.dataTransfer)event.dataTransfer.dropEffect='move';}});
+   li.addEventListener('drop',event=>{if(dragged===null)return;event.preventDefault();const from=dragged;dragged=null;move(from,i);});pins.append(li);
+  }
+  previewPins.append(el('strong','精选横条顺序'),el('p',chosen.map(k=>map.get(k)?.title||'（未同步）').join('  →  ')||'关闭精选轮播','announcement-preview-strip'));
+  for(const r of rows.slice(0,6)){
+   const item=el('article',null,'timeline-row');const link=announcementLink(r.href),heading=el(link?'a':'b',r.title||'（未填写标题）');
+   if(link){heading.href=link;heading.target='_blank';heading.rel='noopener noreferrer';}
+   item.append(heading,el('small',r.source+' · '+r.created_at.slice(0,10)),el('p',r.summary||''));previewRows.append(item);
+  }
+  if(!rows.length)previewRows.append(el('p','暂无可预览公告。','coverage-note'));
+  let invalid='';
+  if(chosen.length>5)invalid='精选最多选择 5 条。';
+  else if(s.config.manual.some(r=>!r.title.trim()||new TextEncoder().encode(r.title).length>600||new TextEncoder().encode(r.summary).length>6000||r.href&&!announcementLink(r.href)||r.expires_at&&Date.parse(r.expires_at)<=Date.parse(r.created_at)))invalid='请填写所有公告标题、检查正文长度与链接格式。';
+  save.disabled=!s.publishingEnabled||!isDirty()||!!invalid||locked();reload.disabled=s.busy;
+  // Freeze the entire editor while the server is deciding this exact draft.
+  if(locked())for(const n of [...manualBox.querySelectorAll('button'),...formBox.querySelectorAll('button,input,textarea,select'),...pinBox.querySelectorAll('button,select')])n.disabled=true;
+  if(locked())for(const n of pins.children)n.draggable=false;
+  status.replaceChildren();
+  if(s.outcome){
+   const state=s.outcome.state,res=state==='awaiting_review'?'已创建待审 PR。尚未在官网发布。':state==='candidate_created'?'已创建候选分支，但 PR 未成功自动创建。请打开比较页继续。':state==='unchanged'?'没有新的文件内容。':'提交状态待核实。';
+   status.append(el('p',res));
+   const link=s.outcome.pullRequestUrl||s.outcome.compareUrl;
+   if(typeof link==='string'&&link.startsWith('https://github.com/CHNragdoll/anki-pipeline/')){const a=el('a',state==='awaiting_review'?'查看 PR、审核与 CI →':'打开比较页 →');a.href=link;a.target='_blank';a.rel='noopener noreferrer';status.append(a);}
+  }else if(s.busy)status.textContent='正在提交发布申请，请勿重复点击。';
+  else status.textContent=s.error||invalid||(isDirty()?'有尚未提交的修改。':'没有未提交的修改。');
+ }
+ async function submit(){
+  if(save.disabled||s.busy)return;
+  s.busy=true;s.error=null;s.outcome=null;drawDerived();
+  // Do not automatically retry an uncertain mutation. The candidate may have
+  // been created even if the client's connection timed out.
+  try{
+   const response=await fetch('/api/v1/announcements',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(100000),
+    headers:{Accept:'application/json','Content-Type':'application/json','X-Announcement-CSRF':s.csrf},body:JSON.stringify({baseSha:s.baseSha,fileSha:s.fileSha,config:s.config})});
+   if(response.status===403){if(announcementState===s)authExpired();return;}
+   const result=await response.json();
+   if(response.status===409){s.error='主分支版本已变化，请重新加载后提交。';s.mustReload=true;return;}
+   if(!response.ok){s.error=result.error==='discussion_not_synchronized'?'关联讨论尚未同步；请重新加载确认。':result.error==='invalid_announcement'?'配置未通过服务端校验，请检查内容。':'申请未确认成功，请查看 GitHub 后再决定是否重试。';if(response.status>=500)s.mustReload=true;return;}
+   if(!['awaiting_review','candidate_created','unchanged'].includes(result.state))throw Error('unknown result');
+   s.outcome=result;
+  }catch{s.error='提交状态未知。请核对 GitHub 是否已创建候选分支或 PR，再决定是否重新加载。';s.mustReload=true;}
+  finally{s.busy=false;if(revision===rev){listHeading.querySelector('button').disabled=false;drawList();drawForm();drawDerived();}else if(panel?.[0]==='announcements'&&announcementState===s){renderAnnouncements(s,revision);}}
+ }
+ drawList();drawForm();drawDerived();
+}
+
 async function change(){
  const rev=++revision;panel=route();$('owner-activity').setAttribute('aria-pressed',String(panel[0]==='activity'));
  for(const a of $('modules').querySelectorAll('a')){if(a.dataset.module===panel[0])a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
  $('panel-title').textContent=panel[1];$('hint').textContent=panel[4];$('content').replaceChildren();$('report-host').hidden=true;idle();if(!manifest){message('尚未载入归档目录','请刷新并确认维护者登录。');return;}
  $('asof').textContent='归档更新：'+stamp(manifest.generatedAt)+' · '+($('zone').value==='UTC'?'UTC':'北京时间');
+ if(panel[0]==='announcements'){clearFrame();controller?.abort();const ac=new AbortController();controller=ac;await showAnnouncements(rev,ac.signal);return;}
  if(panel[0]==='summary'){showSummary();return;}
  if(panel[3][0].startsWith('#')){openReport();return;}
  controller?.abort();const ac=new AbortController();controller=ac;

@@ -17,6 +17,14 @@ preview_urls = false
 # OWNER_GITHUB_ID = "<verified immutable numeric owner ID>"
 # OWNER_AUTH_DIAGNOSTICS = "0" # 1 only during fictional-data callback integration
 # Set OWNER_GITHUB_CLIENT_SECRET and OWNER_SESSION_KEY as Worker secrets.
+# Public announcement management (off by default; existing stats remain read-only)
+# ANNOUNCEMENTS_ENABLED = "0"
+# ANNOUNCEMENTS_CREATE_PR = "0"
+# Only after an independently verified, dedicated GitHub App is installed in
+# repository 1388968708 with Contents + Pull requests write and Metadata read:
+# set ANNOUNCEMENTS_GITHUB_APP_ID, ANNOUNCEMENTS_GITHUB_INSTALLATION_ID and
+# ANNOUNCEMENTS_GITHUB_PRIVATE_KEY (PEM) as Worker secrets.
+# This App never merges or directly writes protected main.
 # Optional alternative: OWNER_AUTH_MODE="access" and OWNER_EMAIL, OWNER_ACCESS_AUD
 # in Worker secrets, with independently verified Cloudflare Access.
 [observability]
