@@ -206,7 +206,10 @@ library.news = async (items,group,detail,repo) => {
   }
   if (detail) {
     const id=items[0].parent || detail
-    const tags=id.startsWith('annual2027') ? (/management199|cs408|economics396/.test(id) ? [125] : (!items[0].parent || items[0].label.includes('数学')) ? [130] : []) :
+    const core=id==='annual2027.core'
+    const math=id==='annual2027.mathErrata' || (core && (!items[0].parent || items[0].label.includes('数学')))
+    const english=core && (!items[0].parent || /英语[（(]?一/.test(items[0].label))
+    const tags=id.startsWith('annual2027') ? (/management199|cs408|economics396/.test(id) ? [125] : math ? [130] : []) :
       id.startsWith('politics.') ? [87,98] : id.startsWith('economics396.') ? [57,59,62] : []
     const notices=(data.issues||[]).filter(r=>tags.includes(r.number))
     const box=document.getElementById('related')
@@ -230,11 +233,16 @@ library.news = async (items,group,detail,repo) => {
       history.append(list)
     }
     for(const notice of notices) history.append(entry(notice,'issues'))
-    if(tags.includes(130)||id.includes('management199')){
+    function errata(subject,label){
       const pdf=document.createElement('a')
-      pdf.href='../../resources/annual2027.'+(tags.includes(130)?'mathErrata':'management199Errata')+'/'
-      pdf.textContent='查看勘误记录 PDF →'
-      if(!detail.endsWith('Errata'))history.append(pdf)
+      pdf.href='../../resources/annual2027.'+subject+'Errata/'
+      pdf.textContent='查看'+label+'勘误记录 PDF →'
+      history.append(pdf)
+    }
+    if(!detail.endsWith('Errata')){
+      if(math) errata('math','数学')
+      if(english) errata('english','英语一')
+      if(id==='annual2027.management199') errata('management199','管综')
     }
     const more=document.createElement('a')
     more.href=repo+'/issues?q='+encodeURIComponent('is:issue '+items[0].label.split(' · ')[0])

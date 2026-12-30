@@ -7,7 +7,7 @@
 **如有异议，欢迎直接在[数学勘误 #130](https://github.com/CHNragdoll/anki-pipeline/issues/130) 下评论。** 请注明科目、题号和具体疑问，有原卷截图或推导也欢迎一并附上。
 
 - [数学勘误记录 · 6 页 PDF](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-math-errata.pdf) [![Downloads](https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/2027-math-errata-downloads.svg)](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-math-errata.pdf)
-- [下载数政英包 · 25 份 PDF](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-math-politics-english.zip) [![Downloads](https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/2027-math-politics-english-downloads.svg)](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-math-politics-english.zip)
+- [下载数政英包 · 26 份 PDF](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-math-politics-english.zip) [![Downloads](https://raw.githubusercontent.com/CHNragdoll/anki-pipeline/project-metrics/2027-math-politics-english-downloads.svg)](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-math-politics-english.zip)
 - [发布公告 #126](https://github.com/CHNragdoll/anki-pipeline/discussions/126) · [数学勘误 #130](https://github.com/CHNragdoll/anki-pipeline/issues/130) · [发行页](https://github.com/CHNragdoll/anki-pipeline/releases/tag/exams-2027)
 
 ## 三版逐题核查表

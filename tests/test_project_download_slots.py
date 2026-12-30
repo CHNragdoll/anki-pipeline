@@ -18,6 +18,15 @@ TAG = "math-exams"
 
 
 class ProjectDownloadSlotTests(unittest.TestCase):
+    def test_english_errata_is_separate_from_the_existing_zip_slot(self):
+        catalog = checkout_catalog(Path(__file__).resolve().parents[1])
+        for file, slot, subject in [
+            ("2027-english-errata.pdf", "annual2027.englishErrata", "英语一"),
+            ("2027-math-politics-english.zip", "annual2027.core", "数学／政治／英语合编"),
+        ]:
+            self.assertEqual(asset_slot("exams-2027", file), slot)
+            self.assertEqual(catalog["exams-2027/" + file], {"subject": subject, "coverage": "2027"})
+
     def test_2028_redbook_editions_have_distinct_slots_in_one_release(self):
         tag = "redbook-2028"
         ordered, shuffled = "2028-RedBook-Ordered.apkg", "2028-RedBook-Shuffled.apkg"

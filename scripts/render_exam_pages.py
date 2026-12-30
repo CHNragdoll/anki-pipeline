@@ -933,7 +933,7 @@ def render_library(output, readme, measurement_id):
         section, kind = item["id"].split(".", 1)
         subject = subjects.get(section) or LIBRARY_PAGES.get(item["group"], "未标注")
         if section == "annual2027":
-            subject = subjects.get(kind, {"core":"数学／政治／英语合编"}.get(kind, subject))
+            subject = subjects.get(kind, {"core":"数学／政治／英语合编", "englishErrata":"英语一"}.get(kind, subject))
         coverage = item.get("pdf", {}).get("years")
         if not coverage and item.get("members"):
             years = sorted({entry["pdf"]["years"] for entry in item["members"] if entry.get("pdf")})

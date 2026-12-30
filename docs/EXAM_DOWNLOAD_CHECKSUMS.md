@@ -36,7 +36,8 @@
 | [school-specific-a3-answer-sheet-collection.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/answer-sheets/school-specific-a3-answer-sheet-collection.pdf) | 276858 | `fb606adcc072171895a00db110e4d548670d51159b591639c801484e633be554` |
 | [school-specific-answer-sheet-2023.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/answer-sheets/school-specific-answer-sheet-2023.pdf) | 3130879 | `fc33b71aaf7b87c09ff0c4e5ec94011748d2e1500ee693e1a7c52d2555fdef97` |
 | [school-specific-b4-answer-sheet-collection.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/answer-sheets/school-specific-b4-answer-sheet-collection.pdf) | 461689 | `1c228489889bcbcaf3d383a531c92cbd006c17f9847169eddb40c1c7f9788745` |
-| [2027-math-politics-english.zip](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-math-politics-english.zip) | 9610050 | `da969ab09e6b2dfc15a27a3071f04a88e49d41199c5a2b2bdb5941fb8260495c` |
+| [2027-math-politics-english.zip](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-math-politics-english.zip) | 10259304 | `d87fae53b12c00e20d1298881cec8c52be83f2a36f8551c9588fe7dcaa1bfd19` |
+| [2027-english-errata.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-english-errata.pdf) | 97509 | `08e1289667691097fb54640c7efb003a99e58ae9e63353b27ef4e90b200a3fd5` |
 | [2027-math-errata.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-math-errata.pdf) | 278363 | `550c9fd200539526561bb2c1fc7f6bbf391c5bceff12735a66278f684a358b9d` |
 | [2027-199.zip](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-199.zip) | 2328071 | `d03b30895045316a5d8531b58ec858be2405531ebd9f053a3ff79b2a5ec8fe88` |
 | [2027-408.zip](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-408.zip) | 1887419 | `5fcc51ddd3df0ff51c6d2815287803ec54cdeb2c98a2d62bf8fe02db22b2cd0d` |

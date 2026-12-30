@@ -151,6 +151,11 @@ class LibraryTest(unittest.TestCase):
             annual = (output / "catalog/annual2027/index.html").read_text()
             self.assertIn("2027 考研真题与答案详解", annual)
             self.assertIn("考后回忆整理版", annual)
+            annual_items = {r['id']: r for r in catalog['items'] if r['group'] == 'annual2027'}
+            core = annual_items['annual2027.core']['members']
+            self.assertEqual(len(core), 26)
+            self.assertEqual(core[-1]['pdf'], annual_items['annual2027.englishErrata']['pdf'])
+            self.assertIn('英语', core[-1]['label'])
             for slot in ("cs408", "economics396"):
                 row = next(r for r in catalog["items"] if r["id"] == "annual2027." + slot)
                 self.assertEqual(len(row["members"]), 4)

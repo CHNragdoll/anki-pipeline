@@ -68,6 +68,7 @@
 - [exams-2027/2027-199.zip](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-199.zip)
 - [exams-2027/2027-396.zip](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-396.zip)
 - [exams-2027/2027-408.zip](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-408.zip)
+- [exams-2027/2027-english-errata.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-english-errata.pdf)
 - [exams-2027/2027-math-errata.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-math-errata.pdf)
 - [exams-2027/2027-math-politics-english.zip](https://github.com/CHNragdoll/anki-pipeline/releases/download/exams-2027/2027-math-politics-english.zip)
 - [management199-exams/2027-management199-syllabus.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/management199-exams/2027-management199-syllabus.pdf)
