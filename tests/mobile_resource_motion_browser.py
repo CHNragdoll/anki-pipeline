@@ -364,54 +364,44 @@ class Suite:
                    and control.evaluate("el=>el.closest('a')?.href || ''")==original
                    and not any(f["viewer"] for f in trace["frames"]))
 
-    def motion_tap(self,page,cdp,kind,label,reduced=False,featured=False):
-        path,selector,art=("",".features a.deck-row",".deck-icon") if featured else TAP_ROUTES[kind]
+    def motion_tap(self,page,cdp,kind,label,reduced=False):
+        path,selector,art=TAP_ROUTES[kind]
         self.stay_after_tap(page,cdp,kind,label,path,selector,art,reduced)
 
-    def featured_pdf(self,page,cdp,reduced=False,path="",index=1,visit=True,explicit=True):
-        if visit:
-            self.visit(page,path)
+    def featured_card(self,page,cdp,path="",index=1,reduced=False):
         selector=f".features a:nth-child({index})"
-        row=page.locator(selector)
-        art=row.locator("img")
-        source=page.url
-        destination=row.evaluate("a=>a.href")
-        x,y=point(art)
-        page.wait_for_timeout(350)
-        page.evaluate(TRACE,{"kind":"pdf","selector":selector,"artwork":"img"})
-        finger(cdp,"touchStart",x,y); page.wait_for_timeout(50); finger(cdp,"touchEnd")
-        page.wait_for_timeout(1680)
-        trace=page.evaluate("window.__resourceMotion")
-        self.check("featured PDF stayed on current page with original destination",
-                   page.url==source and row.evaluate("a=>a.href")==destination
-                   and not page.locator("dialog.viewer").count())
-        if not trace or not trace["frames"]:
-            self.check("featured PDF complete trajectory present",False)
-            return
-        frames=trace["frames"]
-        self.check("featured PDF exact one real click",trace["clicks"]==1)
-        if reduced:
-            self.check("featured PDF no reduced-motion decoration",
-                       all(f["matrix"]==trace["baseline"]["matrix"] and not f["mark"] for f in frames))
-        else:
-            self.check("featured PDF lifts and rotates by original desktop trajectory",
-                       any(f["mark"] and abs(f["matrix"][13]+7)<.45 and abs(f["matrix"][1]-.08716)<.015 for f in frames)
-                       and len({tuple(f["matrix"]) for f in frames})>=4,
-                       f"minimum actual Y = {min(f['matrix'][13] for f in frames):.2f}")
-            self.check("featured PDF returns to original 9-degree cover",
-                       matrix_near(frames[-1]["matrix"],trace["baseline"]["matrix"]))
-        self.check("featured tap leaves no sticky animation or preview",
-                   page.locator("[data-touch-motion],[data-touch-pressed],dialog.viewer").count()==0)
-        if explicit:
-            self.explicit_link(page,row.locator("i"),destination,"featured explicit download/study text",cdp)
+        artwork=".deck-icon" if index==4 else "img"
+        for target in (artwork,"b","i","background"):
+            self.visit(page,path)
+            row=page.locator(selector)
+            destination=row.evaluate("a=>a.href")
+            if target=="background":
+                row.scroll_into_view_if_needed()
+                box=row.bounding_box()
+                x,y=box["x"]+6,box["y"]+box["height"]/2
+            else:
+                x,y=point(row.locator(target))
+            page.evaluate("""({selector,artwork})=>{
+                const card=document.querySelector(selector), art=card.querySelector(artwork);
+                sessionStorage.removeItem('test.featured.activation');
+                window.addEventListener('click',e=>{
+                    if(!card.contains(e.target))return;
+                    sessionStorage.setItem('test.featured.activation',JSON.stringify({
+                        native:!e.defaultPrevented, motion:art.hasAttribute('data-touch-motion')
+                    }));
+                },{once:true});
+            }""",{"selector":selector,"artwork":artwork})
+            finger(cdp,"touchStart",x,y)
+            self.check("featured press reaches original artwork "+target,
+                       row.locator(artwork).get_attribute("data-touch-pressed") is not None)
+            finger(cdp,"touchEnd")
+            expect(page).to_have_url(destination)
+            trace=page.evaluate("JSON.parse(sessionStorage.getItem('test.featured.activation'))")
+            self.check("featured native navigation and motion dispatched together "+target,
+                       trace=={"native":True,"motion":not reduced},trace)
 
     def sequential_art(self,page,cdp,label):
-        # Neither reload nor use Back between taps. An anchor may still own
-        # focus from the previous touch. A new artwork tap must not be
-        # swallowed by that anchor's focusout/blur.
-        self.visit(page,"")
-        for i in (1,2,3):
-            self.featured_pdf(page,cdp,index=i,visit=False,explicit=False)
+        # Resource previews outside the recommendation cards remain in place.
         path="catalog/all/"
         self.visit(page,path)
         choices=(
@@ -691,9 +681,8 @@ class Suite:
                 self.package_member(page,cdp,label+" ZIP child PDF")
                 if width==390:
                     self.direct_download(page,cdp,label)
-                    self.motion_tap(page,cdp,"anki",label+" homepage featured Anki",featured=True)
                     for path in ("","catalog/featured/"):
-                        for i in (1,2,3):self.featured_pdf(page,cdp,path=path,index=i)
+                        for i in (1,2,3,4):self.featured_card(page,cdp,path=path,index=i)
                     self.sequential_art(page,cdp,label)
                     self.pinch(page,cdp,label)
                     for interruption in ("scroll","cancel","repeat"):
@@ -709,8 +698,8 @@ class Suite:
             self.cover(page)
             self.normal_art_links(page)
         with self.page(390,mobile=True,reduced=True) as (page,cdp):
-            self.featured_pdf(page,cdp,reduced=True)
-            self.motion_tap(page,cdp,"anki","reduced featured Anki",reduced=True,featured=True)
+            self.featured_card(page,cdp,reduced=True)
+            self.featured_card(page,cdp,index=4,reduced=True)
             for kind in ROUTES:
                 self.touch_art(page,cdp,kind,f"touch 390px reduced-motion {kind}")
                 self.actionable_touch(page,cdp,kind,f"touch 390px reduced-motion actionable {kind}")

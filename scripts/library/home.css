@@ -102,7 +102,7 @@ footer{gap:12px}
 .features img{position:absolute;right:5%;bottom:-6px;width:29%;aspect-ratio:1/1.4;object-fit:cover;object-position:left;transform:rotate(9deg);box-shadow:0 4px 14px #17223a24;border:2px solid white;}
 @media(prefers-reduced-motion:no-preference){
   .features img{transition:transform .2s}
-  .features a:focus-visible img,.features img[data-touch-motion]{transform:translateY(-7px) rotate(5deg)}
+  .features a:focus-visible img,.features img:is([data-touch-pressed],[data-touch-motion]){transform:translateY(-7px) rotate(5deg)}
 }
 @media(any-hover:hover) and (any-pointer:fine) and (prefers-reduced-motion:no-preference){
   :root:not([data-motion-input=touch]) .features a:hover img{transform:translateY(-7px) rotate(5deg)}
@@ -228,8 +228,8 @@ footer{gap:12px}
   /* A confirmed tap runs the original fan, star flip and glint, not a hover
      synthesized by a phone during a scrolling gesture. Leave the transitions
      available for the same graceful return used when a mouse leaves the row. */
-  .deck-row:is(:has(a:focus-visible),[data-touch-motion]) :is(.deck-back,.deck-mid,.deck-top){transform:var(--deck-open);transition-delay:var(--deck-delay,0s)}
-  .deck-row:is(:has(a:focus-visible),[data-touch-motion]) :is(.deck-star,.glint){animation:var(--deck-accent)}
+  .deck-row:is(:focus-visible,:has(a:focus-visible),[data-touch-motion],.features a:has(.deck-icon[data-touch-pressed])) :is(.deck-back,.deck-mid,.deck-top){transform:var(--deck-open);transition-delay:var(--deck-delay,0s)}
+  .deck-row:is(:focus-visible,:has(a:focus-visible),[data-touch-motion],.features a:has(.deck-icon[data-touch-pressed])) :is(.deck-star,.glint){animation:var(--deck-accent)}
   .deck-row[data-touch-motion] .deck-icon svg{animation:deck-tap .29s cubic-bezier(.2,.8,.2,1.5)}
 }
 @media(any-hover:hover) and (any-pointer:fine) and (prefers-reduced-motion:no-preference){

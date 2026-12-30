@@ -217,7 +217,7 @@ test('confirmed ZIP animation opens to exactly 31, holds and closes all the way 
   env.tick(170); assert.equal(r.y(),8); assert.equal(env.pending(),0)
 })
 
-test('artwork touch taps are always visual only, while real titles/downloads and native keyboard/mouse activations keep their links',t=>{
+test('other artwork touch taps stay visual only; featured taps and native links navigate',t=>{
   const {w,d,send,click,tap,timers,finish,reduced}=touches(t)
   d.body.insertAdjacentHTML('beforeend','<div class="resource-row zip-row"><a class="resource-link" href="/resources/annual2027.core/">title</a><a class="zip-icon" href="/resources/annual2027.core/"><svg></svg></a><a data-download-slot="annual2027.core" href="#download">download</a></div><div class="features"><a class="deck-row" href="/resources/redbook2027.anki/"><span class="title">title</span><span class="deck-icon">art</span></a></div>')
   const row=d.querySelector('.zip-row'), icon=row.querySelector('.zip-icon'), art=d.querySelector('.features .deck-icon'), start=w.location.href
@@ -228,7 +228,7 @@ test('artwork touch taps are always visual only, while real titles/downloads and
   assert.equal(tap(icon),true,'a second actual tap replays, never navigates')
   assert.equal(timers.size,1); finish(); assert.equal(timers.size,0); assert.equal(w.location.href,start)
   send(art,'pointerdown'); send(art,'pointerup'); delete d.documentElement.dataset.motionInput
-  assert.equal(click(art,{pointerType:'mouse'}),true,'compat click after confirmed touch is still a touch tap')
+  assert.equal(click(art,{pointerType:'mouse'}),false,'compat click after confirmed touch still activates the featured link')
   assert.ok(art.parentElement.hasAttribute('data-touch-motion')); assert.equal([...timers.values()][0].ms,890)
   d.dispatchEvent(new w.Event('scroll')); assert.equal(timers.size,0); assert.equal(d.querySelector('[data-touch-motion]'),null)
   reduced.matches=true
@@ -244,7 +244,7 @@ test('artwork touch taps are always visual only, while real titles/downloads and
   assert.equal(tap(icon,{metaKey:true}),false,'modified clicks preserve the original link'); assert.equal(timers.size,0)
   send(icon,'pointerdown',{pointerType:'mouse'}); send(icon,'pointerup',{pointerType:'mouse'})
   assert.equal(click(icon,{pointerType:'mouse'}),false); assert.equal(timers.size,0)
-  assert.equal(tap(d.querySelector('.features .title')),false); assert.equal(timers.size,0)
+  assert.equal(tap(d.querySelector('.features .title')),false); assert.equal(timers.size,1); assert.ok(art.hasAttribute('data-touch-motion')); finish()
 })
 test('PDF cover, member artwork and explicit icon buttons finish entirely in place; member text and actual sample pages remain immediate',t=>{
   const {w,d,send,click,tap,timers,finish,img,a}=touches(t)
@@ -278,13 +278,13 @@ test('overflow-hidden featured card scroll does not cut short visual feedback; a
   const {w,d,tap,timers}=touches(t)
   d.body.insertAdjacentHTML('beforeend','<div class="features"><a href="/catalog/annual2027/"><img alt=""></a></div>')
   const card=d.querySelector('.features a'),image=card.querySelector('img')
-  assert.equal(tap(image),true)
+  assert.equal(tap(image),false)
   assert.ok(image.hasAttribute('data-touch-motion'));assert.equal([...timers.values()][0].ms,270)
   card.dispatchEvent(new w.Event('scroll'))
   assert.ok(image.hasAttribute('data-touch-motion'));assert.equal(timers.size,1,'overflow-hidden card scroll notification is internal')
   d.dispatchEvent(new w.Event('scroll'))
   assert.equal(image.hasAttribute('data-touch-motion'),false);assert.equal(timers.size,0)
-  assert.equal(tap(image),true)
+  assert.equal(tap(image),false)
   card.dispatchEvent(new w.WheelEvent('wheel',{bubbles:true,deltaY:30}))
   assert.equal(timers.size,0);assert.equal(image.hasAttribute('data-touch-motion'),false)
 })
@@ -294,12 +294,39 @@ test('retargeting focus from one recommendation link to the next does not erase 
   d.body.insertAdjacentHTML('beforeend','<div class="features"><a href="/catalog/annual2027/"><img></a><a href="/catalog/notes/"><img></a></div>')
   const [first,second]=d.querySelectorAll('.features a')
   first.focus()
-  assert.equal(tap(first.querySelector('img')),true);finish()
+  assert.equal(tap(first.querySelector('img')),false);finish()
   const image=second.querySelector('img')
   send(image,'pointerdown');send(image,'pointerup')
   second.focus() // the old anchor's blur reaches the capturing window listener
-  assert.equal(click(image),true)
+  assert.equal(click(image),false)
   assert.ok(image.hasAttribute('data-touch-motion'));assert.equal(timers.size,1)
   w.dispatchEvent(new w.Event('blur'))
   assert.equal(image.hasAttribute('data-touch-motion'),false);assert.equal(timers.size,0)
+})
+
+
+test('every featured card region plays artwork and permits one immediate native link activation',t=>{
+  const {d,send,click,tap,timers,finish,reduced,pressed}=touches(t)
+  d.body.insertAdjacentHTML('beforeend','<div class="features"><a href="#pdf"><span><b>title</b><i>download</i></span><img></a><a class="deck-row" href="#anki"><span><b>title</b><i>study</i></span><span class="deck-icon"><svg><g></g></svg></span></a></div>')
+  for (const card of d.querySelectorAll('.features a')) {
+    const art=card.querySelector('img,.deck-icon')
+    for (const target of [card,card.querySelector('b'),card.querySelector('i'),art,art.querySelector('g')].filter(Boolean)) {
+      send(target,'pointerdown')
+      assert.equal(pressed(),art,'the original artwork starts press feedback anywhere in the card')
+      send(target,'pointerup')
+      assert.equal(click(target),false,'no preventDefault or artificial navigation delay')
+      assert.ok(art.hasAttribute('data-touch-motion'))
+      finish()
+    }
+    send(art,'pointerdown');send(art,'pointerup')
+    assert.equal(click(card,{pointerType:'mouse'}),false,'retargeted compatibility click is native')
+    assert.ok(art.hasAttribute('data-touch-motion'));finish()
+    send(card,'pointerdown');send(card,'pointermove',{clientX:30});send(card,'pointerup')
+    assert.equal(pressed(),null);assert.equal(click(card),true,'canceled gesture cannot navigate')
+    assert.equal(timers.size,0)
+    reduced.matches=true
+    assert.equal(tap(art),false,'reduced motion preserves navigation')
+    assert.equal(timers.size,0)
+    reduced.matches=false
+  }
 })
