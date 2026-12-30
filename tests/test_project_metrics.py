@@ -111,6 +111,41 @@ class ProjectMetricsTests(unittest.TestCase):
         self.assertEqual(archive, raw)
         self.assertEqual(metrics.cumulative_download_samples(dict(archive, samples=samples)), samples)
 
+    def test_cumulative_downloads_preserve_renamed_study_zip_without_double_counting(self):
+        tag = "exams-2027"
+        history = {"downloads": {"assets": {
+            "101": [tag, "2027-math-politics-english.zip"],
+            "102": [tag, "2027-math-politics-english.zip"],
+            "103": [tag, "2027-english-errata.pdf"],
+            "104": [tag, "untracked.zip"],
+        }, "samples": {}, "legacy": {},
+            "renamed_assets": {"101": "2027-math-politics-english-before-english-errata.zip"}}}
+        archive = history["downloads"]
+        def add(hour, counts, zip_total):
+            pdf = counts.get("103", 0)
+            row = {"counts": counts, "total": zip_total + pdf, "apkg": 0,
+                   "releases": {tag: {"release_downloads": zip_total + pdf,
+                                      "release_zip_downloads": zip_total,
+                                      "release_pdf_downloads": pdf}}}
+            archive["samples"][f"2026-12-30T{hour:02d}:00:00Z"] = row
+
+        add(0, {"101": 1536, "103": 2, "104": 999}, 1536)
+        # Old ID remains visible, but the raw name allowlist counts only new ZIP.
+        add(1, {"101": 1537, "102": 5, "103": 3, "104": 999}, 5)
+        # The old attachment later disappears. Carry its last known count.
+        add(2, {"102": 8, "103": 4, "104": 999}, 8)
+        # If it reappears AND is already included in the reported ZIP sum,
+        # then neither add a missing-ID contribution nor duplicate its count.
+        add(3, {"101": 1540, "102": 10, "103": 5, "104": 999}, 1550)
+        raw = json.loads(json.dumps(archive))
+        result = metrics.cumulative_download_samples(archive)
+        self.assertEqual([row["total"] for row in result.values()], [1538, 1545, 1549, 1555])
+        self.assertEqual([row["releases"][tag]["release_zip_downloads"]
+                          for row in result.values()], [1536, 1542, 1545, 1550])
+        self.assertEqual(result["2026-12-30T01:00:00Z"]["reported"]["total"], 8)
+        self.assertEqual(archive, raw)
+        self.assertEqual(metrics.cumulative_download_samples(dict(archive, samples=result)), result)
+
     def test_download_history_keeps_first_name_and_records_rename_by_id(self):
         history = {}
         for time, name, count in (
