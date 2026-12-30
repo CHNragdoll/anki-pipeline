@@ -15,14 +15,16 @@ const annualNames = {
   'annual2027.cs408':'408 计算机', 'annual2027.economics396':'396 经综'
 }
 const aliases = {
+  redbook2028:'考研英语 顺序版 28红宝书', redbook2028shuffle:'考研英语 随机版 28红宝书',
   'annual2027.cs408':'408 计算机学科专业基础综合 4份PDF',
   'annual2027.economics396':'396 经济类综合能力 4份PDF',
   math1:'301 数一 数学一', math2:'302 数二 数学二', math3:'303 数三 数学三',
   english1:'201 英一 英语一', english2:'204 英二 英语二', politics:'101 政治',
-  'annual2027.core':'数政英 数学一 数学二 数学三 数一 数二 数三 英语一 英语二 英一 英二 政治 301 302 303 201 204 101 25份PDF',
+  'annual2027.core':'数政英 数学一 数学二 数学三 数一 数二 数三 英语一 英语二 英一 英二 政治 301 302 303 201 204 101 26份PDF',
+  'annual2027.englishErrata':'英语一 英一 201 Text 3 勘误',
   'annual2027.management199':'199 管理类综合能力 5份PDF', 'annual2027.management199Errata':'199 管理类综合能力'
 }
-const types = [...Object.keys(annualNames).map(id => id.split('.')[1]),'management199Errata','mathErrata','questions','answers','answer-details','solutions','hand-translation','study-notes-2027','a4-adaptive','a4-2','a4-3','a5-1','anki','syllabus']
+const types = [...Object.keys(annualNames).map(id => id.split('.')[1]),'management199Errata','mathErrata','englishErrata','questions','answers','answer-details','solutions','hand-translation','study-notes-2027','a4-adaptive','a4-2','a4-3','a5-1','anki','syllabus']
 const compact = s => s.normalize('NFKC').toLowerCase().replace(/[\s·、（）()_-]/g,'')
 for (const item of items) {
   const [prefix,type] = item.id.split('.')
@@ -34,7 +36,13 @@ for (const item of items) {
   item.key = compact([item.label,item.pdf?.years,aliases[prefix],aliases[item.id],subjects[item.subject]?.[0],subjects[item.subject]?.[1],
     /^(redbook|liux)/.test(prefix) ? '英语词汇' : '',type === 'anki' ? '卡包' : '',type === 'syllabus' ? '考纲' : '',item.id].join(' '))
 }
-items.sort((a,b) => a.prefix.localeCompare(b.prefix) || types.indexOf(a.type)-types.indexOf(b.type))
+items.sort((a,b) => {
+  if (a.prefix.startsWith('redbook') && b.prefix.startsWith('redbook')) {
+    const recency = Number(b.prefix.slice(7,11)) - Number(a.prefix.slice(7,11))
+    if (recency) return recency
+  }
+  return a.prefix.localeCompare(b.prefix) || types.indexOf(a.type)-types.indexOf(b.type)
+})
 function matches(row, group) {
   return row.groups ? row.groups.includes(group) : row.group === group
 }
@@ -397,7 +405,7 @@ function quickFilters(group, rows) {
     add('其他', row => !Object.keys(subjects).some(key => matches(row,key)))
   }
   if (group === 'annual2027') {
-    add('数政英', row => row.id.startsWith('annual2027.core') || row.id === 'annual2027.mathErrata')
+    add('数政英', row => row.id.startsWith('annual2027.core') || row.id === 'annual2027.mathErrata' || row.id === 'annual2027.englishErrata')
     for (const [id,name] of Object.entries(annualNames)) {
       if (id !== 'annual2027.core') add(name, row => row.id.startsWith(id))
     }

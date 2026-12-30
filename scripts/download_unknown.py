@@ -157,12 +157,18 @@ def checkout_catalog(root: Path):
     samples=json.loads(path.read_text()) if path.is_file() else {}
     subjects={"math1":"数学一","math2":"数学二","math3":"数学三","english1":"英语一","english2":"英语二",
               "politics":"思想政治理论","cs408":"计算机 408","management199":"管理类综合 199","economics396":"经济类综合 396",
-              "redbook2026":"英语词汇","redbook2027":"英语词汇","liuxiaoyan2027":"英语词汇"}
+              "core":"数学／政治／英语合编","englishErrata":"英语一",
+              "redbook2026":"英语词汇","redbook2027":"英语词汇",
+              "redbook2028":"英语词汇","redbook2028shuffle":"英语词汇","liuxiaoyan2027":"英语词汇"}
     meta={}
     for (tag,name),slot in slots.items():
         group,_,kind=slot.partition(".")
         section=kind if group=="annual2027" else group
         coverage=(samples.get(name) or {}).get("years")
+        if not coverage and group=="annual2027":
+            coverage="2027"
+        if not coverage and section in {"redbook2028", "redbook2028shuffle"}:
+            coverage="2028 版"
         meta[tag+"/"+name]={"subject":subjects.get(section,"未标注"),"coverage":coverage or "未标注"}
     return meta
 

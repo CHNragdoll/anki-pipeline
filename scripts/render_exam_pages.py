@@ -71,7 +71,7 @@ def related_resources(subject):
 <h2 id="related-resources">更多考研资料</h2>
 <ul>
 {exam_items}
-<li><a href="{REPO}#下载-anki-卡包">2026／2027 红宝书 Anki</a></li>
+<li><a href="{REPO}#下载-anki-卡包">2028／2027／2026 红宝书 Anki</a></li>
 <li><a href="{REPO}#下载-anki-卡包">刘晓艳考研英语词汇 Anki</a></li>
 </ul>
 </section>"""
@@ -507,7 +507,7 @@ FEATURED = (
     ("catalog/annual2027/", "年度真题", "2027 考研真题", "数政英 · 199 · 408 · 396", "library/math-politics-english.png"),
     ("catalog/notes/", "政治备考", "政治背诵笔记", "2027 版 · 715 页", "library/politics-study-notes-2027-cover-toc.jpg"),
     ("catalog/translation/", "英语专项", "英语手译本", "英语一、二 · A4 打印", "english/english-hand-translation-cover-toc.jpg"),
-    ("resources/redbook2027.anki/", "英语词汇", "2027 红宝书 Anki", "6,532 张卡片 · 含发音", None),
+    ("resources/redbook2028.anki/", "英语词汇", "2028 红宝书 Anki", "6,593 词 · 正序与乱序", None),
 )
 
 
@@ -540,10 +540,10 @@ LIBRARY_PAGES = {
 
 
 CATALOG_TITLES = {
-    "featured": "考研精选资料｜2027 真题、政治背诵笔记、红宝书 Anki 与英语手译本",
+    "featured": "考研精选资料｜2027 真题、政治背诵笔记、2028 红宝书 Anki 与英语手译本",
     "annual2027": "2027 考研真题与答案详解 PDF（考后回忆整理版）",
     "math": "考研数学一、二、三历年真题与答案详解 PDF",
-    "english": "考研英语一、二历年真题与答案、手译本 PDF",
+    "english": "考研英语一、二历年真题与答案、手译本 PDF 和 2028 红宝书 Anki",
     "politics": "考研政治历年真题与答案详解、背诵笔记",
     "cs408": "考研 408 计算机专业基础历年真题与答案详解",
     "management199": "199 管理类综合能力历年真题与答案详解",
@@ -609,7 +609,7 @@ SUBJECT_GUIDES = {
 
 def catalog_summary(group, title, rows):
     if group == "featured":
-        return "2027 考研真题与详解、政治背诵笔记、2027 红宝书 Anki 和英语一、二手译本。选择资料查看详情或直接下载。"
+        return "2027 考研真题与详解、政治背诵笔记、2028 红宝书 Anki 正序版与乱序版、英语一和英语二手译本。选择资料查看详情或直接下载。"
     if group == "annual2027":
         return ("2027 考研真题与答案详解（考后回忆整理版），含数学一、二、三，英语一、二，政治、199 管综、408 计算机和 396 经综。"
                 "可逐份预览 PDF，分四个 ZIP 下载。396 缺第 54、55 题。")
@@ -623,7 +623,7 @@ def catalog_summary(group, title, rows):
         if group in ("cs408", "economics396"):
             answers += "2027 年回忆版另见年度真题。"
         if group == "english":
-            answers += "早期试卷为分科前统考卷。"
+            answers += "早期试卷为分科前统考卷。词汇区提供 2028 红宝书正序版和乱序版。"
         return f"{subjects} · 历年真题收录 {years} 年。{answers}{SUBJECT_GUIDES[group]}"
     return f"{title}共 {len(rows)} 份资料，含" + "、".join(row["label"] for row in rows[:3]) + "。查看收录年份、预览和下载方式。"
 
@@ -645,10 +645,15 @@ STUDY_PAPERS = {"math1", "math2", "math3", "politics", "management199", "economi
 REDBOOK_OBJECT = "b71b4d8856ddf97fd689420b2a39cc0a51e4c9ae8686c2bcb544c2dd9c50b264"
 
 
+REDBOOK_2028 = {"redbook2028": "正序版", "redbook2028shuffle": "乱序版"}
+
+
 def continue_study(deck, title, item):
     name = title.partition(" · Anki")[0]
     route = ""
-    if deck == "redbook2027":
+    if deck in REDBOOK_2028:
+        name = "红宝书"
+    elif deck == "redbook2027":
         name = "红宝书"
         route = f"words/{REDBOOK_OBJECT}"
     elif deck in STUDY_PAPERS:
@@ -695,14 +700,27 @@ def library_pages(output, html, catalog):
         description = resource_summary(items[0]) if detail else catalog_summary(group, title, rows)
         if detail == "redbook2027.anki":
             description = "试学必考词 object，听英美发音，按释义和年份查看真题例句。"
+        if detail.removesuffix(".anki") in REDBOOK_2028:
+            description = ("收录 6,593 个单词、82 个单元，含英美发音及 2000—2027 年 46 套真题例句。"
+                           "两版词表相同，选一种顺序学习即可。下方试学卡 object 取自正序版。")
+            versions = []
+            for key, label in REDBOOK_2028.items():
+                if detail == key + ".anki":
+                    versions.append(f'<strong aria-current="page">{label}</strong>')
+                else:
+                    versions.append(f'<a href="../../resources/{key}.anki/">{label}</a>')
+            switch = '<div class="edition-switch" role="group" aria-label="选择红宝书版本">' + "".join(versions) + '</div>'
+            content = content.replace('<p id="description"></p>', '<p id="description"></p>' + switch)
         guidance = ""
         if detail.endswith(".anki"):
             deck = detail.removesuffix(".anki")
             guidance = continue_study(deck, title, items[0])
+            if deck in REDBOOK_2028:
+                deck = "redbook2028"
             if (ROOT / "scripts/library/trials" / deck / "front.html").is_file():
                 # Sentence links open a separate app. Inheriting the card's opaque
                 # origin would block its module scripts, even with rel="noopener".
-                sentence_links = deck in {"redbook2026", "redbook2027", "liuxiaoyan2027"}
+                sentence_links = deck in {"redbook2026", "redbook2027", "redbook2028", "liuxiaoyan2027"}
                 preview = (ROOT / "scripts/library/trial.html").read_text().replace("__DECK__", deck)
                 preview = preview.replace(
                     "__POPUP_POLICY__", " allow-popups-to-escape-sandbox" if sentence_links else ""
@@ -909,18 +927,19 @@ def render_library(output, readme, measurement_id):
     subjects = {"math1":"数学一", "math2":"数学二", "math3":"数学三", "english1":"英语一",
                 "english2":"英语二", "politics":"思想政治理论", "cs408":"计算机 408",
                 "management199":"管理类综合 199", "economics396":"经济类综合 396",
-                "redbook2026":"英语词汇", "redbook2027":"英语词汇", "liuxiaoyan2027":"英语词汇"}
+                "redbook2026":"英语词汇", "redbook2027":"英语词汇", "liuxiaoyan2027":"英语词汇",
+                **dict.fromkeys(REDBOOK_2028, "英语词汇")}
     for item in items:
         section, kind = item["id"].split(".", 1)
         subject = subjects.get(section) or LIBRARY_PAGES.get(item["group"], "未标注")
         if section == "annual2027":
-            subject = subjects.get(kind, {"core":"数学／政治／英语合编"}.get(kind, subject))
+            subject = subjects.get(kind, {"core":"数学／政治／英语合编", "englishErrata":"英语一"}.get(kind, subject))
         coverage = item.get("pdf", {}).get("years")
         if not coverage and item.get("members"):
             years = sorted({entry["pdf"]["years"] for entry in item["members"] if entry.get("pdf")})
             coverage = "、".join(years) if years else None
         if not coverage and section.startswith(("redbook", "liuxiaoyan")):
-            edition = re.search(r"20[0-9]{2}$", section)
+            edition = re.search(r"20[0-9]{2}", section)
             coverage = edition[0] + " 版" if edition else None
         source_catalog["details"][item["url"].removeprefix(download_sources.RELEASE)] = {
             "subject":subject, "coverage":coverage or "未标注"}
@@ -942,7 +961,7 @@ def render_library(output, readme, measurement_id):
         html = html.replace("</head>", f'<script {source_tracking_flag()}defer src="./download-analytics.js?v=6" data-measurement-id="{measurement_id}"></script></head>')
     title = "2028 考研资料合集｜历年真题与答案详解、PDF 和 Anki 卡包下载"
     description = ("2028 考研备考资料，含 2027 考研真题（考后回忆整理版）及数学、政治、英语、408、199、396 历年真题与答案详解。"
-                   "在线预览 PDF，免费下载做题本、政治背诵笔记、英语手译本和 Anki 卡包。")
+                   "在线预览 PDF，免费下载做题本、政治背诵笔记、英语手译本和 2028 红宝书 Anki 正序版、乱序版。")
     html = html.replace("__FEATURED__", featured_cards("./", FEATURED[:4]))
     landing = social(html, title, SITE + "/", description, "library/math-politics-english.png")
     landing = landing.replace("Anki Pipeline · 考研资料库", title + " · Anki Pipeline")
