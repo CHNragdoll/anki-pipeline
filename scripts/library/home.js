@@ -158,7 +158,7 @@ function viewSwitch(container, bar, key) {
 // Mobile browsers can delay :active until they decide a gesture is a tap.
 // Show feedback on the touched control immediately; never claim the gesture.
 function installTouchFeedback() {
-  const targets = 'a.resource-link, a.book-cover, a.zip-icon, button.zip-icon, a.deck-icon, button.deck-icon, .features a .deck-icon, .features a > img, .members a, .leaves a, .view-switch button, .trial button, .viewer button, a[data-download-slot]'
+  const targets = 'a.resource-link, a.book-cover, a.zip-icon, button.zip-icon, a.deck-icon, button.deck-icon, .features a, .members a, .leaves a, .view-switch button, .trial button, .viewer button, a[data-download-slot]'
   const artwork = '.book-cover, .zip-icon, .deck-icon, .features a > img, .members a'
   const root = document.documentElement
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -178,6 +178,9 @@ function installTouchFeedback() {
 
   let active = null, confirmed = null, pending = null, startedArtwork = null
   function artworkOf(target) {
+    // Featured recommendations are a single link, including its artwork.
+    const card = target.closest?.('.features a')
+    if (card) return card.querySelector('img, .deck-icon')
     const element = target.closest?.(artwork)
     return element && (!element.matches('.members a') || target.closest('img')) ? element : null
   }
@@ -221,8 +224,8 @@ function installTouchFeedback() {
 
   document.addEventListener('pointerdown', e => {
     modality(e)
-    const element = e.target.closest?.(targets)
     const art = touchPointer(e) && artworkOf(e.target)
+    const element = art && art.closest('.features a') ? art : e.target.closest?.(targets)
     startedArtwork = art ? {element:art,time:performance.now()} : null
     confirmed = null
     stop()
@@ -255,16 +258,24 @@ function installTouchFeedback() {
     const fromArt = origin && performance.now()-origin.time <= 800 ? origin.element : null
     const element = artworkOf(event.target) || (fromArt && event.target === fromArt.closest('a') ? fromArt : null)
     if (!element) return
-    // The artwork is a hover-style visual preview on touch. A mobile tap
-    // never follows its image/resource URL, even in reduced-motion mode or
-    // if the browser reports a compatibility click after a canceled gesture.
+    // Other resource artwork remains a hover-style visual preview on touch;
+    // featured cards are the exception and activate the native link.
     // Title/description/read/download links and real mouse/keyboard or
     // modified activations retain the original native link behavior.
     const touchClick = event.detail !== 0 && (touchPointer(event) || root.dataset.motionInput === 'touch' || confirmed?.element === element || fromArt === element)
     if (touchClick) {
       root.dataset.motionInput = 'touch'
+      // A recommendation tap starts its cover motion in the same event as
+      // native navigation. Never wait for animation or require a second tap.
+      const featured = element.closest('.features a')
+      const tapped = consume(element)
+      if (featured && tapped) {
+        play(element)
+        return
+      }
+      if (featured && !fromArt) return
       event.preventDefault()
-      if (consume(element)) play(element)
+      if (tapped) play(element)
       return
     }
     if (element.matches('button.zip-icon,button.deck-icon')) play(element)
