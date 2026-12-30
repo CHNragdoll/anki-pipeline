@@ -164,8 +164,9 @@ def cumulative_download_samples(archive):
     """Add last observed counts for absent study assets to the display snapshots.
 
     GitHub reports active assets only. Asset IDs survive renames but change on
-    replacement. Keep the raw archive intact and never add an asset that is
-    already present in a snapshot, including one that reappears after a gap.
+    replacement. Tracked ZIPs retain their study classification by original ID
+    even if renamed outside the current filename allowlist. Keep raw reports
+    intact and count each observed or retired attachment only once.
     """
     assets = {}
     for identity, (tag, name, *_) in archive.get("assets", {}).items():
@@ -187,13 +188,40 @@ def cumulative_download_samples(archive):
             continue
 
         missing = latest.keys() - counts.keys()
-        if not missing:
-            samples[stamp] = row
-            continue
-
         reported = row.get("reported", row)
         total, apkg = reported["total"], reported["apkg"]
         releases = {tag: totals.copy() for tag, totals in reported["releases"].items()}
+
+        # Raw collection counts ZIPs by their current allowlisted filenames.
+        # An already tracked ID may still be present under a retired filename,
+        # so it is neither counted in that aggregate nor considered missing.
+        # Reconcile only the ZIP deficit, not the entire observed ZIP sum:
+        # the raw report can already include some or all of these same IDs.
+        observed_zips = {}
+        for identity, count in counts.items():
+            if identity in assets and assets[identity][1] == "zip":
+                tag = assets[identity][0]
+                observed_zips[tag] = observed_zips.get(tag, 0) + count
+        for tag, observed in observed_zips.items():
+            totals = releases.get(tag, {})
+            included = totals.get("release_zip_downloads", 0)
+            # Only repair a coherent per-release breakdown. An incomplete or
+            # legacy aggregate without typed totals cannot prove a ZIP deficit.
+            if totals.get("release_downloads", 0) != sum(
+                totals.get(f"release_{extension}_downloads", 0)
+                for extension in ("pdf", "apkg", "zip")
+            ):
+                continue
+            delta = max(0, observed - included)
+            if delta:
+                totals = releases.setdefault(tag, {})
+                total += delta
+                totals["release_downloads"] = totals.get("release_downloads", 0) + delta
+                totals["release_zip_downloads"] = included + delta
+
+        if not missing and total == reported["total"]:
+            samples[stamp] = row
+            continue
         for identity in sorted(missing):
             tag, extension = assets[identity]
             count = latest[identity]
