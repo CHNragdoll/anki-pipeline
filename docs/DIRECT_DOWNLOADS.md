@@ -127,4 +127,6 @@
 - [politics-exams/politics-practice-workbook-a5-1-20261121-r5.pdf](https://github.com/CHNragdoll/anki-pipeline/releases/download/politics-exams/politics-practice-workbook-a5-1-20261121-r5.pdf)
 - [redbook-2026.10.06/2026-RedBook-Full-Selection-20261212.apkg](https://github.com/CHNragdoll/anki-pipeline/releases/download/redbook-2026.10.06/2026-RedBook-Full-Selection-20261212.apkg)
 - [redbook-2027.10.06/2027-RedBook-Full-Selection-20261212.apkg](https://github.com/CHNragdoll/anki-pipeline/releases/download/redbook-2027.10.06/2027-RedBook-Full-Selection-20261212.apkg)
+- [redbook-2028/2028-RedBook-Ordered.apkg](https://github.com/CHNragdoll/anki-pipeline/releases/download/redbook-2028/2028-RedBook-Ordered.apkg)
+- [redbook-2028/2028-RedBook-Shuffled.apkg](https://github.com/CHNragdoll/anki-pipeline/releases/download/redbook-2028/2028-RedBook-Shuffled.apkg)
 - [v3.0.1/2027-LiuXiaoyan-English-Vocabulary-Mobile-Fixed-v3.0.1.apkg](https://github.com/CHNragdoll/anki-pipeline/releases/download/v3.0.1/2027-LiuXiaoyan-English-Vocabulary-Mobile-Fixed-v3.0.1.apkg)

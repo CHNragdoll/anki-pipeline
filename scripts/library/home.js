@@ -15,6 +15,7 @@ const annualNames = {
   'annual2027.cs408':'408 计算机', 'annual2027.economics396':'396 经综'
 }
 const aliases = {
+  redbook2028:'考研英语 顺序版 28红宝书', redbook2028shuffle:'考研英语 随机版 28红宝书',
   'annual2027.cs408':'408 计算机学科专业基础综合 4份PDF',
   'annual2027.economics396':'396 经济类综合能力 4份PDF',
   math1:'301 数一 数学一', math2:'302 数二 数学二', math3:'303 数三 数学三',
@@ -34,7 +35,13 @@ for (const item of items) {
   item.key = compact([item.label,item.pdf?.years,aliases[prefix],aliases[item.id],subjects[item.subject]?.[0],subjects[item.subject]?.[1],
     /^(redbook|liux)/.test(prefix) ? '英语词汇' : '',type === 'anki' ? '卡包' : '',type === 'syllabus' ? '考纲' : '',item.id].join(' '))
 }
-items.sort((a,b) => a.prefix.localeCompare(b.prefix) || types.indexOf(a.type)-types.indexOf(b.type))
+items.sort((a,b) => {
+  if (a.prefix.startsWith('redbook') && b.prefix.startsWith('redbook')) {
+    const recency = Number(b.prefix.slice(7,11)) - Number(a.prefix.slice(7,11))
+    if (recency) return recency
+  }
+  return a.prefix.localeCompare(b.prefix) || types.indexOf(a.type)-types.indexOf(b.type)
+})
 function matches(row, group) {
   return row.groups ? row.groups.includes(group) : row.group === group
 }

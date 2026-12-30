@@ -1,6 +1,7 @@
 import unittest
 from pathlib import Path
 
+from scripts.download_unknown import checkout_catalog
 from scripts.project_download_slots import (
     DOWNLOAD_RELEASES,
     asset_links,
@@ -17,6 +18,20 @@ TAG = "math-exams"
 
 
 class ProjectDownloadSlotTests(unittest.TestCase):
+    def test_2028_redbook_editions_have_distinct_slots_in_one_release(self):
+        tag = "redbook-2028"
+        ordered, shuffled = "2028-RedBook-Ordered.apkg", "2028-RedBook-Shuffled.apkg"
+        readme = (f"| 卡包 | APKG 下载 |\n|---|---|\n| 2028 红宝书 正序版 乱序版 | "
+                  f"[正序]({BASE}/{tag}/{ordered}) [乱序]({BASE}/{tag}/{shuffled}) |")
+        self.assertEqual(readme_slots(readme), {
+            (tag, ordered): "redbook2028.anki", (tag, shuffled): "redbook2028shuffle.anki",
+        })
+        catalog = checkout_catalog(Path(__file__).resolve().parents[1])
+        for name in (ordered, shuffled):
+            self.assertEqual(catalog[f"{tag}/{name}"], {"subject": "英语词汇", "coverage": "2028 版"})
+        self.assertIsNone(asset_slot("redbook-2027.10.06", ordered))
+        self.assertIsNone(asset_slot(tag, "2028-RedBook-Ordered-preview.apkg"))
+
     def test_redbook_original_and_selection_packages_share_only_their_own_year(self):
         legacy = "2026.+.+.apkg"
         self.assertEqual(asset_slot("redbook-2026.10.06", legacy), "redbook2026.anki")

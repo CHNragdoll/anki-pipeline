@@ -48,7 +48,7 @@ body:
     id: material
     attributes:
       label: 使用的 PDF、卡包或页面
-      description: 请写资料名称和版本。PDF 或 Anki 请提供实际下载的附件文件名，并附固定发行页（如有）；网页请附完整地址。若同名 PDF 更新过，请补充下载日期。
+      description: 请写资料名称和版本。2028 红宝书请注明正序版或乱序版、单元和单词。PDF 或 Anki 请提供实际下载的附件文件名，并附固定发行页（如有）；网页请附完整地址。若同名 PDF 更新过，请补充下载日期。
       placeholder: 例如：408 做题本 · 2026-11-21 修订版（cs408-exams 固定发行页）
     validations:
       required: true

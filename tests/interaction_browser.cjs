@@ -325,7 +325,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright-core');
     await shot(page,'desktop-owner-discussion.png',page.locator('#resource-comments'),true);
     pass('维护者隐藏/恢复、置顶/标修正、真实维护者标识公开同步；普通读者不具维护者标识');
     // Featured recommendations are navigation cards, not individual download controls.
-    const featured='redbook2027.anki', featuredDestinations=['/catalog/annual2027/','/catalog/notes/','/catalog/translation/','/resources/'+featured+'/'];
+    const featured='redbook2028.anki', featuredDestinations=['/catalog/annual2027/','/catalog/notes/','/catalog/translation/','/resources/'+featured+'/'];
     async function verifyFeatured(p){
       const cards=p.locator('.features > a');
       assert.equal(await cards.count(),4,'Four direct-link cards, no extra wrapper');

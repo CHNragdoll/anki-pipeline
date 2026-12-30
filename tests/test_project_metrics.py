@@ -129,7 +129,7 @@ class ProjectMetricsTests(unittest.TestCase):
     def test_full_readme_mixed_downloads_and_missing_unpublished_attachments(self):
         readme = (metrics.ROOT / "README.md").read_text()
         declared = metrics.current_download_rows(readme)
-        self.assertEqual(len(declared), 121)  # 10 APKG, 106 PDF and five ZIPs.
+        self.assertEqual(len(declared), 123)  # 12 APKG, 106 PDF and five ZIPs.
         self.assertEqual(sum(row["name"].endswith(".pdf") for row in declared), 106)
         workbooks = [row for row in declared if "-practice-workbook-" in row["name"]]
         self.assertEqual(len(workbooks), 28)
@@ -189,8 +189,8 @@ class ProjectMetricsTests(unittest.TestCase):
             return {"stargazers_count": 9, "forks_count": 1, "open_issues_count": 0, "license": {"spdx_id": "MIT"}}
         with patch.object(metrics, 'api', side_effect=fake_api):
             data, history = metrics.collect(readme, old)
-        self.assertEqual(data['apkg_downloads_all_releases'], 50)
-        self.assertEqual(data['downloads_all_releases'], 50 + 105 * 7 + 11 + 5 + 5 + 13 + 2 * 5)
+        self.assertEqual(data['apkg_downloads_all_releases'], 60)
+        self.assertEqual(data['downloads_all_releases'], 60 + 105 * 7 + 11 + 5 + 5 + 13 + 2 * 5)
         self.assertEqual(history['views'], old['views'])
         absent = next(row for row in data['current_assets'] if row['name'] == missing['name'])
         self.assertEqual(absent['downloads'], 0)
@@ -198,8 +198,11 @@ class ProjectMetricsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder)
             metrics.render(data, output)
-            self.assertIn('Downloads: 829', (output / 'downloads.svg').read_text())
-            self.assertIn('APKG downloads: 50', (output / 'apkg-downloads.svg').read_text())
+            self.assertIn('Downloads: 839', (output / 'downloads.svg').read_text())
+            self.assertIn('APKG downloads: 60', (output / 'apkg-downloads.svg').read_text())
+            self.assertIn('Anki: 10', (output / 'redbook-2028-apkg-downloads.svg').read_text())
+            for edition in ('Ordered', 'Shuffled'):
+                self.assertIn('Downloads: 5', (output / f'2028-RedBook-{edition}-downloads.svg').read_text())
             self.assertIn('Anki: 15', (output / 'math-exams-apkg-downloads.svg').read_text())
             self.assertIn('PDF: 193', (output / 'math-exams-pdf-downloads.svg').read_text())
             self.assertIn('PDF: 70', (output / 'english-exams-pdf-downloads.svg').read_text())
@@ -286,11 +289,11 @@ class ProjectMetricsTests(unittest.TestCase):
     def test_current_readme_rows_and_content_scope(self):
         readme = (metrics.ROOT / "README.md").read_text()
         rows = metrics.book_rows()
-        self.assertEqual(len(rows), 10)
+        self.assertEqual(len(rows), 12)
         downloads = {(row["tag"], row["name"]) for row in metrics.current_download_rows(readme)
                      if row["name"].endswith(".apkg")}
         self.assertEqual({(book["tag"], book["asset"]) for book in rows}, downloads)
-        self.assertEqual(sum(b["cards"] for b in rows), 21732)
+        self.assertEqual(sum(b["cards"] for b in rows), 34920)
         self.assertEqual(len([b for b in rows if b["subject"] == "数学"]), 3)
         self.assertEqual(len({b["subject"] for b in rows}), 6)
         self.assertEqual([line[3:] for line in readme.splitlines() if line.startswith("## ")][:3],

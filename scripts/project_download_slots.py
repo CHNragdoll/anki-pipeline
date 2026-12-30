@@ -33,6 +33,7 @@ DOWNLOAD_RELEASES = {
     "management199-exams": "管理类综合能力（199）",
     "economics396-exams": "经济类综合能力（396）",
     "answer-sheets": "考研初试答题卡",
+    "redbook-2028": "2028 红宝书",
     "redbook-2027.10.06": "2027 红宝书",
     "redbook-2026.10.06": "2026 红宝书",
     "v3.0.1": "2027 刘晓艳",
@@ -93,6 +94,8 @@ SHEET_SUBJECTS = {
 }
 SHEET_TYPES = {"old": "旧版矢量 PDF", "new": "新版矢量 PDF"}
 BOOKS = {
+    "redbook2028.anki": ("2028 红宝书 正序版", "redbook-2028", r"2028-redbook-ordered\.apkg"),
+    "redbook2028shuffle.anki": ("2028 红宝书 乱序版", "redbook-2028", r"2028-redbook-shuffled\.apkg"),
     "redbook2027.anki": ("2027 红宝书", "redbook-2027.10.06", r"2027-redbook-full-.+\.apkg"),
     "redbook2026.anki": ("2026 红宝书", "redbook-2026.10.06", r"2026-redbook-full-.+\.apkg"),
     "liuxiaoyan2027.anki": ("2027 刘晓艳", "v3.0.1", r"2027-liuxiaoyan-english-vocabulary-.+\.apkg"),
@@ -223,7 +226,7 @@ def readme_slots(readme):
                                        if all(word in cells[0] for word in label.split())), None)
                     if vocabulary is None and "刘晓艳" in cells[0]:
                         vocabulary = "liuxiaoyan2027.anki"
-                    assign(link, vocabulary or asset_slot(*link))
+                    assign(link, asset_slot(*link) or vocabulary)
     for anchor, url in re.findall(r"\[([^\]\n]*考试大纲[^\]\n]*)\]\(([^)]+)\)", pinned):
         subject = next((subject for label, subject in SYLLABUS_SUBJECTS.items() if label in anchor), None)
         if subject:

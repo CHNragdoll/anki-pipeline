@@ -446,7 +446,7 @@ def overview(data):
               text(912, 181, 'PDF 全部版本', 12, MUTED, anchor='end'), f'<path d="M28 194H912" stroke="{LINE}"/>']
     for i, book in enumerate(books):
         y = 221 + i * 30
-        parts += ['<a href="https://github.com/CHNragdoll/anki-pipeline/releases/tag/'+escape(book['tag'], quote=True)+'">'+text(28, y, book["name"] if book["tag"] == "math-exams" else labels.get(book["tag"], book["tag"]), 15, BLUE)+'</a>' ,
+        parts += ['<a href="https://github.com/CHNragdoll/anki-pipeline/releases/tag/'+escape(book['tag'], quote=True)+'">'+text(28, y, book["name"] if book["tag"] in ("math-exams", "redbook-2028") else labels.get(book["tag"], book["tag"]), 15, BLUE)+'</a>' ,
                   text(430, y, f'{book["cards"]:,} 张卡', 15, anchor="end"),
                   text(600, y, book['groups'] if book['groups'] is not None else "—", 14, MUTED, anchor="end"),
                   text(695, y, f'{book["downloads"]:,} 次', 14, BLUE, anchor="end"),
@@ -544,13 +544,13 @@ def overview_mobile(data):
     labels = {'math-exams': '考研数学历年真题', 'cs408-exams': '考研408历年真题', 'politics-exams': '考研政治历年真题', 'redbook-2027.10.06': '2027 红宝书', 'redbook-2026.10.06': '2026 红宝书', 'v3.0.1': '2027 刘晓艳'}
     for i, book in enumerate(books):
         y = 272+i*62
-        parts += ['<a href="https://github.com/CHNragdoll/anki-pipeline/releases/tag/'+escape(book['tag'], quote=True)+'">'+text(22, y, book["name"] if book["tag"] == "math-exams" else labels.get(book["tag"], book["tag"]), 15, BLUE)+'</a>' , text(378, y, f'{book["cards"]:,} 张', 15, BLUE, anchor='end'),
+        parts += ['<a href="https://github.com/CHNragdoll/anki-pipeline/releases/tag/'+escape(book['tag'], quote=True)+'">'+text(22, y, book["name"] if book["tag"] in ("math-exams", "redbook-2028") else labels.get(book["tag"], book["tag"]), 15, BLUE)+'</a>' , text(378, y, f'{book["cards"]:,} 张', 15, BLUE, anchor='end'),
                   text(22, y+19, f'{book["groups"] if book["groups"] is not None else "—"} 个有卡分组 · 当前包 {book["downloads"]:,} 次下载', 12, MUTED),
                   text(22, y+37, '全部版本 · Anki ' + count_label(book.get('release_apkg_downloads')) +
                        ' 次 · PDF ' + count_label(book.get('release_pdf_downloads')) + ' 次', 12, TEAL)]
     footer = 289 + len(books) * 62
     parts += [text(22, footer, '跨书、跨年份可能重复，不等于去重知识点数。', 12, MUTED),
-              text(22, footer+22, '英语真题2000—2026；其他年份如上。', 12, MUTED),
+              text(22, footer+22, '2028 红宝书含 2000—2027 年真题例句。', 12, MUTED),
               text(22, footer+47, '更新：'+timestamp_label(data), 11, MUTED)]
     return svg('项目内容概览（手机）', 400, footer+67, parts)
 
