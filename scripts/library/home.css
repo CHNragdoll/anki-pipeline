@@ -285,5 +285,5 @@ a.zip-icon[data-touch-pressed] svg,
 .trial .heading:has(.trial-words){flex-wrap:wrap;gap:8px}
 .trial-words{display:flex;gap:4px;background:var(--tint);padding:3px;border-radius:10px}
 .trial-words button{background:transparent;color:inherit;padding:7px 14px}
-.trial-words button[aria-pressed=true]{background:var(--paper);color:var(--blue);box-shadow:0 1px 4px #16356022}
+.trial-words button[aria-pressed=true]{background:#205ce3;color:white}
 @media(max-width:600px){.trial-words{order:1;width:100%}.trial-words button{flex:1}}
