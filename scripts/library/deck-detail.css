@@ -1,0 +1,40 @@
+/* Insert one directory above the original related panel; leave the public detail UI untouched. */
+.deck-rail{align-self:start;display:grid;min-width:0;gap:14px}
+@media(min-width:761px){.continue-study+.deck-rail{grid-area:1/2}}
+.deck-directory{--dt-radius:14px}
+.deck-directory{min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:var(--dt-radius)}
+.deck-directory [hidden]{display:none!important}
+.deck-directory summary{cursor:pointer;list-style:none}
+.deck-directory summary::-webkit-details-marker{display:none}
+.deck-directory summary:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;border-radius:6px}
+.dt-head{padding:15px 16px}
+.dt-head h2{font-size:17px;margin:0;display:flex;align-items:center;gap:8px;line-height:1.35}
+.dt-head .dt-total{margin-left:auto;font-size:12px;font-weight:550;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dt-head .dt-chevron{margin-left:auto}
+.dt-head .dt-total+.dt-chevron{margin-left:0}
+.deck-directory svg{fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.dt-icon{width:20px;height:20px;color:var(--blue)}
+.dt-chevron{width:14px;height:14px;color:var(--muted)}
+details[open]>.dt-head .dt-chevron,details[open]>.dt-row>.dt-chevron{transform:rotate(90deg)}
+.dt-body{padding:0 12px 12px}
+.dt-search{display:flex;align-items:center;gap:7px;margin:0 2px 9px;background:var(--tint);padding:7px 9px;border:1px solid transparent;border-radius:8px;color:var(--muted)}
+.dt-search:focus-within{border-color:var(--blue)}
+.dt-search svg{width:16px;height:16px}
+.dt-search input[type=search]{background:transparent;color:var(--ink);font-size:14px;line-height:1.5;width:100%;padding:0}
+.dt-search input::placeholder{color:var(--muted)}
+.dt-scroll{max-height:min(48vh,430px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.dt-list{margin:0;padding:0;list-style:none}
+.dt-list .dt-list{margin-left:8px;border-left:1px solid var(--line);padding-left:6px}
+.dt-row{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:6px;align-items:center;padding:7px 4px;min-height:34px;border-radius:6px;line-height:1.45;font-size:14px;overflow-wrap:anywhere}
+.dt-row>i{width:4px;height:4px;border-radius:50%;background:var(--muted);justify-self:center}
+.dt-row>span:not(.dt-count){min-width:0}
+summary.dt-row:hover{background:var(--tint)}
+.dt-count{white-space:nowrap;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.dt-empty{font-size:13px;color:var(--muted);margin:3px 4px}
+
+@media(max-width:760px){.dt-head{padding:13px 14px}.dt-row{min-height:40px}}
+
+/* The release's download metadata and target stay unchanged for a pending revision. */
+.dt-preview-label{display:inline-block;color:var(--blue);background:var(--tint);border-radius:5px;font-size:12px;font-weight:550;padding:2px 7px;letter-spacing:0;vertical-align:middle}
+.dt-head>.dt-preview-label{margin-top:8px}
+.dt-preview-note{font-size:12px;line-height:1.55;color:var(--muted);margin:0 3px 10px}

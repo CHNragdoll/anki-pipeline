@@ -12,10 +12,12 @@ import xml.etree.ElementTree as ET
 
 if __package__:
     from . import download_sources, interaction_catalog
+    from .library.deck_directory import read_outlines, read_previews, render_directory, select_outline, trial_revision
     from .library.announcements import read_config, project
     from .project_download_slots import AUDITED_RELEASE, AUDITED_ZIP, asset_links, exam_download_table, readme_slots, slot_details
 else:
     import download_sources, interaction_catalog
+    from library.deck_directory import read_outlines, read_previews, render_directory, select_outline, trial_revision
     from library.announcements import read_config, project
     from project_download_slots import AUDITED_RELEASE, AUDITED_ZIP, asset_links, exam_download_table, readme_slots, slot_details
 
@@ -681,6 +683,10 @@ def library_pages(output, html, catalog):
     shell = shell.replace('href="./', 'href="../../').replace('src="./', 'src="../../')
     shell = shell.replace("'./analystic/'", "'../../analystic/'")
     paths = []
+    outlines = read_outlines(ROOT / "scripts/library/deck-tree-v1.json")
+    preview_source = ROOT / "scripts/library/candidate-trials"
+    deck_previews = read_previews(ROOT / "scripts/library/deck-preview-v1.json", outlines, preview_source)
+
 
     def write(route, title, group, items, detail=""):
         directory = output / route
@@ -715,11 +721,32 @@ def library_pages(output, html, catalog):
         if detail.endswith(".anki"):
             deck = detail.removesuffix(".anki")
             guidance = continue_study(deck, title, items[0])
-            if (ROOT / "scripts/library/trials" / deck / "front.html").is_file():
+            directory_html = render_directory(items[0], outlines, deck_previews)
+            content = content.replace('<aside id="related"></aside>',
+                                      '<div class="deck-rail">' + directory_html + '<aside id="related"></aside></div>')
+            content = content.replace('</head>', '<link rel="stylesheet" href="../../library/deck-detail.css?v=2">'
+                                      '<script defer src="../../library/deck-detail.js?v=1"></script></head>')
+            _, candidate, pending = select_outline(items[0], outlines, deck_previews)
+            if candidate:
+                # Separate reviewed, versioned web previews from the actual release
+                # URL, digest, size, stats, and all standard download paths.
+                target = output / "library/candidate-trials" / trial_revision(candidate)
+                shutil.copytree(preview_source / deck, target / deck, dirs_exist_ok=True)
+                for helper in ("bridge.js", "height.js"):
+                    shutil.copyfile(preview_source / helper, target / helper)
+            if candidate or (ROOT / "scripts/library/trials" / deck / "front.html").is_file():
                 # Sentence links open a separate app. Inheriting the card's opaque
                 # origin would block its module scripts, even with rel="noopener".
                 sentence_links = deck in REDBOOK_2028 or deck in {"redbook2026", "redbook2027", "liuxiaoyan2027"}
                 preview = (ROOT / "scripts/library/trial.html").read_text().replace("__DECK__", deck)
+                if candidate:
+                    preview = preview.replace(
+                        f"../../library/trials/{deck}/front.html",
+                        f"../../library/candidate-trials/{trial_revision(candidate)}/{deck}/front.html")
+                if pending:
+                    preview = preview.replace("<h2>原卡试学</h2>",
+                        '<h2>原卡试学 <span class="dt-preview-label">新版预览 · 待发布</span></h2>')
+
                 switcher = ""
                 if deck in REDBOOK_2028:
                     words = ("people", "point") if deck == "redbook2028" else ("social", "study")
@@ -911,7 +938,7 @@ def render_library(output, readme, measurement_id):
         ("touch.png", "anki-pipeline-touch-v20261228.png"),
     ):
         shutil.copyfile(source / original, target / versioned)
-    for filename in ("interactions.js", "interaction-comments.js", "interactions.css", "features.js", "features.css", "favicon-32.png", "books.svg", "home.js", "home.css", "brand.svg", "brand.png", "touch.png", "zip.svg"):
+    for filename in ("deck-detail.css", "deck-detail.js", "interactions.js", "interaction-comments.js", "interactions.css", "features.js", "features.css", "favicon-32.png", "books.svg", "home.js", "home.css", "brand.svg", "brand.png", "touch.png", "zip.svg"):
         shutil.copyfile(source / filename, target / filename)
     previews = {key: [f"./{key}/{name}" for name in config["previews"]][:4]
                 for key, config in PAGES.items()}
