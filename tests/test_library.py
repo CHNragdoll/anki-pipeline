@@ -181,7 +181,7 @@ class LibraryTest(unittest.TestCase):
             self.assertIn('class="deck-star"', picks)
             self.assertNotIn('__DECK_ICON__', html)
             trials = output / "library/trials"
-            self.assertEqual(len(list(trials.glob("*/front.html"))), 11)
+            self.assertEqual(len(list(trials.glob("*/front.html"))), 14)
             for asset in trials.rglob("*"):
                 if asset.suffix in {".html", ".js", ".css"}:
                     self.assertFalse(re.search(rb"/Users/|192\.168\.|localhost:8765", asset.read_bytes()), str(asset))
@@ -192,7 +192,7 @@ class LibraryTest(unittest.TestCase):
                 page = (output / f"resources/{deck}.anki/index.html").read_text()
                 self.assertIn('sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"', page)
                 links = re.findall(r'<a [^>]*class="sentence-jump"[^>]*>', back)
-                self.assertEqual(len(links), 26)
+                self.assertEqual(len(links), 459 if deck == "redbook2028" else 26)
                 for link in links:
                     self.assertIn('href="https://yanxishi.dad.ac.cn/yanxishi/app/#work/', link)
                     self.assertIn('target="_blank"', link)
@@ -224,7 +224,7 @@ class LibraryTest(unittest.TestCase):
                     link = re.search(r'href="([^"]*_study_[a-f0-9]+[.]css)"', markup)
                     css = ((side.parent / link[1]).read_bytes() if link else
                            re.search(r'<style>(.*?)</style>', markup, re.S)[1].encode())
-                    self.assertEqual(hashlib.sha256(css).hexdigest(), native_css[side.parent.name], side)
+                    self.assertEqual(hashlib.sha256(css).hexdigest(), native_css["redbook2028" if side.parent.name.startswith("redbook2028") else side.parent.name], side)
                     for clip in re.findall(r'src="([^"]+\.mp3)"', side.read_text()):
                         self.assertTrue((side.parent / clip).is_file(), clip)
             by_id = {row["id"]: row for row in catalog["items"]}
@@ -250,7 +250,16 @@ class LibraryTest(unittest.TestCase):
                 self.assertIn(f'<strong aria-current="page">{title}</strong>', page)
                 other, = editions.keys() - {deck}
                 self.assertIn(f'href="../../resources/{other}.anki/">{editions[other][0]}</a>', page)
-                self.assertIn('trials/redbook2028/front.html', page)
+                self.assertIn(f'trials/{deck}/front.html', page)
+                words = ("people", "point") if deck == "redbook2028" else ("social", "study")
+                for i, word in enumerate(words):
+                    folder = deck + ("-" + word if i else "")
+                    self.assertIn(f'data-card="{folder}"', page)
+                    self.assertIn(f'<h1 class="word">{word}</h1>', (trials / folder / "front.html").read_text())
+                    back = (trials / folder / "back.html").read_text()
+                    for vol in (1, 2):
+                        self.assertIn(f'/app/#work/english{vol}/2027/', back)
+                    self.assertNotIn('/app/recall/', back)
                 self.assertIn('sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"', page)
                 self.assertEqual(by_id[slot]["url"], f"{RELEASES}/download/redbook-2028/2028-RedBook-{variant}.apkg")
                 self.assertIn("english", by_id[slot]["groups"])

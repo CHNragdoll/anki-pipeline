@@ -715,14 +715,21 @@ def library_pages(output, html, catalog):
         if detail.endswith(".anki"):
             deck = detail.removesuffix(".anki")
             guidance = continue_study(deck, title, items[0])
-            if deck in REDBOOK_2028:
-                deck = "redbook2028"
             if (ROOT / "scripts/library/trials" / deck / "front.html").is_file():
                 # Sentence links open a separate app. Inheriting the card's opaque
                 # origin would block its module scripts, even with rel="noopener".
-                sentence_links = deck in {"redbook2026", "redbook2027", "redbook2028", "liuxiaoyan2027"}
+                sentence_links = deck in REDBOOK_2028 or deck in {"redbook2026", "redbook2027", "liuxiaoyan2027"}
                 preview = (ROOT / "scripts/library/trial.html").read_text().replace("__DECK__", deck)
-                preview = preview.replace(
+                switcher = ""
+                if deck in REDBOOK_2028:
+                    words = ("people", "point") if deck == "redbook2028" else ("social", "study")
+                    buttons = "".join(
+                        f'<button type="button" data-card="{deck + ("-" + word if i else "")}" '
+                        f'aria-controls="trial-frame" aria-pressed="{str(i == 0).lower()}">{word}</button>'
+                        for i, word in enumerate(words)
+                    )
+                    switcher = f'<div class="trial-words" role="group" aria-label="切换试学单词">{buttons}</div>'
+                preview = preview.replace("__WORDS__", switcher).replace(
                     "__POPUP_POLICY__", " allow-popups-to-escape-sandbox" if sentence_links else ""
                 )
                 content = content.replace('<div id="results"></div>', '<div id="results"></div>' + preview)
