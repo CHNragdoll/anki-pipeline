@@ -10,6 +10,25 @@ from scripts import project_metrics as metrics
 
 
 class ProjectMetricsTests(unittest.TestCase):
+    def test_retired_deck_first_seen_while_staged(self):
+        tag = "redbook-2028"
+        def sample(counts, total):
+            return {"counts": counts, "total": total, "apkg": total,
+                    "releases": {tag: {"release_downloads": total, "release_apkg_downloads": total}}}
+
+        archive = {
+            "assets": {"1": [tag, "old.apkg"], "2": [tag, "ordered.apkg.pending"],
+                       "3": [tag, "unused.apkg.pending"], "4": [tag, "new.apkg"]},
+            "slot_assets": {"2": "redbook2028.anki"},
+            "samples": {"2026-12-29": sample({"1": 105, "2": 0, "3": 8}, 105),
+                        "2026-12-30": sample({"2": 3}, 3),
+                        "2026-12-31": sample({"4": 0}, 0)}}
+        rows = metrics.cumulative_download_samples(archive)
+        self.assertEqual([v["total"] for v in rows.values()], [105, 108, 108])
+        self.assertEqual(rows["2026-12-31"]["apkg"], 108)
+        self.assertEqual(rows["2026-12-31"]["releases"][tag]["release_apkg_downloads"], 108)
+        self.assertEqual(archive["samples"]["2026-12-31"]["total"], 0)
+
     def test_star_roster_detects_exchange_at_unchanged_count(self):
         def user(identity, login):
             return {"id": identity, "login": login, "starred_at": "2026-11-15T00:00:00Z"}

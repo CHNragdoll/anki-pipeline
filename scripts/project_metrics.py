@@ -171,6 +171,11 @@ def cumulative_download_samples(archive):
     assets = {}
     for identity, (tag, name, *_) in archive.get("assets", {}).items():
         extension = Path(name).suffix.lower()[1:]
+        # A release upload can be observed before promotion from .apkg.pending.
+        # Count it after retirement only if this ID actually became a linked deck.
+        if (name.lower().endswith(".apkg.pending")
+                and archive.get("slot_assets", {}).get(identity, "").endswith(".anki")):
+            extension = "apkg"
         if extension in ("pdf", "apkg") or (tag, name) in TRACKED_ZIPS:
             assets[identity] = (tag, extension)
 
