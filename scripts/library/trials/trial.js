@@ -1,8 +1,8 @@
 'use strict'
 {
   let frame = document.querySelector('#trial-frame')
-  const flip = document.querySelector('.trial button')
-  const base = new URL('.',frame.src)
+  const flip = document.querySelector('.trial-flip')
+  let base = new URL('.',frame.src)
   let back = false
   let selection = ''
   let previous
@@ -20,7 +20,7 @@
     next.style.position = 'absolute'
     next.style.inset = '0 auto auto 0'
     next.title = 'Anki 原卡'+(answer?'背面':'正面')
-    next.src = new URL(answer ? 'back.html?v=4#'+encodeURIComponent(selection) : 'front.html?v=4',base)
+    next.src = new URL(answer ? 'back.html?v=5#'+encodeURIComponent(selection) : 'front.html?v=5',base)
     selection = ''
     flip.disabled = true
     flip.textContent = '加载中…'
@@ -38,6 +38,17 @@
     }
     previous.after(next)
     frame = next
+  }
+  const cards = document.querySelectorAll('.trial-words button')
+  for (const card of cards) card.onclick = () => {
+    if (card.getAttribute('aria-pressed') === 'true') return
+    for (const choice of cards) choice.setAttribute('aria-pressed', String(choice === card))
+    base = new URL('../'+card.dataset.card+'/', base)
+    selection = ''
+    show(false)
+    const heading = card.closest('.heading')
+    if (heading.parentElement.getBoundingClientRect().top < heading.getBoundingClientRect().top)
+      window.scrollBy(0, heading.parentElement.getBoundingClientRect().top - heading.getBoundingClientRect().top)
   }
   flip.onclick = () => show(!back)
   window.addEventListener('message', event => {
