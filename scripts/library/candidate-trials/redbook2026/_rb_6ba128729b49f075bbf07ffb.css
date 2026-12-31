@@ -1,0 +1,176 @@
+html,body{box-sizing:border-box;width:100%;max-width:100%;min-width:0;height:auto!important;min-height:0!important;overflow:auto!important;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html{font:inherit}body{display:flow-root;margin:0;padding:0;background:transparent;font:inherit;color:inherit;overflow-wrap:anywhere}
+.etymology{box-sizing:border-box;width:100%;max-width:100%;min-width:0;line-height:inherit!important}
+.etymology *{box-sizing:border-box;min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.wordSection{margin:0 0 1em}.wordSection:last-child{margin-bottom:0}.sectionHead{margin-bottom:.45em}
+.treePart,.treePartCon,.treePart .part,.etymologyTree ul{max-width:100%;min-width:0}
+.treePart .part{flex:1}.treePart .part .rootWord,.treePart .part .affixWord{padding:.25em .5em}
+.treeIcon,.treeIconDefault,.expandIcon,.sameRootInfo>.smLine,.rootAffixLi>.prefix{flex-shrink:0}
+.sameRootInfo,.nameBox,.rootAffixLi{min-width:0;max-width:100%}.sentenceInfo,.preCont,.name{flex:1;min-width:0}
+.sentenceInfo{padding-bottom:.8em}.sentenceInfo .trans{margin:.35em 0}
+.line,.exp,.trans,.name,.preCont,.part,.sectionHead{font-size:1em;line-height:inherit!important}
+.line span{display:inline}.sentenceInfo .sentence{padding:.65em}
+
+/* Compact offline card viewer: original content and controls, card-native presentation. */
+:root {
+  --ety-blue: #215fbb;
+  --ety-ink: #202b3c;
+  --ety-secondary: #47566c;
+  --ety-muted: #63718a;
+  --ety-line: #dce4ef;
+  --ety-soft: #edf3fb;
+  --ety-purple: #6634a3;
+  --ety-memory-muted: #898989;
+  --ety-memory-box: #f7f7f7;
+  --ety-text-size: 15.68px;
+  --ety-text-line: 25.872px;
+  --ety-title-size: 13.6px;
+  --ety-title-line: 20.4px;
+  --ety-title-gap: 6.4px;
+  --ety-section-space: 13.6px;
+  --ety-tag-size: 13.44px;
+  --ety-tag-line: 21.504px;
+  --ety-tag-padding: 2.4px 8.8px;
+  --ety-tag-gap: 6.4px 8px;
+}
+html, body { width: 100%; max-width: 100%; overflow: auto !important; }
+body { color: var(--ety-ink); background: transparent; }
+body ::selection { background: #dce9fc; color: #173f7c; }
+.etymology { width: 100%; padding: 0; font-size: var(--ety-text-size); line-height: var(--ety-text-line) !important; }
+.etymology p { overflow-wrap: anywhere; }
+.cigen-card-ety-header {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: .75em; padding: 8px 0 6px; border-top: 1px solid var(--ety-line);
+}
+.cigen-card-ety-header h3 {
+  margin: 0; font-size: var(--ety-title-size); line-height: var(--ety-title-line); font-weight: 600; color: var(--ety-blue);
+}
+.cigen-card-ety-actions { display: flex; flex-wrap: wrap; gap: .35em; }
+.cigen-card-ety-actions button {
+  appearance: none; font: inherit; font-size: .75em; line-height: 1.4;
+  color: var(--ety-secondary); background: transparent; border: 1px solid var(--ety-line);
+  border-radius: 5px; padding: .45em .65em; min-height: 32px; cursor: pointer;
+}
+.cigen-card-ety-actions button:hover { color: var(--ety-blue); background: var(--ety-soft); }
+.etymology :is(button, [role="button"], a):focus-visible {
+  outline: 2px solid var(--ety-blue); outline-offset: 3px; border-radius: 5px;
+}
+.etymology .wordSection { margin: 0 0 8px; }
+.etymology .wordSection:last-child { margin-bottom: 0; }
+.etymology .sectionHead { margin: 0 0 4px; min-height: 0; line-height: var(--ety-title-line) !important; }
+.etymology .sectionHead .title { color: var(--ety-secondary); font-size: var(--ety-title-size); font-weight: 600; }
+.etymology .cigen-card-count { margin-left: .6em; color: var(--ety-muted); font-size: .8em; font-variant-numeric: tabular-nums; }
+.etymology .etymologyTree .sectionCont { padding: 0; }
+.etymology .treePart { margin: 0; padding: 2px 0; max-width: 100%; width: 100%; }
+.etymology .treePartCon { gap: 0; margin: 0; min-width: 0; width: 100%; }
+.etymology .treePartCon .part {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .3em;
+  margin: 0; padding: 0; font-size: 1em; color: var(--ety-ink);
+}
+.etymology .treePart .part :is(.rootWord,.affixWord) {
+  display: inline-block; margin: 0; padding: .12em .5em; font-weight: 500;
+  color: var(--ety-blue); background: var(--ety-soft); border-radius: 5px;
+}
+.etymology .treePart .part .rootWord { color: var(--ety-ink); font-weight: 650; }
+.etymology .treePart .part .add { margin: 0 .15em; color: var(--ety-muted); }
+.etymology .rootAffixUl { padding: 0; }
+.etymology .rootAffixLi {
+  display: grid; grid-template-columns: 2.7em minmax(0,1fr);
+  align-items: start; gap: .55em; margin: 4px 0; padding: 0;
+}
+.etymology .rootAffixLi .prefix {
+  position: static; margin: .13em 0 0; padding: .2em .45em; border-radius: 4px;
+  font-size: .78em; line-height: 1.5; text-align: center;
+  background: var(--ety-soft); color: var(--ety-secondary);
+}
+.etymology .rootAffixLi .preCont { color: var(--ety-secondary); line-height: var(--ety-text-line) !important; font-size: 1em; }
+.etymology .sameRootWord > .sectionCont,
+.etymology .derivativeSec > .sectionCont {
+  margin: 0; padding: .4em 0 .8em; border-top: 0;
+}
+.etymology .nameBox { gap: .5em; min-height: 32px; padding: 0; }
+.etymology .nameBox .name { margin: 0; font-size: 1em; font-weight: 400; flex: 1; color: var(--ety-ink); }
+.etymology .name a { color: inherit; text-decoration: none; text-underline-offset: .2em; }
+.etymology .name a:hover { color: var(--ety-blue); text-decoration: underline; }
+.etymology .name .key { color: inherit; }
+.etymology .sameRoot { margin: 0; }
+.etymology .sameRootInfo { display: flex; margin: 0; padding: 0; }
+.etymology .sentenceInfo { margin: 0 0 0 .7em; padding: 0 0 .45em; min-width: 0; }
+.etymology .sameRootInfo .smLine { border-color: var(--ety-line); margin: .2em 0 .2em .5em; flex: 0 0 1px; }
+.etymology .sentenceInfo .trans {
+  margin: 3px 0; font-size: 1em; line-height: var(--ety-text-line) !important; color: var(--ety-ink);
+}
+.etymology .cigen-card-tags { display: flex; flex-wrap: wrap; gap: .6em; padding: 0; margin: .35em 0; }
+.etymology .cigen-card-tags span {
+  margin: 0; padding: 0; font-size: var(--ety-tag-size);
+  color: var(--ety-memory-muted); background: transparent; line-height: var(--ety-tag-line);
+}
+.etymology .sentenceInfo .sentence {
+  margin-top: .4em; padding: .65em .85em; background: var(--ety-memory-box); border-radius: .7em;
+  color: var(--ety-memory-muted); font-size: 1em; width: fit-content; max-width: 100%; box-sizing: border-box;
+}
+.etymology .sentenceInfo .sentence .line { margin: 0 0 3px; font-size: 1em; line-height: var(--ety-text-line) !important; }
+.etymology .sentenceInfo .sentence .exp { color: inherit; font-size: 1em; line-height: var(--ety-text-line) !important; }
+
+.etymology .sentenceInfo .sentence .line .key { color: #489afb; font-weight: 500; }
+.etymology .dictSection { padding: .4em 0; }
+.etymology .sectionHeadDict .title { color: var(--ety-secondary); font-size: var(--ety-title-size); }
+.etymology .minCont { color: var(--ety-secondary); line-height: 1.75; }
+/* The legacy memory layout has the same hierarchy as other source entries. */
+.etymology .cigen-memory-section .sectionHead .title { color: var(--ety-blue); }
+.etymology .cigen-memory-entry { position: relative; padding: .35em 0 1em 1.65em; }
+.etymology .cigen-memory-entry::before { content: ''; position: absolute; left: .5em; top: 1.7em; bottom: 0; border-left: 1px dashed var(--ety-line); }
+.etymology .cigen-memory-line { margin: .25em 0; overflow-wrap: anywhere; }
+.etymology .cigen-memory-line > br, .etymology .cigen-memory-gap { display: none; }
+.etymology .cigen-memory-headword { margin: 0 0 .35em; font-weight: 400; }
+.etymology .cigen-memory-headword font, .etymology .cigen-memory-headword a { color: var(--ety-ink); }
+.etymology .cigen-memory-toggle { position: relative; min-height: 1.4em; }
+.etymology .cigen-memory-toggle[role="button"] { cursor: pointer; }
+.etymology .cigen-memory-toggle::before { content: ''; position: absolute; left: -1.65em; top: .22em; width: 1.05em; height: 1.05em; border-radius: 50%; background: #d8d8d8; }
+/* Center the visible V inside the circle, including its 2px strokes. */
+.etymology .cigen-memory-toggle[role="button"]::after { content: ''; position: absolute; left: -1.125em; top: .645em; width: .28em; height: .28em; box-sizing: content-box; border-right: 2px solid white; border-bottom: 2px solid white; transform: translate(-50%, -50%) rotate(45deg); }
+.etymology .cigen-memory-toggle[aria-expanded="true"]::before { background: #f6bd69; }
+.etymology .cigen-memory-toggle[aria-expanded="true"]::after { top: .845em; transform: translate(-50%, -50%) rotate(225deg); }
+.etymology .cigen-memory-icon-only { position: absolute; left: 0; top: .25em; width: 1.4em; height: 1.4em; }
+.etymology .cigen-memory-icon-only::before { left: 0; }
+.etymology .cigen-memory-icon-only[role="button"]::after { left: .525em; }
+.etymology .cigen-memory-pos { margin: 0; color: var(--ety-ink); }
+.etymology .cigen-memory-definition { margin: .25em 0; }
+.etymology .cigen-memory-definition > .cigen-memory-line { display: inline; margin: 0 .25em 0 0; }
+.etymology .cigen-memory-sentence { margin: .4em 0 0; padding: .65em .85em; width: fit-content; max-width: 100%; box-sizing: border-box; color: var(--ety-memory-muted); background: var(--ety-memory-box); border-radius: .7em; }
+.etymology .cigen-memory-sentence[hidden] { display: none !important; }
+.etymology .cigen-memory-english { margin: 0; }
+.etymology .cigen-memory-translation { margin: .2em 0 0; }
+.etymology .cigen-memory-key { color: #489afb; }
+@media (max-width: 420px) {
+  .cigen-card-ety-header { gap: .4em; }
+  .cigen-card-ety-actions { gap: .2em; }
+  .cigen-card-ety-actions button { font-size: .72em; padding: .45em .5em; }
+  .etymology .rootAffixLi { grid-template-columns: 2.7em minmax(0,1fr); gap: .55em; }
+}
+@media (prefers-color-scheme: dark) {
+  :root { --ety-ink: #e9edf5; --ety-secondary: #b9c5d7; --ety-muted: #a5b3c8; --ety-blue: #8dbaff; --ety-line: #354459; --ety-soft: #27394f; --ety-purple: #d2a7ef; --ety-memory-muted: #b9c5d7; --ety-memory-box: #202d40; }
+}
+
+/* etymology-connector-paint-v1: retain the original light 1px dashed look.
+   Paint on the content-sized parent instead of a stretched empty flex item. */
+.etymology .sameRootInfo { position: relative; }
+.etymology .sameRootInfo > .smLine { border-left-color: transparent; }
+.etymology .sameRootInfo::before {
+  content: ''; position: absolute; left: .5em; top: .2em; bottom: .2em;
+  width: 1px; pointer-events: none;
+  background-image: repeating-linear-gradient(to bottom,
+    var(--ety-line) 0px, var(--ety-line) 3px, transparent 3px, transparent 6px);
+}
+.etymology .treePart .smLine { border-left-color: transparent; }
+.etymology .treePart .smLine::before {
+  content: ''; position: absolute; left: -1px; top: 0; bottom: 0;
+  width: 1px; pointer-events: none;
+  background-image: repeating-linear-gradient(to bottom,
+    var(--ety-line) 0px, var(--ety-line) 3px, transparent 3px, transparent 6px);
+}
+.etymology .cigen-memory-entry::before {
+  border-left: 0; width: 1px; pointer-events: none;
+  background-image: repeating-linear-gradient(to bottom,
+    var(--ety-line) 0px, var(--ety-line) 3px, transparent 3px, transparent 6px);
+}
